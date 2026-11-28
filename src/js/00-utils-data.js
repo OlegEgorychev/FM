@@ -134,6 +134,13 @@ const YARD = { SHOW: 14, MAX: 2, WRONG: 0.2,
 const WEEK = { AP_BASE: 4, AP_MAX: 7, CARRY_MAX: 2, WIN_BONUS: 1, MAX_TRAININGS: 5, DEFAULT_REGIME: 'match', DEFAULT_DAYS: ['tue', 'thu'],
   WARN_HEAVY: 3, WARN_OVER: 4, EMPTY_BOARD: -2, EMPTY_PARENTS: -2, EMPTY_CAP: -6, HEAVY_FROM: 4, HEAVY_PARENTS: -2,
   KEYS: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], PLAN_KEYS: ['mon', 'tue', 'wed', 'thu', 'fri'] };
+/* v3.29 PRESEASON ("honeymoon") — all TEST values. Four Saturdays of friendlies before matchday 1 (SEASON in 04-league-calendar.js).
+   While the date is before matchday 1 (new-style seasons only, i.e. calendar.start is stored): addRep deltas × REP_MULT
+   (sign kept, |d| = max(1, trunc(|d| × REP_MULT)) when d ≠ 0); NO_EVENTS never roll and are never queued; no expelling from the
+   office; no world events; training injuries / match knocks ≤ MAX_INJURY_DAYS; an empty week costs nothing (one diary line).
+   Until MONEY_FROM (month-day of the season's year): no KASSA, no fees, no rent (the Sep 1 board grant stays). */
+const PRESEASON = { SATURDAYS: 4, REP_MULT: 0.5, MAX_INJURY_DAYS: 3, NO_EVENTS: ['dad', 'scout', 'pool', 'truant'], MONEY_FROM: '10-01',
+  FRIENDLY_MORALE: 0.25 /* a friendly's morale from the result × this; no REP.MATCH faction move */ };
 /* v3.21 COHESION — one team value 0–100 (state.cohesion), all numbers are TEST values.
    Sunday: C ← clamp(C × DECAY + GAIN × T_eff, 0, 100), T_eff = Σ (kids who trained / squad size) over the week's trainings, ≤ T_CAP.
    Equilibrium ≈ 0 / 40 / 80 / 100 for 0 / 1 / 2 / 3 full trainings; from 50 with empty weeks 35 → 25 → 17 → 12.

@@ -350,7 +350,7 @@ const NARRATIVE_EVENTS = [
           { key: 'office.btn.crit', tone: 'gray', next: 'crit' },
           { key: 'office.btn.check', tone: 'gray', next: 'check' },
           ...(s.feeOwes(kid.id) ? [{ key: 'office.btn.fee', tone: 'gray', next: 'fee' }] : []),   // v3.15: only for a kid who owes
-          { key: 'office.btn.kick', tone: 'red', blocked: s.expelBlock(kid.id), next: 'kickConfirm' },   // v2.9: destructive
+          { key: 'office.btn.kick', tone: 'red', blocked: s.expelBlock(kid.id, true), next: 'kickConfirm' },   // v2.9: destructive
         ] });
     },
   },
@@ -794,11 +794,14 @@ class EventEngine {
   get active() { return !!this.state.pendingEvent; }
   get events() { return NARRATIVE_EVENTS; }
   find(id) { return NARRATIVE_EVENTS.find(e => e.id === id); }
+  /** v3.29 honeymoon: PRESEASON.NO_EVENTS (dad / scout / pool / truant) never roll and are never queued before matchday 1. */
+  offSeason(id, date = this.state.calendar.date) { return PRESEASON.NO_EVENTS.includes(id) && this.state.inPreseason(date); }
 
   /* ---------- v2.2 time bombs: state.eventQueue = [{ id, due, matchDay, from }] ---------- */
   /** Schedules `id` for `days` after `from` (ISO date). matchDay = fire on the first MATCH day on/after that date. */
   schedule(id, { days = 0, date = null, matchDay = false, from = this.state.calendar.date, by = null, cast = null } = {}) {
     const due = date || isoAdd(from, days);
+    if (this.offSeason(id)) return;   // v3.29
     this.state.eventQueue.push({ id, due, matchDay: !!matchDay, from: by, ...(cast ? { cast } : {}) });
     this.state.eventQueue.sort((a, b) => a.due.localeCompare(b.due));
   }
@@ -810,7 +813,8 @@ class EventEngine {
   /** After a NON-match day. Returns true when an event fired (the calendar must pause). */
   roll(date, { resume = true, cont = false } = {}) {   // v2.5: resume=false in the day loop; v3.13: cont = a [ CONTINUE ] run goes on afterwards
     if (this.active) return false;
-    const due = this.takeDue(date, false);
+    let due = this.takeDue(date, false);
+    if (due && this.offSeason(due.id, date)) due = null;   // v3.29: (an older queue entry) dropped
     if (due && this.find(due.id)?.silent) this.find(due.id).apply(this.state, date);   // v3.22: no dialogue (poolleak)
     else if (due && this.fire(due.id, date, { resume, cont, cast: due.cast })) return true;
     if (!this.enabled) return false;
@@ -824,7 +828,7 @@ class EventEngine {
     // v2.4: on a training day the training events are evaluated first (the routine has just run)
     const pool = (s.isOurTraining(date) ? shuffle(NARRATIVE_EVENTS.filter(e => e.when === 'training')) : [])
       .concat(shuffle(NARRATIVE_EVENTS.filter(e => (e.when || 'day') === 'day')));
-    for (const ev of pool) if (ev.trigger(s, date) && this.fire(ev.id, date, { resume, cont })) return true;
+    for (const ev of pool) if (!this.offSeason(ev.id, date) && ev.trigger(s, date) && this.fire(ev.id, date, { resume, cont })) return true;   // v3.29: honeymoon
     return false;
   }
   /** v2.2: on a MATCH day, before kick-off (called when the calendar stops on the matchday). */
@@ -839,7 +843,7 @@ class EventEngine {
       if (b && this.fire(b.id, date, { after: 'matchday', cast: b.cast })) return true;
     }
     for (const ev of shuffle(NARRATIVE_EVENTS.filter(e => e.when === 'matchday')))
-      if (ev.trigger(s, date, ctx) && this.fire(ev.id, date, { after: 'matchday' })) return true;
+      if (!this.offSeason(ev.id, date) && ev.trigger(s, date, ctx) && this.fire(ev.id, date, { after: 'matchday' })) return true;
     return false;
   }
   /** Starts an event now (also used by DEBUG.EXE). resume = continue the calendar afterwards; after = 'matchday' → matchday dialog. */

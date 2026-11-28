@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /*
  * v3.21 — POLICY HARNESS: scripted coaches play the real game and are compared.
- *   node test/policy.js                      20 seeds × 8 weeks per policy (run `node build.js` first)
+ *   node test/policy.js                      20 seeds × 8 league weeks per policy (run `node build.js` first); v3.29: a run starts
+ *                                            on the season's first day, so it also plays the 4-week preseason (≈ 12 weeks in all)
  *   node test/policy.js --seeds 10 --weeks 6
  *   node test/policy.js --log out.csv        one row per seed × policy (+ out.weeks.csv: one row per match)
  *   node test/policy.js --baseline           v3.20 behaviour for the "before" table: cohesion has no effect (COH.MAX 0,
@@ -44,6 +45,8 @@
  *   Chosen over a ×4 chance boost: the boost fills the event cooldown with offers and crowds out knocks / ultimatums, and moved
  *   `empty` wk 3–8 from ≈ 30 % to 38–42 % (a v3.21 gate) for reasons that have nothing to do with money.
  *   The report counts the offers fired / taken per run (wrapped EventEngine.choose).
+ * v3.29: W / D / L, "weeks 3–8" and every gate count LEAGUE matches only; the friendlies get their own line. Trainings per week =
+ *   trainings / calendar weeks of the run (the preseason included).
  * Gates (exit 1): win share reference − first ≥ 15 pp; empty weeks 3–8 win share ≤ 35 %; overload win share < reference;
  *   first ΔBudget ≤ reference + $200.
  * WARNINGS (v3.23, printed with the seed-paired SE, never exit 1 — "greedy gates are warnings until money sinks"): greedy
@@ -104,13 +107,13 @@ async function playOne(page, policy, seed) {
     ev.choose = c => { const pe = s.pendingEvent; if (pe && c && !c.next) window.__ch.push({ id: pe.id, key: c.key }); return ch(c); };
   });
   const startDate = await page.evaluate(() => YAM.game.calendar.date);
-  for (let guard = 0; guard < WEEKS * 12; guard++) {
+  for (let guard = 0; guard < (WEEKS + 5) * 12; guard++) {   // v3.29: + the preseason
     const st = await page.evaluate(() => ({ phase: YAM.game.phase, md: YAM.game.league.playedMatchdays() }));
     if (st.phase === 'seasonEnd' || (st.md >= WEEKS && st.phase === 'calendar')) break;
     await page.evaluate(p => {
       const s = YAM.game, before = s.lastReport;
       YAM.ui.autoSim({ policy: p });
-      if (s.lastReport && s.lastReport !== before) window.__m.push({ md: s.lastReport.md, r: s.lastReport.result, gf: s.lastReport.gf, ga: s.lastReport.ga, coh: s.lastReport.coh, atmos: s.lastReport.atmos });
+      if (s.lastReport && s.lastReport !== before) window.__m.push({ md: s.lastReport.md, fr: !!s.lastReport.friendly, r: s.lastReport.result, gf: s.lastReport.gf, ga: s.lastReport.ga, coh: s.lastReport.coh, atmos: s.lastReport.atmos });
     }, policy);
     await page.waitForFunction(() => { const s = YAM.game, ui = YAM.ui;
       return !ui.cal.running && !ui.events.view.autoT && (s.phase !== 'calendar' || !s.pendingEvent); }, null, { timeout: 60000, polling: 20 });
@@ -118,7 +121,7 @@ async function playOne(page, policy, seed) {
   return page.evaluate(({ policy, seed, startDate }) => {
     const s = YAM.game, st = window.__start, led = {};
     for (const m of Object.values(s.ledger || {})) for (const [k, v] of Object.entries(m)) led[k] = (led[k] || 0) + v;
-    const att = window.__trn.filter(t => t.n), weeks = Math.max(1, s.league.playedMatchdays());
+    const att = window.__trn.filter(t => t.n), weeks = Math.max(1, daysBetween(startDate, s.calendar.date) / 7);   // v3.29: calendar weeks (the preseason included)
     const a = s.attentionSummary('season');
     return { policy, seed, startDate, end: s.calendar.date, matches: window.__m, trainings: att.length, perWeek: att.length / weeks,
       attend: att.length ? att.reduce((x, t) => x + t.att / t.n, 0) / att.length : null,
@@ -146,7 +149,8 @@ async function playOne(page, policy, seed) {
 }
 
 function summarise(runs) {
-  const all = runs.flatMap(r => r.matches), late = all.filter(m => m.md >= 3);
+  const all = runs.flatMap(r => r.matches).filter(m => !m.fr), late = all.filter(m => m.md >= 3);   // v3.29: league matches only
+  const fr = runs.flatMap(r => r.matches).filter(m => m.fr);
   const share = (list, k) => list.length ? list.filter(m => m.r === k).length / list.length : 0;
   const avg = f => runs.length ? runs.reduce((a, r) => a + (f(r) ?? 0), 0) / runs.length : 0;
   const led = {};
@@ -163,7 +167,8 @@ function summarise(runs) {
     }
     inc('pool.leak', r.leaks || 0);
   }
-  return { n: runs.length, matches: all.length, W: share(all, 'W'), D: share(all, 'D'), L: share(all, 'L'),
+  return { n: runs.length, matches: all.length, fr: { n: fr.length, W: share(fr, 'W'), D: share(fr, 'D'), L: share(fr, 'L'), gf: fr.length ? fr.reduce((a, m) => a + m.gf, 0) / fr.length : 0, ga: fr.length ? fr.reduce((a, m) => a + m.ga, 0) / fr.length : 0 },
+    W: share(all, 'W'), D: share(all, 'D'), L: share(all, 'L'),
     W38: share(late, 'W'), D38: share(late, 'D'), L38: share(late, 'L'),
     gf: all.length ? all.reduce((a, m) => a + m.gf, 0) / all.length : 0, ga: all.length ? all.reduce((a, m) => a + m.ga, 0) / all.length : 0,
     dParents: avg(r => r.dParents), dSquad: avg(r => r.dSquad), dBoard: avg(r => r.dBoard), dBudget: avg(r => r.dBudget),
@@ -261,7 +266,7 @@ function summarise(runs) {
     return { m, se: Math.sqrt(v / (n || 1)), n };
   };
   if (sum.greedy && sum.reference) {   // v3.22: money has a bill
-    const a = pairedSE(r => r.dParents + r.dSquad + r.dBoard), b = pairedSE(r => r.matches.filter(x => x.r === 'W').length / Math.max(1, r.matches.length) * 100);
+    const a = pairedSE(r => r.dParents + r.dSquad + r.dBoard), b = pairedSE(r => { const lm = r.matches.filter(x => !x.fr); return lm.filter(x => x.r === 'W').length / Math.max(1, lm.length) * 100; });
     gates.push({ warn: true, name: 'greedy Δ(Parents+Squad+Board) ≤ reference − 8', v: sum.greedy.dRep - sum.reference.dRep, se: a.se, n: a.n, ok: sum.greedy.dRep <= sum.reference.dRep - 8 });
     gates.push({ warn: true, name: 'greedy win share ≤ reference (pp)', v: (sum.greedy.W - sum.reference.W) * 100, se: b.se, n: b.n, ok: sum.greedy.W <= sum.reference.W });
   }
@@ -276,22 +281,24 @@ function summarise(runs) {
   if (sum.reference && sum.random) gates.push({ warn: true, name: 'ATMOS reference > random (×1000)', v: (sum.reference.atmos - sum.random.atmos) * 1000, ok: sum.reference.atmos > sum.random.atmos });
   if (LOG) {
     const rows = ['policy,seed,matches,W,D,L,trainings,per_week,attendance,d_parents,d_squad,d_board,d_budget,fee,grant,donation,rent,event,coh_end,first_share'];
-    const wrows = ['policy,seed,md,result,gf,ga,cohesion'];
+    const wrows = ['policy,seed,md,friendly,result,gf,ga,cohesion'];
     for (const p of POLICIES) for (const r of runs[p]) {
-      const c = k => r.matches.filter(m => m.r === k).length;
-      rows.push([p, r.seed, r.matches.length, c('W'), c('D'), c('L'), r.trainings, r.perWeek.toFixed(2), r.attend == null ? '' : r.attend.toFixed(3), r.dParents, r.dSquad, r.dBoard, r.dBudget,
+      const lm = r.matches.filter(m => !m.fr), c = k => lm.filter(m => m.r === k).length;   // v3.29: league matches
+      rows.push([p, r.seed, lm.length, c('W'), c('D'), c('L'), r.trainings, r.perWeek.toFixed(2), r.attend == null ? '' : r.attend.toFixed(3), r.dParents, r.dSquad, r.dBoard, r.dBudget,
         ...['fee', 'grant', 'donation', 'rent', 'event'].map(k => r.ledger[k] || 0), r.cohEnd.toFixed(1), r.firstShare == null ? '' : r.firstShare.toFixed(3)].join(','));
-      for (const m of r.matches) wrows.push([p, r.seed, m.md, m.r, m.gf, m.ga, m.coh ?? ''].join(','));
+      for (const m of r.matches) wrows.push([p, r.seed, m.md ?? '', m.fr ? 1 : 0, m.r, m.gf, m.ga, m.coh ?? ''].join(','));
     }
     fs.writeFileSync(LOG, rows.join('\n') + '\n');
     fs.writeFileSync(LOG.replace(/(\.csv)?$/, '.weeks.csv'), wrows.join('\n') + '\n');
   }
   if (JSON_OUT) console.log(JSON.stringify({ seeds: SEEDS, weeks: WEEKS, baseline: BASELINE, summary: sum, gates, errors }, null, 1));
   else {
-    console.log(`Policy harness${BASELINE ? ' (BASELINE = v3.20 behaviour)' : ''}${NOBONDS ? ' (NO BOND EFFECTS)' : ''}${NOTWINS ? ' (NO TWINS)' : ''}: ${SEEDS} seeds × ${WEEKS} weeks per policy, offers ${FORCE ? 'forced once' : 'not forced'}${OFFERS !== 1 ? ' ×' + OFFERS : ''}, ${FILE.split('/').slice(-2).join('/')}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+    console.log(`Policy harness${BASELINE ? ' (BASELINE = v3.20 behaviour)' : ''}${NOBONDS ? ' (NO BOND EFFECTS)' : ''}${NOTWINS ? ' (NO TWINS)' : ''}: ${SEEDS} seeds × ${WEEKS} league weeks per policy (+ the preseason, if the build has one), offers ${FORCE ? 'forced once' : 'not forced'}${OFFERS !== 1 ? ' ×' + OFFERS : ''}, ${FILE.split('/').slice(-2).join('/')}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
     console.log('Policy     | W      D      L     | W wk3-8 D wk3-8 L wk3-8 | GF   GA   | ΔParents ΔSquad ΔBoard  ΣRep | ΔBudget | Trn/wk Attend | Cohesion');
     for (const p of POLICIES) { const x = sum[p];
       console.log(`${p.padEnd(10)} | ${pct(x.W)} ${pct(x.D)} ${pct(x.L)} | ${pct(x.W38)}  ${pct(x.D38)}  ${pct(x.L38)}  | ${x.gf.toFixed(2)} ${x.ga.toFixed(2)} | ${sg(x.dParents).padStart(8)} ${sg(x.dSquad).padStart(6)} ${sg(x.dBoard).padStart(6)} ${sg(x.dRep).padStart(6)} | ${sg(x.dBudget, 0).padStart(7)} | ${x.perWeek.toFixed(2).padStart(6)} ${x.attend ? pct(x.attend) : '    —'} | ${x.coh.toFixed(1)}`); }
+    console.log('\nFriendlies (v3.29, not in the gates): matches per run · W D L · GF GA');
+    for (const p of POLICIES) { const f = sum[p].fr; console.log(`${p.padEnd(10)} | ${(f.n / Math.max(1, sum[p].n)).toFixed(2)} · ${pct(f.W)} ${pct(f.D)} ${pct(f.L)} · ${f.gf.toFixed(2)} ${f.ga.toFixed(2)}`); }
     console.log('\nMoney offers per run (fired / taken), promise cards, the scout\'s return, pool leaks:');
     for (const p of POLICIES) { const o = sum[p].offers, f = k => (o[k] || 0).toFixed(2);
       console.log(`${p.padEnd(10)} | ` + MONEY_IDS.map(id => `${id} ${f(id + '.fired')}/${f(id + '.taken')}`).join(' · ')

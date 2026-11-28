@@ -97,7 +97,7 @@ class ProfileCard {
         : `<span class="pi-none">${L.t('pi.noRole')}</span>`) + ui.flagChips(p);
       const n = s.coachNotes?.[p.id];
       noteHtml = n
-        ? `<div class="pi-note-h">${L.t('pi.noteFrom', { n: n.md, o: esc(L.team(n.opp || '')) })}</div><p>${esc(n.keys.filter(k => k in I18N.en).map(k => k === 'note.role' ? L.t(k, { r: L.tag(n.role) }) : L.t(k)).join(' '))}</p>`
+        ? `<div class="pi-note-h">${L.t(n.fr ? 'pi.noteFromFr' : 'pi.noteFrom', { n: n.md, o: esc(L.team(n.opp || '')) })}</div><p>${esc(n.keys.filter(k => k in I18N.en).map(k => k === 'note.role' ? L.t(k, { r: L.tag(n.role) }) : L.t(k)).join(' '))}</p>`
         : `<p class="pi-none">${L.t('pi.noNote')}</p>`;
     } else {
       roleHtml = `<span class="pi-none">${L.t('pi.scout')}</span>`;

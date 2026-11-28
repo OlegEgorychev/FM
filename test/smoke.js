@@ -30,6 +30,14 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     window.__CLASH0 = { ...CLASH };
     Object.assign(CLASH, { BASE: 0, V_K: 0, T_K: 0, BLAME_P: 0, ENVY_P: 0, PAIRREQ_P: 0, TWIN_P: 0 });
   }));   // v3.17: the training report has its own check (it would pause CONTINUE); v3.19: REVIEW.EXE takes the first card (own checks at the end)
+  // v3.29: the league-season checks after a season change skip the next preseason (its own checks are at the start): the friendlies
+  // are marked played and the calendar jumps to the Sunday before matchday 1 — the v3.28 season layout (start Sunday, matchday 1 Saturday)
+  await page.addInitScript(() => { window.__skipPre = () => { const s = YAM.game, ui = YAM.ui;
+    if (!s.inPreseason() || s.phase !== 'calendar') return false;
+    for (const e of s.calendar.events) if (e.type === 'friendly') e.done = true;
+    const d = isoAdd(s.leagueStartDate(), -6);
+    if (s.calendar.date < d) { s.calendar.date = d; s.week = null; s.today = null; }
+    s.save(); ui.prepareMatch(); ui.renderAll(); return true; }; });
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) errors.push(m.text()); });
   page.on('dialog', d => { errors.push('native dialog: ' + d.message()); d.dismiss(); });
@@ -125,7 +133,14 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         allFree: s.draft.pool.every(id => w.find(p => p.id === id).teamId === 'free_agent'), notes: !!card.querySelector('.dr-notes li') && !card.querySelector('.dr-stars') && !/★/.test(g.textContent), face: !!card.querySelector('svg'),
         noPos: !card.querySelector('.pos'), bio: (card.querySelector('.dr-bio').textContent.match(/\d+/g) || []).length === 3, start: document.getElementById('dr-start').disabled };
     });
-    for (let i = 0; i < 16; i++) await page.click(`#dr-grid .dr-card:nth-child(${i + 1}) [data-sign]`, { force: true });   // the 16th must be refused
+    // v3.29: on a slow runner a click could land while the grid re-renders — each signing is confirmed (one retry) before the next
+    for (let i = 0; i < 16; i++) {
+      const sel = `#dr-grid .dr-card:nth-child(${i + 1}) [data-sign]`;
+      await closeModal();   // (v3.25: a twin's mum may ask — dismissed unanswered, as before her request existed; it sat over the grid and ate the next click)
+      await page.click(sel, { force: true });   // the 16th must be refused
+      if (i < 15 && !(await page.waitForFunction(n => YAM.game.draftSigned().length >= n, i + 1, { timeout: 1500 }).catch(() => null))) { await closeModal(); await page.click(sel, { force: true }); }
+    }
+    await closeModal();
     await page.evaluate(() => YAM.game.save());
     await page.reload();   // the draft survives a reload
     await page.waitForFunction(() => window.YAM && window.YAM.ui);
@@ -160,6 +175,179 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
 
     // calendar → matchday (random narrative events off here; they are tested at the end)
     await page.evaluate(() => { YAM.ui.events.enabled = false; YAM.game.excusesOff = true; YAM.game.squad.forEach(p => { p.psych.discipline = 20; }); });   // v2.6: everyone turns up (deterministic)
+    /* ---------- v3.29 PRESEASON: season 2004/05, four friendlies, the honeymoon rules ---------- */
+    const ps0 = await page.evaluate(() => {
+      const s = YAM.game, c = s.calendar, dow = d => new Date(d + 'T00:00:00Z').getUTCDay(), fr = c.events.filter(e => e.type === 'friendly'), md = c.events.filter(e => e.type === 'match');
+      const opp = fr.map(e => s.league.team(e.opp)), weakest = s.league.teams.filter(t => !t.user).map(t => t.strength).sort((a, b) => a - b).slice(0, 4);
+      const years = []; for (let y = 2000; y <= 2040; y++) { const l = leagueStartOf(y), st = seasonStartOf(y); years.push(dow(l) === 6 && l >= `${y}-09-15` && l <= `${y}-09-21` && dow(st) === 1 && daysBetween(st, l) === 33); }
+      const g = Object.assign(Object.create(GameState.prototype), { clubName: s.clubName, squad: [], globalPlayers: [], league: null, save() {} });
+      g.newSeason(2005);
+      const g5 = { start: g.calendar.start, date: g.calendar.date, fr: g.calendar.events.filter(e => e.type === 'friendly').map(e => e.date), md1: g.leagueStartDate(), sats: g.calendar.events.every(e => dow(e.date) === 6),
+        n: g.calendar.events.filter(e => e.type === 'match').length };
+      const en = L.code === 'en' ? null : (() => { const k = L.code; L.code = 'en'; const t = YAM.ui.entryText({ ...s.diary.find(d => d.key === 'pre.diary'), r: 0 }); L.code = k; return t; })();
+      return { year: SEASON.FIRST_YEAR, season: s.season, start: c.start, date: c.date, md1: s.leagueStartDate(), fr: fr.map(e => e.date), frN: fr.length, mdN: md.length, mdSat: md.every(e => dow(e.date) === 6),
+        mdStep: md.every((e, i) => i === 0 || daysBetween(md[i - 1].date, e.date) === 7), distinct: new Set(fr.map(e => e.opp)).size, weak: opp.map(t => t.strength).join() === weakest.join(),
+        order: opp.every((t, i) => i === 0 || t.strength >= opp[i - 1].strength), years: years.every(Boolean), g5,
+        diary: s.diary.some(d => d.key === 'pre.diary'), ru: I18N.ru['pre.diary'].includes('Предсезонка'), enText: en || YAM.ui.entryText({ ...s.diary.find(d => d.key === 'pre.diary'), r: 0 }),
+        pre: s.inPreseason(), moneyOff: s.moneyOff(), kassa: s.kassaDue(), label: YAM.ui.cal.label(fr[0]), kind: YAM.ui.dayInfo(fr[0].date).kind, title: YAM.ui.dayText(fr[0].date),
+        keys: ['ev.friendly.label', 'cal.lg.friendly', 'cal.arriveFr', 'cal.closedFr', 'dlg.friendly', 'dlg.friendlyTitle', 'match.titleFr', 'ms.fr', 'notes.headFr', 'notes.statusFr', 'pi.noteFromFr', 'pl.friendly',
+          'mb.agenda.friendly', 'clue.src.friendly', 'sus.redFr', 'week.emptyPre', 'office.kickNo.preseason', 'pre.diary', 'cal.fr', 'fr.tag', 'ev.friendly.sub', 'cal.info.friendly'].every(k => I18N.en[k] && I18N.ru[k]) };
+    });
+    check('v3.29 season dates: 2004/05 starts Mon 16 Aug, friendlies on the 4 Saturdays (21.08 / 28.08 / 4.09 / 11.09), matchday 1 Sat 18 Sep, 18 matchdays a week apart on Saturdays; 2005: Mon 15 Aug → Sat 17 Sep; the rule holds 2000–2040; diary line; labels EN + RU',
+      ps0.year === 2004 && ps0.season === 2004 && ps0.start === '2004-08-16' && ps0.date === '2004-08-16' && ps0.md1 === '2004-09-18' && ps0.fr.join() === '2004-08-21,2004-08-28,2004-09-04,2004-09-11'
+      && ps0.frN === 4 && ps0.mdN === 18 && ps0.mdSat && ps0.mdStep && ps0.distinct === 4 && ps0.weak && ps0.order && ps0.years
+      && ps0.g5.start === '2005-08-15' && ps0.g5.date === '2005-08-15' && ps0.g5.md1 === '2005-09-17' && ps0.g5.fr.join() === '2005-08-20,2005-08-27,2005-09-03,2005-09-10' && ps0.g5.sats && ps0.g5.n === 18
+      && ps0.diary && ps0.ru && ps0.enText === 'Preseason: four Saturdays until matchday 1 (18 September).' && ps0.pre && ps0.moneyOff && !ps0.kassa
+      && ps0.kind === 'friendly' && /Товарищеский|Friendly/.test(ps0.label) && /Товарищеский|Friendly/.test(ps0.title) && ps0.keys, JSON.stringify(ps0));
+    // the honeymoon rules, state-level (every mutation is undone)
+    const hm = await page.evaluate(() => {
+      const s = YAM.game, ui = YAM.ui, md1 = s.leagueStartDate(), d0 = s.calendar.date, rep0 = { ...s.rep }, out = {};
+      const keepD = { week: JSON.stringify(s.week), today: JSON.stringify(s.today), we: s.worldEvent, wl: s.worldLast, coh: s.cohesion, bonds: JSON.stringify(s.bonds), bm: JSON.stringify(s.bondMeta) };
+      const restoreDay = () => { s.calendar.date = d0; s.week = JSON.parse(keepD.week); s.today = JSON.parse(keepD.today); s.worldEvent = keepD.we; s.worldLast = keepD.wl;
+        s.cohesion = keepD.coh; s.bonds = JSON.parse(keepD.bonds); s.bondMeta = JSON.parse(keepD.bm); };
+      const dr = (k, d) => { s.rep.board = 50; s.addRep(k, d); return s.rep.board - 50; };
+      out.rep = [dr('board', -5), dr('board', 5), dr('board', -1), dr('board', 1), dr('board', -3), dr('board', 7), dr('board', 0)].join();
+      s.calendar.date = md1; out.repLeague = [dr('board', -5), dr('board', 5), dr('board', -1)].join(); s.calendar.date = d0;
+      Object.assign(s.rep, rep0);
+      out.inj = [s.capInjury(7), s.capInjury(2), s.capInjury(7, md1)].join();
+      const kid = s.squad.find(p => p.available) || s.squad[0];
+      out.expel = s.expelBlock(kid.id, true); out.expelOther = s.expelBlock(kid.id); s.calendar.date = md1; out.expelLeague = s.expelBlock(kid.id, true); s.calendar.date = d0;
+      // world events: chance 1 → nothing in the preseason weeks, an event in a league week
+      const w0 = { ev: s.worldEvent, last: s.worldLast, ch: WORLD.CHANCE }; WORLD.CHANCE = 1;
+      out.world = [0, 1, 2, 3, 4].map(i => s.rollWorldEvent(isoAdd(s.seasonStartDate(), 7 * i))).every(e => !e);
+      s.worldLast = null; out.worldLeague = !!s.rollWorldEvent(isoAdd(weekStartOf(md1), 7));
+      Object.assign(WORLD, { CHANCE: w0.ch }); s.worldEvent = w0.ev; s.worldLast = w0.last;
+      // NO_EVENTS: their triggers forced true, everything else false → nothing fires / is queued before matchday 1; after it they fire
+      const E = ui.events, saved = new Map(NARRATIVE_EVENTS.map(e => [e, e.trigger])), log0 = s.eventLog.slice(), q0 = s.eventQueue.slice(), en0 = E.enabled, bonds0 = s.bonds;
+      for (const e of NARRATIVE_EVENTS) e.trigger = PRESEASON.NO_EVENTS.includes(e.id) ? () => true : () => false;
+      E.enabled = true; s.eventLog = []; s.bonds = null;
+      const fired = []; for (let i = 0; i < 30; i++) { const d = isoAdd(d0, i); if (d >= md1) break; if (E.roll(d)) { fired.push(s.pendingEvent.id); s.pendingEvent = null; E.view.close(); } }
+      out.noFire = fired.length === 0 && PRESEASON.NO_EVENTS.every(id => E.offSeason(id)) && !E.offSeason('boots');
+      for (const id of PRESEASON.NO_EVENTS) E.schedule(id, { days: 1 });
+      out.noQueue = s.eventQueue.length === q0.length;
+      s.calendar.date = isoAdd(md1, 1); const after = E.roll(isoAdd(md1, 1)) ? s.pendingEvent.id : null; out.fireAfter = PRESEASON.NO_EVENTS.includes(after) || (after === null ? 'none' : after);
+      s.pendingEvent = null; E.view.close(); s.calendar.date = d0;
+      for (const [e, t] of saved) e.trigger = t; s.eventLog = log0; s.eventQueue = q0; E.enabled = en0; s.bonds = bonds0; restoreDay();
+      // the empty week: no Board / Parents penalty, no streak, one diary line
+      const w = s.weekState(), keepW = JSON.stringify(w), sun = isoAdd(w.start, 6), b0 = s.rep.board, p0 = s.rep.parents;
+      w.present = false; w.emptyStreak = 0; s.calendar.date = sun; const r = s.weekReview(sun);
+      out.empty = { r, board: s.rep.board - b0, parents: s.rep.parents - p0, streak: w.emptyStreak, line: s.diary.at(-1).key, text: ui.entryText({ ...s.diary.at(-1), r: 0 }) };
+      s.diary.pop(); restoreDay(); Object.assign(s.rep, rep0);
+      // money: the Sep 1 grant stays, no rent before Oct 1; KASSA only from October
+      const keepM = { b: s.budget, led: JSON.stringify(s.ledger), dl: s.diary.length, ph: s.phase };
+      s.repDaily('2004-09-01'); out.sep = { grant: (s.ledger['2004-09']?.grant || 0) > 0 || s.diary.slice(keepM.dl).some(x => x.key === 'rep.boardNone'), rent: s.ledger['2004-09']?.rent || 0, rentLine: s.diary.slice(keepM.dl).some(x => x.key === 'fin.rent') };
+      s.repDaily('2004-10-01'); out.oct = { rent: s.ledger['2004-10']?.rent || 0, line: s.diary.slice(keepM.dl).some(x => x.key === 'fin.rent' && x.date === '2004-10-01') };
+      out.kassa = ['2004-08-23', '2004-09-01', '2004-09-20', '2004-09-30', '2004-10-01', '2004-10-04'].map(d => { s.calendar.date = d; return s.kassaDue() ? 1 : 0; }).join('');
+      restoreDay(); s.budget = keepM.b; s.ledger = JSON.parse(keepM.led); s.diary.length = keepM.dl; Object.assign(s.rep, rep0);
+      // a friendly: morale from the result × FRIENDLY_MORALE, no REP.MATCH faction move (a league win: full morale + Board / Squad)
+      const k = s.squad[0], m0 = k.dyn.morale, sh0 = k.dyn.sharpness, fake = { subs: [], everPlayed: new Set([k.id]), subbedOff: new Set(), stats: new Map([[k.id, { goals: 0, red: 0 }]]), captainReport: () => null };
+      const run = fr => { k.dyn.morale = 50; Object.assign(s.rep, { board: 50, squad: 50 }); s.applyMatchDynamics(fake, 'W', null, { friendly: fr }); return { m: k.dyn.morale - 50, b: s.rep.board - 50, q: s.rep.squad - 50 }; };
+      out.frM = run(true); s.calendar.date = md1; out.lgM = run(false); s.calendar.date = d0;
+      out.repW = REP.MATCH.W; out.frWant = Math.round(MORALE.W * (0.6 + k.psych.passion / 25) * PRESEASON.FRIENDLY_MORALE); out.lgWant = Math.round(MORALE.W * (0.6 + k.psych.passion / 25));
+      k.dyn.morale = m0; k.dyn.sharpness = sh0; Object.assign(s.rep, rep0);
+      ui.renderAll();
+      return out;
+    });
+    check('v3.29 friendly morale: a win moves morale × PRESEASON.FRIENDLY_MORALE and no faction; a league win full morale + REP.MATCH', hm.frM.m === hm.frWant && hm.frM.b === 0 && hm.frM.q === 0
+      && hm.lgM.m === hm.lgWant && hm.lgM.b === hm.repW.board && hm.lgM.q === hm.repW.squad && hm.frWant < hm.lgWant, JSON.stringify({ frM: hm.frM, lgM: hm.lgM, frWant: hm.frWant, lgWant: hm.lgWant }));
+    check('v3.29 honeymoon: addRep ×0.5 before matchday 1 (sign kept, at least ±1, 0 stays 0) and ×1 after; injuries ≤ 3 days; no office expel (reason) until matchday 1; no world event in the preseason weeks; dad / scout / pool / truant never fire nor queue (forced triggers), they do after matchday 1; an empty week = one diary line, no penalty / streak; Sep 1 grant without rent, rent on Oct 1, KASSA from October only',
+      hm.rep === '-2,2,-1,1,-1,3,0' && hm.repLeague === '-5,5,-1' && hm.inj === '3,2,7' && hm.expel === 'office.kickNo.preseason' && hm.expelOther === null && hm.expelLeague === null
+      && hm.world && hm.worldLeague && hm.noFire && hm.noQueue && hm.fireAfter === true
+      && hm.empty.r === 'emptyPre' && hm.empty.board === 0 && hm.empty.parents === 0 && hm.empty.streak === 0 && hm.empty.line === 'week.emptyPre' && /Ребята ждут тренировок|waiting for training/.test(hm.empty.text)
+      && hm.sep.grant && hm.sep.rent === 0 && !hm.sep.rentLine && hm.oct.rent < 0 && hm.oct.line && hm.kassa === '000011', JSON.stringify(hm));
+
+    // a friendly day = the match-day flow; nothing reaches the table / the season stats / REVIEW / AFTER_GAME
+    const toFriendly = async () => {
+      await page.evaluate(() => YAM.ui.autoSim());
+      await page.waitForFunction(() => YAM.game.phase === 'matchday', null, { timeout: 30000 });
+      if (await page.evaluate(() => YAM.ui.briefing.isOpen)) await page.click('#mb-go');
+      await closeModal();
+      await toLocker(); await page.click('#lr-proceed');
+    };
+    const frState = () => page.evaluate(() => { const s = YAM.game, lg = s.league;
+      return { played: lg.fixtures.filter(f => lg.played(f)).length, pm: lg.playedMatchdays(), stats: Object.keys(s.seasonStats).length, kidsMp: lg.teams.filter(t => !t.user).reduce((a, t) => a + t.squad.reduce((x, k) => x + k.mp + k.goals + k.assists, 0), 0),
+        leaders: League.leaders(lg.scorers(s.squad, s.seasonStats), 'goals').length, review: !!s.review, after: !!s.after, talk: s.talkPending, phase: s.phase, rep: s.lastReport, date: s.calendar.date,
+        sus: s.squad.filter(p => p.suspensionMatches > 0).length, roleM: s.squad.reduce((a, p) => a + rolesOf(p).reduce((x, r) => x + (r.m || 0), 0), 0) }; });
+    await toFriendly();
+    const f1a = await page.evaluate(() => { const s = YAM.game, ctx = s.matchContext(); YAM.ui.renderDash(); YAM.ui.briefing.render();
+      return { fr: !!ctx?.friendly, ev: ctx?.ev.id, date: s.calendar.date, opp: ctx.opp.id, oppEn: JSON.stringify(ctx.opp.squad.map(k => k.en)), title: document.getElementById('match-title').textContent, agenda: document.getElementById('mb-agenda').textContent,
+        next: document.getElementById('next-event').textContent, arrive: s.diary.some(d => d.key === 'cal.arriveFr' && d.date === s.calendar.date), pl: (() => { YAM.ui.planner.render?.(); return true; })() }; });
+    await page.evaluate(o => { window.__frOpp = o; }, f1a.opp);
+    await page.evaluate(() => YAM.ui.onInstantSim());   // Quick Sim
+    const f1b = await frState();
+    const f1c = await page.evaluate(() => { const s = YAM.game, rep = s.lastReport, t = s.league.team(window.__frOpp);
+      return { oppEn: JSON.stringify(t.squad.map(k => k.en)), clues: rep.players.filter(pr => !pr.gk).every(pr => s.player(pr.id).clues.some(c => c.source === 'friendly' && c.date === s.calendar.date)), log: !!YAM.ui.lastMatchLog?.friendly,
+        energy: s.squad.some(p => p.energy < 100), nbHead: document.getElementById('notes-body')?.textContent.includes(L.t('notes.headFr', { o: L.team(rep.opponent) }).split(':')[0]) }; }).catch(e => ({ err: e.message }));
+    await page.evaluate(() => YAM.ui.closeMatchday());   // Quick Sim: the Coach's Word may be skipped (as in the league)
+    const f1d = await page.evaluate(() => { const s = YAM.game, ev = s.calendar.events.find(e => e.id === 'fr1');
+      return { done: ev.done, res: ev.res, closed: s.diary.some(d => d.key === 'cal.closedFr'), skipped: s.diary.some(d => d.key === 'tt.skipped'), phase: s.phase, next: s.nextMatchEvent()?.id }; });
+    check('v3.29 friendly 1 (Quick Sim): the calendar stops on Sat 21 Aug, friendly labels (match title, briefing, next event, diary); no fixture / season stats / AI kids stats / leaders / REVIEW / AFTER_GAME / role matches; the Coach\'s Word is owed; Notebook clues (source friendly), DEBUG log, energy; the AI club keeps its energy; closing → the score in the diary, next = friendly 2',
+      f1a.fr && f1a.ev === 'fr1' && f1a.date === '2004-08-21' && /Товарищеский|Friendly/.test(f1a.title) && /ТОВАРИЩЕСКИЙ|FRIENDLY/.test(f1a.agenda) && /Товарищеский|Friendly/.test(f1a.next) && f1a.arrive
+      && f1b.phase === 'post' && f1b.played === 0 && f1b.pm === 0 && f1b.stats === 0 && f1b.kidsMp === 0 && f1b.leaders === 0 && !f1b.review && !f1b.after && f1b.talk && f1b.roleM === 0 && f1b.rep.friendly && f1b.rep.md === null
+      && f1c.oppEn === f1a.oppEn && f1c.clues && f1c.log && f1c.energy
+      && f1d.done && f1d.res && f1d.closed && f1d.skipped && f1d.phase === 'calendar' && f1d.next === 'fr2', JSON.stringify({ f1a, f1b: { ...f1b, rep: !!f1b.rep }, f1c, f1d }));
+    // friendly 2, visual: a forced red card + a forced knock — no ban, a knock ≤ 3 days; the Coach's Word must be given before closing
+    await toFriendly();
+    await page.evaluate(() => {
+      const ui = YAM.ui, orig = ui.onMatchEnd.bind(ui); window.__k0 = { k: EVENTS_CFG.KNOCK_TO_INJURY, d: EVENTS_CFG.KNOCK_DAYS };
+      EVENTS_CFG.KNOCK_TO_INJURY = 1; EVENTS_CFG.KNOCK_DAYS = [6, 8];
+      ui.onMatchEnd = eng => { const [a, b] = eng.sides[0].all.filter(p => eng.everPlayed.has(p.id)); eng.st(a).red = 1; eng.injured.add(b.id); window.__rk = { red: a.id, knock: b.id }; ui.onMatchEnd = orig; return orig(eng); };
+    });
+    await page.click('.tk[data-view=match]');
+    await page.click('#btn-start');
+    await page.waitForFunction(() => YAM.ui.engine && (YAM.ui.engine.paused || YAM.ui.engine.finished), null, { timeout: 60000 });
+    if (await page.evaluate(() => YAM.ui.engine.paused)) await page.click('#btn-resume');
+    await page.waitForFunction(() => YAM.game.phase === 'post', null, { timeout: 120000 });
+    await page.waitForFunction(() => !document.getElementById('msum-layer').hidden, null, { timeout: 5000 });
+    const f2a = await frState();
+    const f2b = await page.evaluate(() => { const s = YAM.game, rk = window.__rk; Object.assign(EVENTS_CFG, { KNOCK_TO_INJURY: window.__k0.k, KNOCK_DAYS: window.__k0.d });
+      const msum = document.getElementById('msum-title').textContent;
+      YAM.ui.closeMatchday();   // the Coach's Word is owed → the Match Summary stays / re-opens
+      return { msum, sub: document.getElementById('msum-body').textContent.includes(L.t('ms.fr')), red: s.player(rk.red).suspensionMatches, redLine: s.diary.some(d => d.key === 'sus.redFr' && d.vars.k.pid === rk.red),
+        inj: s.player(rk.knock).injuryDays, stillPost: s.phase === 'post', msumOpen: !document.getElementById('msum-layer').hidden }; });
+    await page.click('#msum-body .ms-talk-btn:not([disabled])');
+    await page.waitForTimeout(80);
+    await page.evaluate(() => { YAM.ui.summary.close(); YAM.ui.closeMatchday(); });
+    const f2c = await page.evaluate(() => ({ phase: YAM.game.phase, talk: YAM.game.diary.some(d => d.key === 'tt.diary'), next: YAM.game.nextMatchEvent()?.id }));
+    check('v3.29 friendly 2 (visual): Match Summary titled "Friendly", nothing in the table / stats / leaders, no REVIEW / AFTER_GAME; a red card → diary line, no ban; a knock ≤ 3 days; closing waits for the Coach\'s Word',
+      f2a.played === 0 && f2a.stats === 0 && f2a.leaders === 0 && !f2a.review && !f2a.after && f2a.talk && f2a.sus === 0 && /Товарищеский|Friendly/.test(f2b.msum) && f2b.sub
+      && f2b.red === 0 && f2b.redLine && f2b.inj >= 1 && f2b.inj <= 3 && f2b.stillPost && f2b.msumOpen && f2c.phase === 'calendar' && f2c.talk && f2c.next === 'fr3', JSON.stringify({ f2a: { ...f2a, rep: null }, f2b, f2c }));
+    for (const id of ['fr3', 'fr4']) {   // the last two friendlies: Quick Sim + the Coach's Word
+      await toFriendly();
+      await page.evaluate(() => { YAM.ui.onInstantSim(); const s = YAM.game; if (s.talkPending) s.applyTeamTalk('praise'); YAM.ui.closeMatchday(); });
+    }
+    const f4 = await page.evaluate(() => { const s = YAM.game, lg = s.league;
+      return { date: s.calendar.date, phase: s.phase, next: s.nextMatchEvent()?.id, played: lg.fixtures.filter(f => lg.played(f)).length, stats: Object.keys(s.seasonStats).length, fr: s.calendar.events.filter(e => e.type === 'friendly' && e.done).length,
+        pre: s.inPreseason(), closed: s.diary.filter(d => d.key === 'cal.closedFr').length, kassa: s.kassaDue(), fees: s.fees, led: Object.values(s.ledger).reduce((a, m) => a + (m.fee || 0) + (m.rent || 0), 0) }; });
+    check('v3.29 after the 4 friendlies: Sun 12 Sep, next = matchday 1, still nothing in the table / season stats, 4 score lines in the diary, no KASSA / fees / rent so far',
+      f4.date === '2004-09-12' && f4.phase === 'calendar' && f4.next === 'md1' && f4.played === 0 && f4.stats === 0 && f4.fr === 4 && f4.pre && f4.closed === 4 && !f4.kassa && !f4.fees && f4.led === 0, JSON.stringify(f4));
+
+    // v3.29: an old save (no calendar.start, season 2002/03, no friendlies) keeps the v3.28 dates and rules
+    const old = await page.evaluate(() => {
+      const s = YAM.game; s.save();
+      const d = JSON.parse(localStorage.getItem(GameState.KEY));
+      d.season = 2002; delete d.calendar.start; d.calendar.date = '2002-09-01'; d.phase = 'calendar'; d.week = null; d.today = null; d.fees = null; d.lastReport = null;
+      d.calendar.events = Array.from({ length: 18 }, (_, i) => ({ id: `md${i + 1}`, type: 'match', md: i + 1, date: isoAdd('2002-09-07', 7 * i), done: false }));
+      d.league.fixtures.forEach(f => { f.hg = null; f.ag = null; });
+      const K = GameState.KEY; GameState.KEY = 'yam_v329_oldsave'; localStorage.setItem(GameState.KEY, JSON.stringify(d));
+      const g = new GameState(), out = {};
+      out.load = g.season === 2002 && g.calendar.date === '2002-09-01' && !g.calendar.start;
+      out.start = g.seasonStartDate(); out.md1 = g.leagueStartDate(); out.pre = g.inPreseason(); out.moneyOff = g.moneyOff(); out.kassa = g.kassaDue(); out.next = g.nextMatchEvent()?.id;
+      out.fr = g.calendar.events.filter(e => e.type === 'friendly').length;
+      g.rep.board = 50; g.addRep('board', -5); out.rep = g.rep.board - 50;
+      out.expel = g.expelBlock(g.squad[0].id, true); out.inj = g.capInjury(7);
+      const w = g.weekState(); w.present = false; w.emptyStreak = 0; g.calendar.date = '2002-09-01';
+      const b0 = g.rep.board; out.empty = { r: g.weekReview('2002-09-01'), b: g.rep.board - b0 };   // Sunday 1 Sep = the opening day: no review (as in v3.28)
+      g.calendar.date = '2002-09-08'; const w2 = g.weekState(); w2.present = false; const b1 = g.rep.board; out.empty2 = { r: g.weekReview('2002-09-08'), b: g.rep.board - b1 };
+      const led0 = JSON.stringify(g.ledger); g.repDaily('2002-10-01'); out.rent = g.ledger['2002-10']?.rent || 0;
+      out.saved = (() => { g.save(); return !('start' in JSON.parse(localStorage.getItem(GameState.KEY)).calendar); })();
+      localStorage.removeItem(GameState.KEY); GameState.KEY = K;
+      return out;
+    });
+    check('v3.29 old save (no calendar.start, 2002/03): season start = first match − 6 (1 Sep 2002), no friendlies, no honeymoon (addRep ×1, expel allowed, no injury cap, empty week penalised), KASSA due in September, rent on Oct 1; saved again without calendar.start',
+      old.load && old.start === '2002-09-01' && old.md1 === '2002-09-07' && !old.pre && !old.moneyOff && old.kassa && old.next === 'md1' && old.fr === 0 && old.rep === -5 && old.expel === null && old.inj === 7
+      && old.empty.r === null && old.empty2.r === 'empty' && old.empty2.b < 0 && old.rent === -100 && old.saved, JSON.stringify(old));
+
     await page.evaluate(() => YAM.ui.autoSim());   // v2.5: END DAY is manual; debug auto-sim to the match
     await page.waitForFunction(() => YAM.game.phase === 'matchday', null, { timeout: 20000 });
     check('calendar stops on matchday', true, await page.evaluate(() => YAM.ui.cal.date));
@@ -436,7 +624,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     // v1.9: budget + narrative events + locker room dialogue
     const talkOpen = () => page.evaluate(() => !document.getElementById('talk-layer').hidden);
     const hdr0 = await page.evaluate(() => ({ b: YAM.game.budget, txt: document.getElementById('hdr-budget').textContent,   // v3.15: $500 + this month's fees (every change is in the ledger)
-      led: Object.values(YAM.game.ledger).reduce((a, m) => a + Object.values(m).reduce((x, y) => x + y, 0), 0), fee: YAM.game.ledger['2002-09']?.fee || 0 }));
+      led: Object.values(YAM.game.ledger).reduce((a, m) => a + Object.values(m).reduce((x, y) => x + y, 0), 0), fee: YAM.game.ledger['2004-09']?.fee || 0 }));   // v3.29: no fees before October
     await page.evaluate(() => { YAM.game.budget = 100; YAM.ui.renderBudget(); YAM.ui.events.fire('boots'); });
     await page.waitForTimeout(150);
     await finishTyping();
@@ -451,8 +639,8 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     await talkClick('#talk-choices .talk-btn[data-i="1"]');
     const bt2 = await page.evaluate(k => ({ agi: YAM.game.player(k).physical.agility, closed: document.getElementById('talk-layer').hidden, pe: YAM.game.pendingEvent, b: YAM.game.budget,
       diary: YAM.game.diary[YAM.game.diary.length - 1].key, tail: YAM.game.diary.slice(-4).map(d => d.key + ':' + JSON.stringify(d.vars || {})) }), bt.kid);
-    check('budget in header = $500 + the ledger (September fees); Torn Boots: snitch face, unaffordable choice disabled, Esc blocked, "no" = agility −2',
-      hdr0.b === 500 + hdr0.led && hdr0.fee > 0 && hdr0.txt.includes('$' + hdr0.b) && bt.n === 3 && bt.dis && bt.en && bt.face && /\$100/.test(bt.hdr) && still
+    check('budget in header = $500 + the ledger (v3.29: no September fees — KASSA opens in October); Torn Boots: snitch face, unaffordable choice disabled, Esc blocked, "no" = agility −2',
+      hdr0.b === 500 + hdr0.led && hdr0.fee === 0 && hdr0.txt.includes('$' + hdr0.b) && bt.n === 3 && bt.dis && bt.en && bt.face && /\$100/.test(bt.hdr) && still
       && bt2.agi === Math.max(1, bt.agi - 2) && bt2.closed && !bt2.pe && bt2.b === 100 && bt2.tail.some(x => x.startsWith('ev.boots.b.diary:')), JSON.stringify({ hdr0, bt, still, bt2 }));   // v3.24: an injured starter's xi.auto may follow
     // v3.22: money offers open with the refusal (dad / scout / pool); the dad's refusal costs the kid only −5 morale
     const firstBtns = async id => { await page.evaluate(i => YAM.ui.events.fire(i), id); await finishTyping();
@@ -768,20 +956,20 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     await page.evaluate(() => { for (const k in YAM.game.duties) YAM.game.duties[k] = null; YAM.game.save(); YAM.ui.renderAll(); });
 
     // v2.4: Monday-first calendar grid + training days + The Truant
-    await page.evaluate(() => { YAM.ui.calMonth = '2002-09'; YAM.ui.renderDash(); });
+    await page.evaluate(() => { YAM.ui.calMonth = '2004-09'; YAM.ui.renderDash(); });   // v3.29: season 2004/05
     const cg = await page.evaluate(() => {
       const grid = () => [...document.querySelectorAll('#cal-grid > div')];
       const wd = [...document.querySelectorAll('#cal-grid .cal-wd')].map(x => x.textContent);
       const lead = () => grid().filter(x => !x.classList.contains('cal-wd')).findIndex(x => !x.classList.contains('out'));
       const trOk = () => [...document.querySelectorAll('#cal-grid .cal-day.training')].every(x => [2, 4].includes(new Date(x.dataset.date + 'T00:00:00Z').getUTCDay()));
       const sep = { lead: lead(), tr: document.querySelectorAll('#cal-grid .cal-day.training').length, ok: trOk(), cone: !!document.querySelector('#cal-grid .cal-day.training .cd-cone') };
-      YAM.ui.calMonth = '2002-10'; YAM.ui.renderDash();
+      YAM.ui.calMonth = '2004-10'; YAM.ui.renderDash();
       const oct = { lead: lead(), ok: trOk(), cols: (grid().length) % 7 };
       YAM.ui.calMonth = null; YAM.ui.renderDash();
       return { mon: wd[0] === fmtDate('2002-09-02', { weekday: 'short' }), sun: wd[6] === fmtDate('2002-09-08', { weekday: 'short' }), sep, oct };
     });
-    check('calendar: Monday-first header, Sep 2002 lead 6 (1st = Sunday), Oct 2002 lead 1 (1st = Tuesday), training cells = the plan / diary (Tue/Thu here)',
-      cg.mon && cg.sun && cg.sep.lead === 6 && cg.oct.lead === 1 && cg.sep.ok && cg.oct.ok && cg.sep.tr >= 4 && cg.sep.cone && cg.oct.cols === 0, JSON.stringify(cg));
+    check('calendar: Monday-first header, Sep 2004 lead 2 (1st = Wednesday), Oct 2004 lead 4 (1st = Friday), training cells = the plan / diary (Tue/Thu here)',
+      cg.mon && cg.sun && cg.sep.lead === 2 && cg.oct.lead === 4 && cg.sep.ok && cg.oct.ok && cg.sep.tr >= 4 && cg.sep.cone && cg.oct.cols === 0, JSON.stringify(cg));
     const trn = await page.evaluate(() => {
       const s = YAM.game, fit = s.squad.filter(p => p.available), lazy = fit[3];
       for (const p of s.squad) { p.energy = 80; p.dyn.sharpness = 50; p.psych.discipline = 15; }
@@ -893,7 +1081,8 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     });
     check('Quick Sim: instant and visual drivers give identical results (3 seeds)', same.every(Boolean), JSON.stringify(same));
     // v2.8: an immediate request in the match-day locker room (forced: every present kid asks) → "Go home"
-    await page.evaluate(() => { YAM.game.squad.forEach(p => { p.psych.discipline = 20; if (p.energy < 30) p.energy = 60; }); YAM.game.excusesOff = false; window.__EB = EXCUSE.BASE; EXCUSE.BASE = 1;
+    // (v3.29: the friendlies count out-of-position matches too — reset them so only the excuse can interrupt, as after one match in v3.28)
+    await page.evaluate(() => { YAM.game.squad.forEach(p => { p.psych.discipline = 20; if (p.energy < 30) p.energy = 60; p.outOfPositionMatches = 0; }); YAM.game.excusesOff = false; window.__EB = EXCUSE.BASE; EXCUSE.BASE = 1;
       YAM.game.rep.parents = 50; });
     await toLocker();
     await page.waitForFunction(() => !document.getElementById('talk-layer').hidden, null, { timeout: 4000 });
@@ -905,16 +1094,16 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     await page.evaluate(() => { EXCUSE.BASE = window.__EB; YAM.game.excusesOff = true; });
     check('immediate request: a present kid interrupts the locker room (Proceed blocked); "Go home" → out of today\'s squad, Parents +5',
       ex0.id === 'excuse' && ex0.n === 3 /* v3.25: + "While he's here: ask about…" */ && ex0.blocked && ex1.parents === 55 && ex1.absent === 'excused' && ex1.slot && ex1.done, JSON.stringify({ ex0, ex1 }));
-    const rp = await page.evaluate(() => {
-      const s = YAM.game, b0 = s.budget, lg0 = JSON.stringify(s.ledger['2002-10'] || {}); s.rep.board = 75; s.rep.parents = 80;
-      const got = c => s.ledger['2002-10']?.[c] || 0;
-      s.repDaily('2002-10-01'); const grant = got('grant'), rent = got('rent'), net = s.budget - b0;   // v3.15: the rent is booked next to the grant
-      const rentLine = s.diary.some(d => d.date === '2002-10-01' && d.key === 'fin.rent');
-      const b1 = s.budget; s.repDaily('2002-10-06'); const gift = s.budget - b1, don = got('donation');
+    const rp = await page.evaluate(() => {   // v3.29: October / November 2004 (after the preseason, rent from Oct 1)
+      const s = YAM.game, b0 = s.budget, lg0 = JSON.stringify(s.ledger['2004-10'] || {}); s.rep.board = 75; s.rep.parents = 80;
+      const got = c => s.ledger['2004-10']?.[c] || 0;
+      s.repDaily('2004-10-01'); const grant = got('grant'), rent = got('rent'), net = s.budget - b0;   // v3.15: the rent is booked next to the grant
+      const rentLine = s.diary.some(d => d.date === '2004-10-01' && d.key === 'fin.rent');
+      const b1 = s.budget; s.repDaily('2004-10-03'); const gift = s.budget - b1, don = got('donation');
       // overdue rent: the budget below $0 after the rent → Board −3 + diary line (no other penalty)
-      s.budget = 50; s.rep.board = 30; const bd0 = s.rep.board; /* board 30 → no grant */ s.repDaily('2002-11-01'); const late = { b: s.budget, board: s.rep.board - bd0, line: s.diary.some(d => d.date === '2002-11-01' && d.key === 'fin.rentLate') };
-      if (lg0 === '{}') delete s.ledger['2002-10']; else s.ledger['2002-10'] = JSON.parse(lg0);
-      delete s.ledger['2002-11'];
+      s.budget = 50; s.rep.board = 30; const bd0 = s.rep.board; /* board 30 → no grant */ s.repDaily('2004-11-01'); const late = { b: s.budget, board: s.rep.board - bd0, line: s.diary.some(d => d.date === '2004-11-01' && d.key === 'fin.rentLate') };
+      if (lg0 === '{}') delete s.ledger['2004-10']; else s.ledger['2004-10'] = JSON.parse(lg0);
+      delete s.ledger['2004-11'];
       const e = new YAM.MatchEngine(YAM.ui.homeTeam(), s.matchContext().team, { onLog() {}, onUpdate() {}, onEnd() {} }, { squadRep: 100 });
       s.rep.board = 50; s.rep.parents = 55; s.budget = b0;
       return { grant, rent, net, rentLine, gift, don, late, bonus: e.repBonus, mod: e.mod(0, 'atk') - e.mod(1, 'atk') };
@@ -1360,12 +1549,12 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     // v3.13: weekly AP formula — base 4 + carry (≤ 2, only from the previous week) + 1 after a win, max 7; spending; briefing line
     const apf = await page.evaluate(() => {
       const s = YAM.game, keep = { date: s.calendar.date, week: s.week, base: WEEK.AP_BASE, we: s.worldEvent, wl: s.worldLast }, out = {};
-      const mk = (left, res, gap = 7) => { s.week = { ...keep.week, start: '2003-03-03', ap: left }; s.calendar.date = isoAdd('2003-03-03', gap); s.lastResult = () => res;
+      const mk = (left, res, gap = 7) => { s.week = { ...keep.week, start: '2005-03-07', ap: left }; s.calendar.date = isoAdd('2005-03-07', gap); s.lastResult = () => res;
         const w = s.weekState(); return [w.ap, w.carry, w.apSources.win, w.apSources.total].join(); };
       out.base = mk(0, 'L') === '4,0,0,4'; out.carry1 = mk(1, 'D') === '5,1,0,5'; out.carryCap = mk(5, 'L') === '6,2,0,6';
       out.win = mk(0, 'W') === '5,0,1,5'; out.all = mk(2, 'W') === '7,2,1,7'; out.gap = mk(3, 'W', 14) === '5,0,1,5';
       WEEK.AP_BASE = 6; out.max = mk(2, 'W') === '7,2,1,7'; WEEK.AP_BASE = keep.base;
-      out.noBack = (() => { const w = s.week; s.calendar.date = '2003-03-04'; return s.weekState() === w; })();   // a debug jump back never rolls the week
+      out.noBack = (() => { const w = s.week; s.calendar.date = '2005-03-08'; return s.weekState() === w; })();   // a debug jump back never rolls the week
       s.week.ap = 1; out.spend = s.spendAP() && s.week.ap === 0 && !s.spendAP() && s.week.ap === 0;
       delete s.lastResult;
       out.real = [null, 'W', 'D', 'L'].includes(s.lastResult());
@@ -1382,7 +1571,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     // v3.13: a 5-training week → 'overload' absences from the 3rd training (seeded, not truancy, no roll call), Sunday: Parents −2
     const ov = await page.evaluate(() => {
       const s = YAM.game, keep = { date: s.calendar.date, week: s.week, today: s.today, ex: s.excusesOff, rep: { ...s.rep }, we: s.worldEvent, wl: s.worldLast, coh: s.cohesion, kids: s.squad.map(p => [p.energy, p.psych.discipline, p.injuryDays, p.suspensionMatches, p.awayDays, p.dyn.morale]) };
-      s.calendar.date = '2003-03-03'; s.week = null; s.today = null; s.excusesOff = true;
+      s.calendar.date = '2005-03-07'; s.week = null; s.today = null; s.excusesOff = true;
       s.weekState(); s.worldEvent = null;   // v3.14: no school / city event in this synthetic week
       for (const k of WEEK.PLAN_KEYS) s.setWeekPlan(k, 'tech'); s.confirmWeek();
       s.squad.forEach(p => { p.injuryDays = 0; p.suspensionMatches = 0; p.awayDays = 0; p.psych.discipline = 20; });   // nobody skips: only the curve
@@ -1398,8 +1587,8 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
           noCall: !pid || (s.ap === ap0 && !YAM.game.pendingEvent), again });
         s.dayRoutine(date); s.today = null; s.calendar.date = isoAdd(date, 1);
       }
-      const p0 = s.rep.parents, b0 = s.rep.board; s.calendar.date = '2003-03-09';
-      const review = s.weekReview('2003-03-09'), heavy = { r: review, parents: s.rep.parents - p0, board: s.rep.board - b0, diary: s.diary.at(-1)?.key };
+      const p0 = s.rep.parents, b0 = s.rep.board; s.calendar.date = '2005-03-13';
+      const review = s.weekReview('2005-03-13'), heavy = { r: review, parents: s.rep.parents - p0, board: s.rep.board - b0, diary: s.diary.at(-1)?.key };
       const ch = [attendChance({ psych: { discipline: 10 }, energy: 80 }, 2), attendChance({ psych: { discipline: 10 }, energy: 40 }, 2), attendChance({ psych: { discipline: 20 }, energy: 80 }, 3),
         attendChance({ psych: { discipline: 1 }, energy: 10 }, 4), attendChance({ psych: { discipline: 10 }, energy: 80 }, 0)].map(v => +v.toFixed(3));
       const done = s.week.trainingsDone;
@@ -1415,13 +1604,13 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     // v3.13: a week with no training at all → Sunday (through the real daily hook): Board −2, Parents −2, "the gym stood empty"
     const ew = await page.evaluate(() => {
       const s = YAM.game, ui = YAM.ui, keep = { date: s.calendar.date, week: s.week, today: s.today, rep: { ...s.rep }, we: s.worldEvent, wl: s.worldLast, coh: s.cohesion, kids: s.squad.map(p => [p.energy, p.dyn.sharpness, p.dyn.morale, p.injuryDays, p.awayDays]) };
-      s.calendar.date = '2003-03-10'; s.week = null; s.today = null; s.rep.parents = 50; s.rep.board = 50;
+      s.calendar.date = '2005-03-14'; s.week = null; s.today = null; s.rep.parents = 50; s.rep.board = 50;
       s.weekState(); s.worldEvent = null; s.confirmWeek();   // empty plan (v3.14: and no world event)
       const b0 = s.rep.board, p0 = s.rep.parents, R = Math.random; Math.random = () => 0.5;
       let tr = 0;
-      for (let i = 0; i < 7; i++) { const d = isoAdd('2003-03-10', i); s.calendar.date = d; if (ui.cal.dailyHooks[0](d)?.key !== 'cal.rest') tr++; }
+      for (let i = 0; i < 7; i++) { const d = isoAdd('2005-03-14', i); s.calendar.date = d; if (ui.cal.dailyHooks[0](d)?.key !== 'cal.rest') tr++; }
       Math.random = R;
-      const r = { tr, board: s.rep.board - b0, parents: s.rep.parents - p0, diary: s.diary.some(d => d.key === 'week.empty' && d.date === '2003-03-16'), text: L.t('week.empty'), both: !!(I18N.en['week.empty'] && I18N.ru['week.empty'] && I18N.en['pl.warn.heavy'] && I18N.ru['pl.warn.over']) };
+      const r = { tr, board: s.rep.board - b0, parents: s.rep.parents - p0, diary: s.diary.some(d => d.key === 'week.empty' && d.date === '2005-03-20'), text: L.t('week.empty'), both: !!(I18N.en['week.empty'] && I18N.ru['week.empty'] && I18N.en['pl.warn.heavy'] && I18N.ru['pl.warn.over']) };
       s.squad.forEach((p, i) => { [p.energy, p.dyn.sharpness, p.dyn.morale, p.injuryDays, p.awayDays] = keep.kids[i]; });
       Object.assign(s.rep, keep.rep); s.week = keep.week; s.today = keep.today; s.calendar.date = keep.date; s.worldEvent = keep.we; s.worldLast = keep.wl; s.cohesion = keep.coh;
       return r;
@@ -1433,7 +1622,8 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     await page.evaluate(() => {
       const s = YAM.game, ui = YAM.ui;
       if (ui.locker.isOpen) ui.locker.close(); if (ui.planner.isOpen) ui.planner.close(); if (ui.briefing.isOpen) ui.briefing.close();
-      s.phase = 'calendar'; s.calendar.date = '2002-12-02'; s.week = null; s.today = null; s.away = null; s.excusesOff = true;
+      s.phase = 'calendar'; s.calendar.date = '2004-12-06';   // v3.29: was 2 Dec 2002 (+105 weeks, same weekday, inside season 2004/05)
+      s.week = null; s.today = null; s.away = null; s.excusesOff = true;
       if (s.kassaDue()) s.confirmKassa('normal');   // v3.15: December's cash desk out of the way
       s.weekState(); ui.show('dash'); ui.renderAll();
       ui.debug.open(); ui.debug.tab = 'god'; ui.debug.render();
@@ -1455,7 +1645,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       tip: document.querySelector('#pl-grid .pl-col.we .pl-we')?.title || '' }));
     check('v3.14 world events: DEBUG forces "athletics" this week (one day Tue–Thu, top 4 by speed + acceleration, ≤ 1 wrong pick); Monday briefing news names the day but nobody; PLANNER.EXE marks the day (✦ + tooltip)',
       w1.e?.id === 'athletics' && w1.e.tier === 2 && w1.e.days.length === 1 && [2, 3, 4].includes(new Date(w1.e.days[0] + 'T00:00:00Z').getUTCDay()) && w1.e.playerIds.length === 4
-      && w1.e.weekStart === '2002-12-02' && w1.wrongAtMost1 && /athletics|спартакиад/i.test(w1.msg) && w1.open && w1.world === 1 && w1.news[0].includes(w1.dayWord) && w1.noNames
+      && w1.e.weekStart === '2004-12-06' && w1.wrongAtMost1 && /athletics|спартакиад/i.test(w1.msg) && w1.open && w1.world === 1 && w1.news[0].includes(w1.dayWord) && w1.noNames
       && w2.open && w2.cols.length === 1 && w2.cols[0] === w1.e.days[0] && w2.tip.length > 10, JSON.stringify({ w1, w2 }));
     // (2) on that day: the picked kids are away ('world:athletics'), not truants, rested, no roll call, no office, rep unchanged, diary names them
     const w3 = await page.evaluate(d => {
@@ -1503,19 +1693,19 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       return out;
     });
     check('v3.14 quarter tests (Mon–Thu, everyone): a 1st-training-of-the-week roll call loses kids (×0.75, seeded, label "world:tests") vs none with the same seed and no event; trainees −5 extra condition',
-      w4.idx.join() === '0,0,0,0' && w4.noAbs === 0 && w4.withAbs > 0 && w4.allTests && !w4.skip && w4.eNo === 70 && w4.eT === 65 && w4.all && w4.days === '2002-12-02,2002-12-03,2002-12-04,2002-12-05'
+      w4.idx.join() === '0,0,0,0' && w4.noAbs === 0 && w4.withAbs > 0 && w4.allTests && !w4.skip && w4.eNo === 70 && w4.eT === 65 && w4.all && w4.days === '2004-12-06,2004-12-07,2004-12-08,2004-12-09'
       && /school|контрольн/i.test(w4.label) && w4.again, JSON.stringify(w4));
     // (5) the weekly roll: seeded, ~half the weeks, never two weeks running (CHANCE 1 → every other week), never in the season's first week
     const w5 = await page.evaluate(() => {
       const s = YAM.game, keep = { we: s.worldEvent, wl: s.worldLast, ch: WORLD.CHANCE }, out = {};
-      const run = () => { s.worldLast = null; const seq = []; for (let i = 0; i < 40; i++) { const e = s.rollWorldEvent(isoAdd('2002-09-09', 7 * i)); seq.push(e ? e.id : ''); } return seq; };
+      const run = () => { s.worldLast = null; const seq = []; for (let i = 0; i < 40; i++) { const e = s.rollWorldEvent(isoAdd('2004-09-20', 7 * i)); seq.push(e ? e.id : ''); } return seq; };
       const a = run(); out.n = a.filter(Boolean).length;
       out.noRow = a.every((x, i) => !(x && a[i - 1]));
       out.det = JSON.stringify(run()) === JSON.stringify(a);
       WORLD.CHANCE = 1; const b = run(); WORLD.CHANCE = keep.ch;
       out.alt = b.every((x, i) => !!x === (i % 2 === 0)); out.rows = new Set(b.filter(Boolean)).size;
       s.worldLast = null;
-      out.first = !s.rollWorldEvent(weekStartOf(s.calendar.events.find(e => e.type === 'match').date)) && !s.rollWorldEvent('2002-08-26');
+      out.first = !s.rollWorldEvent(weekStartOf(s.calendar.events.find(e => e.type === 'match').date)) && !s.rollWorldEvent('2004-08-09');
       out.noRandom = !/Math\.random/.test(GameState.prototype.rollWorldEvent.toString() + GameState.prototype.buildWorldEvent.toString());
       out.council = (() => { const r = s.worldRow('council'), all = s.squad.slice(0, 6); const keepD = all.map(p => p.psych.discipline);
         all.forEach((p, i) => { p.psych.discipline = i < 2 ? 5 : 12; }); const two = r.pick.n(all); all[1].psych.discipline = 12; const one = r.pick.n(all);
@@ -1531,22 +1721,23 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     await page.waitForFunction(() => window.YAM && window.YAM.ui);
     const w6b = await page.evaluate(() => ({ e: JSON.stringify(YAM.game.worldEvent), last: YAM.game.worldLast, wk: YAM.game.week?.start }));
     check('v3.14 deterministic picks: same week + squad → same playerIds (recomputed twice), and the saved event comes back unchanged after a reload',
-      w1.same && w6a === w6b.e && JSON.parse(w6b.e).id === 'athletics' && w6b.last === '2002-12-02' && w6b.wk === '2002-12-02', JSON.stringify({ w6a, w6b }));
+      w1.same && w6a === w6b.e && JSON.parse(w6b.e).id === 'athletics' && w6b.last === '2004-12-06' && w6b.wk === '2004-12-06', JSON.stringify({ w6a, w6b }));
     // v3.15 CASH DESK — (1) KASSA.EXE opens at the first stop of a new month (before the briefing / PLANNER.EXE) with last month's ledger
     const k0 = await page.evaluate(() => {
       const s = YAM.game, ui = YAM.ui;
       for (const v of ['locker', 'planner', 'briefing', 'kassa']) if (ui[v].isOpen) ui[v].layer.hidden = true;
       ui.events.enabled = false; s.excusesOff = true; s.pendingEvent = null;
-      s.phase = 'calendar'; s.calendar.date = '2002-11-03'; s.week = null; s.today = null; s.away = null; s.worldEvent = null;   // Sunday (quiet) → Monday 4 Nov
+      s.eventQueue = s.eventQueue.filter(q => q.id !== 'scoutpoach');   // v3.29: the scout's return (seeded by the showcase date) may now fall due in this window — not this check's business
+      s.phase = 'calendar'; s.calendar.date = '2004-10-31'; s.week = null; s.today = null; s.away = null; s.worldEvent = null;   // Sunday (quiet) → Monday 1 Nov   // v3.29: Nov 2002 dates moved +104 weeks into Oct–Nov 2004 (same weekdays; Mon 1 Nov = the month's first stop)
       s.weekState(); s.weekState().confirmed = true;
       const ids = s.squad.map(p => p.id);
-      s.fees = { month: '2002-10', level: 'normal', amount: 10, started: true, status: Object.fromEntries(ids.map((id, i) => [id, i < 2 ? 'owed' : i === 2 ? 'half' : 'paid'])),
+      s.fees = { month: '2004-10', level: 'normal', amount: 10, started: true, status: Object.fromEntries(ids.map((id, i) => [id, i < 2 ? 'owed' : i === 2 ? 'half' : 'paid'])),
         reminded: {}, reason: {}, carry: {}, next: {}, got: { [ids[2]]: 5 } };
-      s.ledger['2002-10'] = { fee: 120, grant: 50, donation: 20, rent: -100, event: -30 };
+      s.ledger['2004-10'] = { fee: 120, grant: 50, donation: 20, rent: -100, event: -30 };
       s.budget = 400; s.rep.parents = 50; s.save(); ui.show('dash'); ui.renderAll();
       return { ids, label: document.getElementById('btn-sim').textContent };
     });
-    await page.click('#btn-sim');   // [ CONTINUE ] → Monday 4 Nov: the month's first stop — v3.17: ONE window, PLANNER.EXE with the cash block
+    await page.click('#btn-sim');   // [ CONTINUE ] → Monday 1 Nov: the month's first stop — v3.17: ONE window, PLANNER.EXE with the cash block
     const k1 = await page.evaluate(() => {
       const t = [...document.querySelectorAll('#pl-ks-report tr')].map(r => [r.dataset.cat, r.querySelector('td + td').textContent.trim()]);
       return { date: YAM.game.calendar.date, kassa: YAM.ui.kassa.isOpen, brief: YAM.ui.briefing.isOpen, planner: YAM.ui.planner.isOpen, blk: YAM.ui.dayBlockers()[0],
@@ -1561,29 +1752,29 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     const k2 = await page.evaluate(ids => { const s = YAM.game, f = s.fees;
       return { kassa: YAM.ui.kassa.isOpen, brief: YAM.ui.briefing.isOpen, planner: YAM.ui.planner.isOpen, confirmed: s.weekState().confirmed, plan: s.weekState().plan.tue,
         month: f.month, level: f.level, amount: f.amount, parents: s.rep.parents, owed: ids.every(id => f.status[id] === 'owed'),
-        carry: f.carry[ids[2]], due: s.feeDue(ids[2]), lost: s.diary.some(d => d.key === 'fee.lost' && d.date === '2002-10-31' && d.vars.n === 2), blk: YAM.ui.dayBlockers()[0] || null }; }, k0.ids);
+        carry: f.carry[ids[2]], due: s.feeDue(ids[2]), lost: s.diary.some(d => d.key === 'fee.lost' && d.date === '2004-10-31' && d.vars.n === 2), blk: YAM.ui.dayBlockers()[0] || null }; }, k0.ids);
     check('v3.15 → v3.17 cash desk on a Monday: the month\'s first stop is ONE window — PLANNER.EXE (z 50, Esc layer) with the cash block (last month\'s ledger rows + total + budget, Low / Normal (default) / High); one [ CONFIRM WEEK ] → level + Parents −3 once, everyone owes, Oct unpaid lost (diary count), half carried, plan saved',
-      /CONTINUE|ПРОДОЛЖИТЬ/.test(k0.label) && k1.date === '2002-11-04' && !k1.kassa && !k1.brief && k1.planner && k1.block && k1.blk === 'week' && k1.z === 50 && k1.top === 'planner-view' && /Касса|Cash/.test(k1.title)
+      /CONTINUE|ПРОДОЛЖИТЬ/.test(k0.label) && k1.date === '2004-11-01' && !k1.kassa && !k1.brief && k1.planner && k1.block && k1.blk === 'week' && k1.z === 50 && k1.top === 'planner-view' && /Касса|Cash/.test(k1.title)
       && k1.rows.fee === '+$120' && k1.rows.grant === '+$50' && k1.rows.donation === '+$20' && k1.rows.rent === '−$100' && k1.rows.event === '−$30' && k1.rows.total === '+$60' && k1.budget
-      && k1.radios === 3 && k1.checked === 'normal' && !k2.kassa && !k2.brief && !k2.planner && k2.confirmed && k2.plan === 'match' && k2.month === '2002-11' && k2.level === 'high' && k2.amount === 15 && k2.parents === k1.parents - 3 && k2.owed
+      && k1.radios === 3 && k1.checked === 'normal' && !k2.kassa && !k2.brief && !k2.planner && k2.confirmed && k2.plan === 'match' && k2.month === '2004-11' && k2.level === 'high' && k2.amount === 15 && k2.parents === k1.parents - 3 && k2.owed
       && k2.carry === 5 && k2.due === 20 && k2.lost && k2.blk === null, JSON.stringify({ k0: k0.label, k1, k2 }));
     // (3) the fee day = the first training of the month: briefing line, Fees panel, paid kids add 'fee' money, free [ Remind ]
-    await page.click('#btn-sim');   // → Tuesday 5 Nov (training) — the briefing opens by itself
+    await page.click('#btn-sim');   // → Tuesday 2 Nov (training) — the briefing opens by itself
     const f0 = await page.evaluate(() => ({ date: YAM.game.calendar.date, brief: YAM.ui.briefing.isOpen, agenda: document.getElementById('mb-agenda').textContent, started: YAM.game.fees.started,
-      fee0: YAM.game.ledger['2002-11']?.fee || 0 }));
+      fee0: YAM.game.ledger['2004-11']?.fee || 0 }));
     await page.click('#mb-go'); await page.waitForTimeout(300);
     const f1 = await page.evaluate(() => {
       const s = YAM.game, f = s.fees, lk = s.dayState().locker, box = document.getElementById('lr-fees');
       const paid = s.squad.filter(p => f.status[p.id] === 'paid'), here = s.squad.filter(p => !lk.absent[p.id]);
       const owesHere = here.filter(p => s.feeOwes(p.id));
       return { open: YAM.ui.locker.isOpen, panel: !box.hidden, rows: box.querySelectorAll('.lrf-row').length, n: s.squad.length, started: f.started,
-        paid: paid.length, paidAbsent: paid.some(p => lk.absent[p.id]), fee: s.ledger['2002-11']?.fee || 0, want: paid.reduce((a, p) => a + f.got[p.id], 0),
+        paid: paid.length, paidAbsent: paid.some(p => lk.absent[p.id]), fee: s.ledger['2004-11']?.fee || 0, want: paid.reduce((a, p) => a + f.got[p.id], 0),
         sum: box.querySelector('.lrf-head').textContent, btns: box.querySelectorAll('[data-remind]').length, owesHere: owesHere.map(p => p.id), firstOwes: owesHere[0]?.id || null };
     });
     if (f1.firstOwes) await page.click(`#lr-fees [data-remind="${f1.firstOwes}"]`);
     const f2 = await page.evaluate(id => ({ rem: id ? !!YAM.game.fees.reminded[id] : true, label: id ? !!document.querySelector('#lr-fees .lrf-rem') : true, ap: YAM.game.ap }), f1.firstOwes);
     check('v3.15 fee day (1st training of the month): briefing line, Fees panel in the Locker Room (one row per kid, ✓ / ✗), only present kids pay, paid fees booked under "fee", free [ Remind ] for present kids who owe',
-      f0.date === '2002-11-05' && f0.brief && /\$15/.test(f0.agenda) && !f0.started && f0.fee0 === 0 && f1.open && f1.panel && f1.rows === f1.n && f1.started && f1.paid > 0 && !f1.paidAbsent
+      f0.date === '2004-11-02' && f0.brief && /\$15/.test(f0.agenda) && !f0.started && f0.fee0 === 0 && f1.open && f1.panel && f1.rows === f1.n && f1.started && f1.paid > 0 && !f1.paidAbsent
       && f1.fee === f1.want && f1.fee >= f1.paid * 15 && f1.btns === f1.owesHere.length && f2.rem && f2.label, JSON.stringify({ f0, f1, f2 }));
     // (5) the fee talk: nomoney only for poor kids (fixed per month, saved); Waive → waived, morale +8, Squad +2, no rep penalty
     const t0 = await page.evaluate(() => {
@@ -1617,13 +1808,13 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       const s = YAM.game, keep = { fees: s.fees, ledger: JSON.stringify(s.ledger), budget: s.budget, w: s.squad.map(p => p.wealth) }, out = {};
       s.squad.forEach(p => { p.wealth = 'poor'; });
       const rate = level => { let paid = 0, n = 0;
-        for (let i = 0; i < 12; i++) { const date = isoAdd('2002-11-05', i); s.calendar.date = date;
-          s.fees = { month: '2002-11', level, amount: FINANCE.FEES[level].fee, started: false, status: Object.fromEntries(s.squad.map(p => [p.id, 'owed'])), reminded: {}, reason: {}, carry: {}, next: {}, got: {}, trn: FINANCE.MIN_TRAININGS };   // v3.21: a month with enough trainings (the level is measured, not the training rule)
+        for (let i = 0; i < 12; i++) { const date = isoAdd('2004-11-02', i); s.calendar.date = date;
+          s.fees = { month: '2004-11', level, amount: FINANCE.FEES[level].fee, started: false, status: Object.fromEntries(s.squad.map(p => [p.id, 'owed'])), reminded: {}, reason: {}, carry: {}, next: {}, got: {}, trn: FINANCE.MIN_TRAININGS };   // v3.21: a month with enough trainings (the level is measured, not the training rule)
           paid += s.collectFees(date, {}).length; n += s.squad.length; }
         return paid / n; };
       out.normal = +rate('normal').toFixed(2); out.high = +rate('high').toFixed(2); out.low = +rate('low').toFixed(2);
       out.chances = [feeChance('poor', 'first', 'normal'), feeChance('poor', 'first', 'high'), feeChance('rich', 'reminded', 'low'), feeChance('middle', 'later', 'high')].map(v => +v.toFixed(3));
-      s.squad.forEach((p, i) => { p.wealth = keep.w[i]; }); s.fees = keep.fees; s.ledger = JSON.parse(keep.ledger); s.budget = keep.budget; s.calendar.date = '2002-11-05';
+      s.squad.forEach((p, i) => { p.wealth = keep.w[i]; }); s.fees = keep.fees; s.ledger = JSON.parse(keep.ledger); s.budget = keep.budget; s.calendar.date = '2004-11-02';
       // wealth: same id → same value; distribution; independent of skills; old saves / AI / pool all have one
       const ids = Array.from({ length: 4000 }, (_, i) => 'w' + i), ws = ids.map(id => Player.rollWealth(id));
       out.share = WEALTH.KEYS.map(k => +(ws.filter(w => w === k).length / ids.length).toFixed(2));
@@ -1668,7 +1859,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       const s = YAM.game, ui = YAM.ui;
       for (const v of ['locker', 'planner', 'briefing', 'kassa']) if (ui[v].isOpen) ui[v].layer.hidden = true;
       ui.events.enabled = false; s.excusesOff = true; s.pendingEvent = null; ui.modal.close();
-      s.phase = 'calendar'; s.calendar.date = '2002-11-11'; s.week = null; s.today = null; s.away = null;   // a fresh Monday
+      s.phase = 'calendar'; s.calendar.date = '2004-11-08'; s.week = null; s.today = null; s.away = null;   // a fresh Monday
       if (s.kassaDue()) s.confirmKassa('normal');
       s.weekState(); s.worldEvent = null; s.dayState().briefed = true;
       const w = s.week; w.ap = 3;
@@ -1700,31 +1891,31 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     const ls1 = await page.evaluate(({ a, b, c }) => {
       const s = YAM.game, w = s.week, out = {};
       // injured kid on Wednesday
-      s.calendar.date = '2002-11-11'; w.confirmed = false; w.lessons = GameState.noLessons(); w.ap = 5;
+      s.calendar.date = '2004-11-08'; w.confirmed = false; w.lessons = GameState.noLessons(); w.ap = 5;
       s.setLesson('wed', a, 'technical'); s.setLesson('thu', b, 'tactical'); s.setLesson('fri', c, 'technical'); w.confirmed = true;
       const ap0 = w.ap, A = s.player(a), B = s.player(b), C = s.player(c);
-      A.injuryDays = 3; s.worldEvent = { id: 'athletics', tier: 2, days: ['2002-11-14'], playerIds: [b], weekStart: '2002-11-11' };
-      s.calendar.date = '2002-11-13'; s.today = null; const r1 = s.dayRoutine('2002-11-13'), apAfter1 = w.ap;
-      s.calendar.date = '2002-11-14'; s.today = null; const r2 = s.dayRoutine('2002-11-14');
-      out.inj = { res: r1.lesson, ap: apAfter1 === ap0 + 1, diary: s.diary.some(d => d.date === '2002-11-13' && d.key === 'lesson.cancel') };
-      out.away = { res: r2.lesson, ap: w.ap === ap0 + 2, diary: s.diary.some(d => d.date === '2002-11-14' && d.key === 'lesson.cancel') };
+      A.injuryDays = 3; s.worldEvent = { id: 'athletics', tier: 2, days: ['2004-11-11'], playerIds: [b], weekStart: '2004-11-08' };
+      s.calendar.date = '2004-11-10'; s.today = null; const r1 = s.dayRoutine('2004-11-10'), apAfter1 = w.ap;
+      s.calendar.date = '2004-11-11'; s.today = null; const r2 = s.dayRoutine('2004-11-11');
+      out.inj = { res: r1.lesson, ap: apAfter1 === ap0 + 1, diary: s.diary.some(d => d.date === '2004-11-10' && d.key === 'lesson.cancel') };
+      out.away = { res: r2.lesson, ap: w.ap === ap0 + 2, diary: s.diary.some(d => d.date === '2004-11-11' && d.key === 'lesson.cancel') };
       s.worldEvent = null; A.injuryDays = 0;
       // Friday: C's technique lesson with a forced seed (growth roll always succeeds), room left everywhere
       const keep = { tac: { ...C.tactical }, phy: { ...C.physical }, tech: { ...C.technical }, gains: { ...C.gains }, pot: C.psych.potential, energy: C.energy };
       C.gains = {}; C.psych.potential = 10; for (const k in C.technical) C.technical[k] = Math.min(C.technical[k], 12);
       const MULT = LESSON.MULT; LESSON.MULT = 1000;   // forced: the growth roll always succeeds (the skill pick stays seeded)
-      C.energy = 60; s.calendar.date = '2002-11-15'; s.today = null;
-      const tech0 = JSON.stringify(C.technical), r3 = s.dayRoutine('2002-11-15');
+      C.energy = 60; s.calendar.date = '2004-11-12'; s.today = null;
+      const tech0 = JSON.stringify(C.technical), r3 = s.dayRoutine('2004-11-12');
       LESSON.MULT = MULT;
       const grown = Object.keys(C.technical).filter(k => C.technical[k] !== JSON.parse(tech0)[k]);
       out.lesson = { res: r3.lesson, energy: C.energy, grown, gain: Object.values(C.gains).reduce((x, y) => x + y, 0),
         others: JSON.stringify(C.tactical) === JSON.stringify(keep.tac) && JSON.stringify(C.physical) === JSON.stringify(keep.phy),
-        diary: s.diary.some(d => d.date === '2002-11-15' && d.key === 'lesson.done'), improved: s.diary.some(d => d.date === '2002-11-15' && d.key === 'lesson.improved'),
-        text: YAM.ui.entryText({ ...s.diary.find(d => d.date === '2002-11-15' && d.key === 'lesson.done'), r: 0 }), done: w.lessons.fri.done, noNum: true };
+        diary: s.diary.some(d => d.date === '2004-11-12' && d.key === 'lesson.done'), improved: s.diary.some(d => d.date === '2004-11-12' && d.key === 'lesson.improved'),
+        text: YAM.ui.entryText({ ...s.diary.find(d => d.date === '2004-11-12' && d.key === 'lesson.done'), r: 0 }), done: w.lessons.fri.done, noNum: true };
       const clue = s.diary.find(d => d.key === 'lesson.clue');
       if (clue) out.lesson.noNum = !/\d/.test(YAM.ui.entryText({ ...clue, r: 0 }).replace(/^\S+\s/, ''));
       Object.assign(C, { tactical: keep.tac, physical: keep.phy, technical: keep.tech, gains: keep.gains }); C.psych.potential = keep.pot; C.energy = keep.energy;
-      out.det = (() => { const x = []; for (let i = 0; i < 2; i++) x.push(seeded('2002-11-15#lesson#' + c)()); return x[0] === x[1]; })();
+      out.det = (() => { const x = []; for (let i = 0; i < 2; i++) x.push(seeded('2004-11-12#lesson#' + c)()); return x[0] === x[1]; })();
       out.noRandom = !/Math\.random/.test(GameState.prototype.runLesson.toString() + GameState.prototype.setLesson.toString());
       return out;
     }, ls0);
@@ -1834,15 +2025,15 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       const s = YAM.game, ui = YAM.ui, out = {};
       for (const v of ['locker', 'planner', 'briefing', 'kassa']) if (ui[v].isOpen) ui[v].layer.hidden = true;
       ui.events.enabled = false; s.excusesOff = true; s.pendingEvent = null; s.phase = 'calendar';
-      s.calendar.date = '2002-11-19'; s.week = null; s.today = null; s.worldEvent = null; s.weekState();   // Tuesday 19 Nov
+      s.calendar.date = '2004-11-16'; s.week = null; s.today = null; s.worldEvent = null; s.weekState();   // Tuesday 16 Nov
       s.setWeekPlan('tue', 'match'); s.setWeekPlan('thu', 'match'); s.confirmWeek();
       const k = s.squad[1], date = s.calendar.date;
-      s.newsSeen = {}; s.away = [{ date: '2002-11-18', key: 'cal.rest', vars: { n: 10 } }];
+      s.newsSeen = {}; s.away = [{ date: '2004-11-15', key: 'cal.rest', vars: { n: 10 } }];
       out.quiet = !ui.briefing.hasNews();
       ui.briefing.open();
       out.silent = { brief: ui.briefing.isOpen, briefed: !!s.dayState().briefed, locker: ui.locker.isOpen, away: s.away };
       ui.locker.layer.hidden = true; s.today = null;
-      s.away = [{ date: '2002-11-18', key: 'cal.rest', vars: { n: 10 } }, { date: '2002-11-18', key: 'tr.hurt', vars: { s: { list: [{ pid: k.id }] } }, cls: 'ev' }, { date: '2002-11-18', key: 'cal.rest', vars: { n: 10 } }];
+      s.away = [{ date: '2004-11-15', key: 'cal.rest', vars: { n: 10 } }, { date: '2004-11-15', key: 'tr.hurt', vars: { s: { list: [{ pid: k.id }] } }, cls: 'ev' }, { date: '2004-11-15', key: 'cal.rest', vars: { n: 10 } }];
       out.news = ui.briefing.hasNews();
       ui.briefing.open();
       const ul = document.getElementById('mb-away');
@@ -1853,8 +2044,8 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       out.after = { locker: ui.locker.isOpen, seen: Object.keys(s.newsSeen) };
       ui.locker.layer.hidden = true;
       const obs = { date, key: 'obs.ok.0', vars: { k: { pid: k.id } } }, rep = { date, key: 'rep.parentsGift', vars: { m: '$5' } };
-      s.markNews([obs, rep], '2002-11-01');
-      out.mute = { d13: s.newsFresh(obs, '2002-11-14'), d14: s.newsFresh(obs, '2002-11-15'), rep: s.newsFresh(rep, '2002-11-02'), other: s.newsFresh({ ...obs, vars: { k: { pid: s.squad[2].id } } }, '2002-11-02') };
+      s.markNews([obs, rep], '2004-10-29');
+      out.mute = { d13: s.newsFresh(obs, '2004-11-11'), d14: s.newsFresh(obs, '2004-11-12'), rep: s.newsFresh(rep, '2004-10-30'), other: s.newsFresh({ ...obs, vars: { k: { pid: s.squad[2].id } } }, '2004-10-30') };
       s.save(); out.saved = JSON.parse(localStorage.getItem(GameState.KEY)).newsSeen && true;
       return out;
     });
@@ -1877,16 +2068,16 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     const tr0 = await page.evaluate(() => { const s = YAM.game, L1 = document.getElementById('morning-briefing-view');
       return { open: !L1.hidden, report: L1.classList.contains('mb-report'), date: s.calendar.date, title: document.getElementById('mb-date').textContent,
         lines: [...document.querySelectorAll('#mb-away li')].map(x => x.textContent), news: getComputedStyle(document.querySelector('#morning-briefing-view .mb-news')).display,
-        awayTue: (s.away || []).some(e => e.date === '2002-11-19') }; });
+        awayTue: (s.away || []).some(e => e.date === '2004-11-16') }; });
     await fit('report');   // v3.26: training report
     await page.click('#mb-go');
     await page.waitForTimeout(200);
     const tr1 = await page.evaluate(() => { const s = YAM.game; YAM.ui.skipReports = undefined;
-      return { report: document.getElementById('morning-briefing-view').classList.contains('mb-report'), date: s.calendar.date, awayTue: (s.away || []).some(e => e.date === '2002-11-19'),
+      return { report: document.getElementById('morning-briefing-view').classList.contains('mb-report'), date: s.calendar.date, awayTue: (s.away || []).some(e => e.date === '2004-11-16'),
         seen: Object.keys(s.newsSeen).some(k => k.startsWith('cal.') || k.startsWith('tr.') || k.startsWith('obs.')) }; });
     check('v3.17 [ Remind everyone ]: reminds every plain debtor (not half / waived / paid), free, then disabled; training report opens right after the training day (who came / why not, same window in report mode), [ OK ] → CONTINUE goes on and Tuesday\'s lines are not repeated',
-      rm0.btn && !rm0.dis && rm1.owed && !rm1.others && rm1.dis && tr0.open && tr0.report && tr0.date === '2002-11-20' && /19/.test(tr0.title) && tr0.lines.length >= 1 && /\d+/.test(tr0.lines[0]) && tr0.news === 'none'
-      && !tr1.report && tr1.date >= '2002-11-20' && !tr1.awayTue, JSON.stringify({ rm0, rm1, tr0, tr1 }));
+      rm0.btn && !rm0.dis && rm1.owed && !rm1.others && rm1.dis && tr0.open && tr0.report && tr0.date === '2004-11-17' && /16/.test(tr0.title) && tr0.lines.length >= 1 && /\d+/.test(tr0.lines[0]) && tr0.news === 'none'
+      && !tr1.report && tr1.date >= '2004-11-17' && !tr1.awayTue, JSON.stringify({ rm0, rm1, tr0, tr1 }));
     // v3.18 CLUES: truth vs WRONG, no contradiction with stats, confirmation, cap + migration, role-change cost, 📝 badge
     const cl1 = await page.evaluate(async () => {
       const s = YAM.game, ui = YAM.ui, sq = s.squad.filter(p => p.archetype !== 'GK'), out = {}, W = CLUES.WRONG, days = [];
@@ -1978,7 +2169,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       await v319calm();
       await page.evaluate(() => { const s = YAM.game, ui = YAM.ui;
         if (s.phase === 'post') { if (s.reviewPending) s.reviewPick(0); if (s.talkPending) s.applyTeamTalk('praise'); ui.closeMatchday(); }
-        if (s.phase === 'seasonEnd') ui.onDashAction();
+        if (s.phase === 'seasonEnd') ui.onDashAction(); window.__skipPre();
         if (s.phase === 'calendar') ui.autoSim(); });
       await page.waitForFunction(() => YAM.game.phase === 'matchday' || (YAM.game.pendingEvent && !document.getElementById('talk-layer').hidden), null, { timeout: 30000 });
       await page.evaluate(f => { const s = YAM.game, ui = YAM.ui; ui.modal.close(); ui.locker.close?.(); ui.briefing.close?.();
@@ -2194,7 +2385,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     // 9. auto-sim plays a whole season with REVIEW (first card) without getting stuck
     await v319calm();
     await page.evaluate(() => { const s = YAM.game, ui = YAM.ui; if (s.phase === 'post') { if (s.reviewPending) s.reviewPick(0); if (s.talkPending) s.applyTeamTalk('praise'); ui.closeMatchday(); }
-      s.newSeason(s.season + 1); ui.cal.attach(s.calendar); ui.engine = null; ui.prepareMatch(); ui.renderAll();
+      s.newSeason(s.season + 1); ui.cal.attach(s.calendar); ui.engine = null; ui.prepareMatch(); ui.renderAll(); window.__skipPre();
       window.__rv = { picks: 0, opened: 0 }; const pick = s.reviewPick.bind(s); s.reviewPick = i => { window.__rv.picks++; return pick(i); };
       const op = ui.reviewView.open.bind(ui.reviewView); ui.reviewView.open = () => { window.__rv.opened++; return op(); }; });
     let guard = 0, owed = 0;
@@ -2222,7 +2413,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         await v320calm();
         await page.evaluate(() => { const s = YAM.game, ui = YAM.ui;
           if (s.phase === 'post') { s.afterAuto(); if (s.reviewPending) s.reviewPick(0); if (s.talkPending) s.applyTeamTalk('praise'); ui.closeMatchday(); }
-          if (s.phase === 'seasonEnd') ui.onDashAction();
+          if (s.phase === 'seasonEnd') ui.onDashAction(); window.__skipPre();
           if (s.phase === 'calendar') ui.autoSim(); });
         await page.waitForFunction(() => YAM.game.phase === 'matchday' || (YAM.game.pendingEvent && !document.getElementById('talk-layer').hidden), null, { timeout: 30000 });
         const res = await page.evaluate(m => { const s = YAM.game, ui = YAM.ui, ME = YAM.MatchEngine, orig = ME.prototype.modParts;
@@ -2500,7 +2691,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     await v320calm();
     await page.evaluate(() => { const s = YAM.game, ui = YAM.ui; ui.autoAfter = null; ui.autoReview = null; delete ui._autoAfter; delete ui._autoReview;
       if (s.phase === 'post') { s.afterAuto(); if (s.reviewPending) s.reviewPick(0); if (s.talkPending) s.applyTeamTalk('praise'); ui.closeMatchday(); }
-      s.newSeason(s.season + 1); ui.cal.attach(s.calendar); ui.engine = null; ui.prepareMatch(); ui.renderAll();
+      s.newSeason(s.season + 1); ui.cal.attach(s.calendar); ui.engine = null; ui.prepareMatch(); ui.renderAll(); window.__skipPre();
       window.__af = { auto: 0, opened: 0, L: 0, D: 0, voice: 0 }; const auto = s.afterAuto.bind(s); s.afterAuto = () => { if (s.after) window.__af.auto++; return auto(); };
       const op = ui.afterView.open.bind(ui.afterView); ui.afterView.open = () => { window.__af.opened++; return op(); }; });
     let guard = 0, owed = 0;
@@ -2523,7 +2714,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     const v321calm = () => page.evaluate(() => { const s = YAM.game, ui = YAM.ui; ui.autoPolicy = null; ui.events.enabled = false; s.excusesOff = true;
       s.eventQueue = []; s.pendingEvent = null; ui.events.view?.layer && (ui.events.view.layer.hidden = true); ui.modal.close(); ui.profile.close(); ui.debug.close(); ui.locker.close?.();
       if (s.phase === 'post') { s.afterAuto(); if (s.reviewPending) s.reviewPick(0); if (s.talkPending) s.applyTeamTalk('praise'); ui.closeMatchday(); }
-      if (s.phase === 'seasonEnd') ui.onDashAction(); });
+      if (s.phase === 'seasonEnd') ui.onDashAction(); window.__skipPre(); });
     await v321calm();
     // 1. Sunday formula through the real daily hook: an empty week → C × 0.7; two full trainings → C × 0.7 + 12 × T_eff (rises)
     const c1 = await page.evaluate(() => {
@@ -2703,7 +2894,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     const calm = () => page.evaluate(() => { const s = YAM.game, ui = YAM.ui; ui.autoPolicy = null; ui.events.enabled = false; s.excusesOff = true;
       s.eventQueue = []; s.pendingEvent = null; ui.events.view?.layer && (ui.events.view.layer.hidden = true); ui.modal.close(); ui.profile.close(); ui.debug.close(); ui.locker.close?.();
       if (s.phase === 'post') { s.afterAuto(); if (s.reviewPending) s.reviewPick(0); if (s.talkPending) s.applyTeamTalk('praise'); ui.closeMatchday(); }
-      if (s.phase === 'seasonEnd') ui.onDashAction(); });
+      if (s.phase === 'seasonEnd') ui.onDashAction(); window.__skipPre(); });
     const talkUp = () => page.waitForFunction(() => !document.getElementById('talk-layer').hidden && YAM.game.pendingEvent, null, { timeout: 8000 });
     const pick = async i => { await finishTyping(); await page.click(`#talk-choices .talk-btn[data-i="${i}"]`); await page.waitForTimeout(40); };
     await calm();
@@ -2905,7 +3096,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         await v323calm();
         await page.evaluate(() => { const s = YAM.game, ui = YAM.ui;
           if (s.phase === 'post') { s.afterAuto(); if (s.reviewPending) s.reviewPick(0); if (s.talkPending) s.applyTeamTalk('praise'); ui.closeMatchday(); }
-          if (s.phase === 'seasonEnd') ui.onDashAction();
+          if (s.phase === 'seasonEnd') ui.onDashAction(); window.__skipPre();
           if (s.phase === 'calendar') ui.autoSim(); });
         await page.waitForFunction(() => YAM.game.phase === 'matchday' || (YAM.game.pendingEvent && !document.getElementById('talk-layer').hidden), null, { timeout: 30000 });
         const res = await page.evaluate(m => { const s = YAM.game, ui = YAM.ui, ME = YAM.MatchEngine, orig = ME.prototype.modParts;
@@ -3140,8 +3331,8 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
           for (const id of ids) { if (last[id] && isoDays(last[id], d) < NEWS.CD_DAYS) ok = false; last[id] = d; }
           s.markHeadlines(ids, d); shown += ids.length;
         }
-        for (const id of MorningBriefing.NEWS) s.newsSeen['hl:' + id] = '2002-11-01';
-        const empty = b.news('2002-11-02').length === 0 && b.newsIds.length === 0, back = b.news('2002-11-15').length > 0;
+        for (const id of MorningBriefing.NEWS) s.newsSeen['hl:' + id] = '2004-10-29';
+        const empty = b.news('2004-10-30').length === 0 && b.newsIds.length === 0, back = b.news('2004-11-12').length > 0;
         const marks = /markHeadlines/.test(MorningBriefing.prototype.go.toString()) && /!this\.layer\.hidden && this\.newsIds/.test(MorningBriefing.prototype.go.toString());
         s.newsSeen = JSON.parse(keep);
         return { ok, shown, stable, empty, back, marks, cd: NEWS.CD_DAYS };
@@ -3479,7 +3670,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         const ask = g.draftTwinAsk(t.id) === b;
         const m0 = t.dyn.morale, par = g.rep.parents;
         g.draftTwinAnswer(t.id, false);
-        const ref = t.dyn.morale === clamp(m0 + TWINS.REFUSE_MORALE, 0, 100) && g.rep.parents === par + TWINS.REFUSE_PARENTS && !g.draftSigned().includes(b.id) && !g.draftTwinAsk(t.id);
+        const ref = t.dyn.morale === clamp(m0 + TWINS.REFUSE_MORALE, 0, 100) && g.rep.parents === par + (g.inPreseason() ? Math.sign(TWINS.REFUSE_PARENTS) * Math.max(1, Math.trunc(Math.abs(TWINS.REFUSE_PARENTS) * PRESEASON.REP_MULT)) : TWINS.REFUSE_PARENTS) && !g.draftSigned().includes(b.id) && !g.draftTwinAsk(t.id);
         const g2 = new GameState(); g2.newAcademy(); const t2 = g2.globalPlayers.find(p => p.twinId && g2.draft.pool.includes(p.id));
         g2.toggleDraft(t2.id); g2.draftTwinAnswer(t2.id, true);
         const take = g2.draftSigned().includes(t2.twinId) && g2.draftSigned().length === 2;
@@ -3488,7 +3679,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         return { ask, ref, take, noRepeat: !hasModal };
       });
       await page.evaluate(() => { YAM.game.save(); YAM.ui.modal.close(); });
-      check('v3.25 draft: signing one twin while the other is free → the mum\'s request; take = the brother uses the next pick; refuse = morale −8, Parents −2, asked once', Object.values(b6b).every(Boolean), JSON.stringify(b6b));
+      check('v3.25 draft: signing one twin while the other is free → the mum\'s request; take = the brother uses the next pick; refuse = morale −8, Parents −2 (v3.29: the draft is in the preseason → −1), asked once', Object.values(b6b).every(Boolean), JSON.stringify(b6b));
 
       // (7) twin mix-up: MIXUP forced to 1 → a clue lands on the brother, marked; a talk teaches the coach → the line + struck through
       const b7 = await page.evaluate(() => {

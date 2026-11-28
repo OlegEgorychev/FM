@@ -104,8 +104,8 @@ class WeekPlanner {
       const head = `<div class="pl-day"><b>${esc(fmtDate(date, { weekday: 'short' }))}</b><span>${esc(fmtDate(date, { day: 'numeric', month: 'short' }))}</span>${isToday ? `<em>${L.t('pl.today')}</em>` : ''}${we ? `<i class="pl-we" title="${esc(wtip)}" aria-label="${esc(wtip)}">&#10022;</i>` : ''}</div>`;
       const cls = `pl-col${past ? ' past' : ''}${isToday ? ' now' : ''}${we ? ' we' : ''}`;
       if (s.matchOn(date) || !WEEK.PLAN_KEYS.includes(k)) {   // fixed days: the match / Sunday rest
-        const ev = s.calendar.events.find(e => e.type === 'match' && e.date === date), ctx = s.matchContext();
-        const label = ev ? L.t('pl.match') + (ctx && ctx.ev.id === ev.id ? `<small>${esc(L.team(ctx.opp.name))}</small>` : '') : L.t('pl.rest');
+        const ev = s.calendar.events.find(e => GameState.isGameEvent(e) && e.date === date), ctx = s.matchContext();
+        const label = ev ? L.t(ev.type === 'friendly' ? 'pl.friendly' : 'pl.match') + (ctx && ctx.ev.id === ev.id ? `<small>${esc(L.team(ctx.opp.name))}</small>` : '') : L.t('pl.rest');
         return `<div class="${cls} fixed${ev ? ' m' : ''}">${head}<div class="pl-fixed">${label}</div></div>`;
       }
       const cur = w.plan[k], editable = s.dayEditable(date), todayRegime = isToday && w.confirmed && cur;

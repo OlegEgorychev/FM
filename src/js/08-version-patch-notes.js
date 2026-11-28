@@ -2,8 +2,24 @@
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.28';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.29';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.29', name: { en: 'Preseason', ru: 'Предсезонка' },
+    en: [
+      'A new game now starts on Monday 16 August 2004: season 2004/05, with four weeks of preseason before matchday 1 on Saturday 18 September.',
+      'Every preseason Saturday is a friendly against a league club, the weakest first. It plays like a match day (briefing, locker room, match or Quick Sim, the Coach\'s Word, the Notebook) but stays out of the table, the season stats and the leaders. No REVIEW or "After the game" after it, and a red card brings no ban.',
+      'Honeymoon until the league starts: reputation moves at half speed, no money offers (dad, scout, pool) and no truant, no expelling kids, no school or city events, injuries last 3 days at most, and an empty week only gets a line in the diary.',
+      'No cash desk, fees or pitch rent until 1 October. The board grant on 1 September stays.',
+      'Old saves stay in season 2002/03 and play exactly as before.',
+    ],
+    ru: [
+      'Новая игра теперь начинается в понедельник 16 августа 2004 года: сезон 2004/05, перед первым туром (суббота, 18 сентября) — четыре недели предсезонки.',
+      'Каждую субботу предсезонки — товарищеский матч с клубом лиги, сначала самые слабые. День как матчевый (сводка, раздевалка, матч или быстрая симуляция, «Слово тренера», Блокнот), но в таблицу, статистику сезона и бомбардиров не идёт. После товарищеского нет REVIEW и «После игры», красная карточка — без дисквалификации.',
+      'Медовый месяц до старта лиги: репутация меняется вдвое медленнее, нет денежных предложений (отец, скаут, тотализатор) и прогульщика, нельзя отчислять, нет школьных и городских событий, травмы не дольше 3 дней, а пустая неделя — только строка в дневнике.',
+      'До 1 октября нет кассы, взносов и аренды поля. Грант правления 1 сентября остаётся.',
+      'Старые сохранения остаются в сезоне 2002/03 и играют как раньше.',
+    ],
+  },
   { v: '3.28', name: { en: 'Hints', ru: 'Подсказки' },
     en: [
       'PLANNER.EXE: hover (or tab to) a training regime to see what the kids do and what they will pick up. The chosen regime\'s hint is also written under the buttons — handy on a touch screen.',

@@ -4,7 +4,13 @@
 const isoAdd = (iso, days) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 const daysBetween = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000);
 const fmtDate = (iso, opts) => new Date(iso + 'T00:00:00Z').toLocaleDateString(L.locale(), { timeZone: 'UTC', ...opts });
-const SEASON = { START_MONTH_DAY: '09-01', FIRST_MATCH_OFFSET: 6, MATCH_INTERVAL: 7, FIRST_YEAR: 2002 };
+// v3.29: the league opens on the first Saturday on/after LEAGUE_FROM; the season (preseason) starts PRESEASON_DAYS earlier (a Monday).
+// START_MONTH_DAY + FIRST_MATCH_OFFSET only rebuild the start of old saves (v3.28 and older: Sep 1, first match 6 days later).
+const SEASON = { FIRST_YEAR: 2004, LEAGUE_FROM: '09-15', PRESEASON_DAYS: 33, MATCH_INTERVAL: 7, FIRST_MATCH_OFFSET: 6 /* old saves only */, START_MONTH_DAY: '09-01' /* old saves only */ };
+/** v3.29: matchday 1 of a season — the first Saturday on or after `${year}-${SEASON.LEAGUE_FROM}`. */
+const leagueStartOf = year => { let d = `${year}-${SEASON.LEAGUE_FROM}`; while (new Date(d + 'T00:00:00Z').getUTCDay() !== 6) d = isoAdd(d, 1); return d; };
+/** v3.29: the season's first day (the Monday PRESEASON_DAYS before matchday 1). */
+const seasonStartOf = year => isoAdd(leagueStartOf(year), -SEASON.PRESEASON_DAYS);
 
 /* =========================================================
    EMBLEM GENERATOR (v1.6) — procedural 32x32 pixel-art club badges.

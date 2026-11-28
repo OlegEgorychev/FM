@@ -80,16 +80,23 @@ class GameState {
   newSeason(year) {
     this.season = year;
     this.league = League.create(this.clubName, this.league?.teams, new Set((this.globalPlayers || this.squad).map(p => p.surname)));
-    const start = `${year}-${SEASON.START_MONTH_DAY}`;
+    // v3.29: the season opens with a preseason — matchday 1 = the first Saturday on/after Sep 15, the start = the Monday 33 days
+    // earlier, a friendly on each of the PRESEASON.SATURDAYS Saturdays before matchday 1 (AI clubs from the weakest hidden strength)
+    const start = seasonStartOf(year), md1 = leagueStartOf(year);
+    const weak = this.league.teams.filter(t => !t.user).sort((a, b) => a.strength - b.strength || a.id - b.id);
     const events = [];
-    for (let md = 1; md <= this.league.matchdays; md++) {
-      events.push({ id: `md${md}`, type: 'match', md, date: isoAdd(start, SEASON.FIRST_MATCH_OFFSET + SEASON.MATCH_INTERVAL * (md - 1)), done: false });
+    for (let i = 0; i < PRESEASON.SATURDAYS; i++) {
+      events.push({ id: `fr${i + 1}`, type: 'friendly', fr: i + 1, opp: weak[i % weak.length].id, date: isoAdd(md1, -SEASON.MATCH_INTERVAL * (PRESEASON.SATURDAYS - i)), done: false });
     }
-    this.calendar = { date: start, events };
+    for (let md = 1; md <= this.league.matchdays; md++) {
+      events.push({ id: `md${md}`, type: 'match', md, date: isoAdd(md1, SEASON.MATCH_INTERVAL * (md - 1)), done: false });
+    }
+    this.calendar = { date: start, start, events };
     this.phase = 'calendar';
     this.lastReport = null;
     this.notebookUnlocked = false;
-    this.diary = [{ date: start, key: 'cal.welcome', vars: { y: year, z: String(year + 1).slice(2) } }];
+    this.diary = [{ date: start, key: 'cal.welcome', vars: { y: year, z: String(year + 1).slice(2) } },
+      { date: start, key: 'pre.diary', vars: { n: PRESEASON.SATURDAYS, d: { date: md1 } }, cls: 'ev' }];   // v3.29
     this.seasonStats = {};   // playerId → cumulative stats this season (+ apps)
     this.cheats = this.cheats || { forceWin: false };   // v1.8 DEBUG.EXE
     this.coachNotes = {};    // v1.5: playerId → last Notebook note the coach actually saw { md, keys, role }
@@ -99,15 +106,39 @@ class GameState {
     this.save();
   }
 
+  /* ----- v3.29 season dates: one place for "when does the season / the league start" ----- */
+  /** The season's first day: stored since v3.29; old saves (no calendar.start) → the v3.28 formula (first match − FIRST_MATCH_OFFSET). */
+  seasonStartDate() {
+    const c = this.calendar;
+    if (c?.start) return c.start;
+    const first = c?.events.find(e => e.type === 'match') || c?.events[0];
+    return first ? isoAdd(first.date, -SEASON.FIRST_MATCH_OFFSET) : null;
+  }
+  /** Matchday 1 of the league (the first league match of the calendar). */
+  leagueStartDate() { return this.calendar?.events.find(e => e.type === 'match')?.date || null; }
+  /** v3.29 honeymoon: a new-style season (calendar.start stored) before matchday 1. Old saves never are. */
+  inPreseason(date = this.calendar?.date) { const md1 = this.leagueStartDate(); return !!this.calendar?.start && !!md1 && !!date && date < md1; }
+  /** v3.29: before Oct 1 of a new-style season — no KASSA, no fees, no rent. */
+  moneyOff(date = this.calendar?.date) { return !!this.calendar?.start && !!date && date < `${this.season}-${PRESEASON.MONEY_FROM}`; }
+  /** v3.29: training injuries / match knocks are capped during the preseason. */
+  capInjury(days, date = this.calendar?.date) { return this.inPreseason(date) ? Math.min(days, PRESEASON.MAX_INJURY_DAYS) : days; }
+  static isGameEvent(e) { return e.type === 'match' || e.type === 'friendly'; }
+
   /* ----- current match context (from the calendar + league) ----- */
-  nextMatchEvent() { return this.calendar.events.filter(e => !e.done && e.type === 'match').sort((a, b) => a.date.localeCompare(b.date))[0] || null; }
+  /** v3.29: the next game of the calendar — a league match or a preseason friendly. */
+  nextMatchEvent() { return this.calendar.events.filter(e => !e.done && GameState.isGameEvent(e)).sort((a, b) => a.date.localeCompare(b.date))[0] || null; }
   matchContext() {
     const ev = this.nextMatchEvent();
     if (!ev) return null;
+    if (ev.type === 'friendly') {   // v3.29: no fixture, no table — a home game against one AI club; md = null (seeds use ev.id)
+      const opp = this.league.team(ev.opp);
+      const players = this.league.matchXI(opp, new Set(this.squad.map(p => p.surname)));
+      return { ev, md: null, friendly: true, fr: ev.fr, seedKey: ev.id, fixture: null, opp, venue: 'home', team: { name: opp.name, players, formation: opp.formation } };
+    }
     const fixture = this.league.userFixture(ev.md);
     const opp = this.league.team(fixture.home === 0 ? fixture.away : fixture.home);
     const players = this.league.matchXI(opp, new Set(this.squad.map(p => p.surname)));   // v3.4: rotation by energy
-    return { ev, md: ev.md, fixture, opp, venue: fixture.home === 0 ? 'home' : 'away',
+    return { ev, md: ev.md, seedKey: ev.md, fixture, opp, venue: fixture.home === 0 ? 'home' : 'away',
       team: { name: opp.name, players, formation: opp.formation } };
   }
   userRow() { return this.league.table().find(r => r.team.user); }
@@ -663,7 +694,7 @@ class GameState {
     const used = new Set();
     for (const pr of rep.players) {
       const p = this.player(pr.id); if (!p || pr.gk) continue;   // the keeper is judged by his saves line
-      const c = rollClue(p, { date, source: 'match', ref: rep.md, stats: pr.stats, used });
+      const c = rollClue(p, { date, source: rep.friendly ? 'friendly' : 'match', ref: rep.friendly ? rep.fr : rep.md, stats: pr.stats, used });   // v3.29: friendlies have their own source
       pr.clue = c.textKey;
       this.addClue(p, c);
     }
@@ -713,6 +744,7 @@ class GameState {
     this.worldEvent = null;   // last week's event is over
     const md1 = this.calendar.events.find(e => e.type === 'match');
     if (this.phase === 'draft' || !this.squad.length || !md1 || start <= weekStartOf(md1.date)) return null;
+    if (this.inPreseason(start)) return null;   // v3.29: summer holidays — no school / city events in the preseason
     if (this.worldLast && isoAdd(this.worldLast, 7) === start) return null;
     this.worldSalt ||= GameState.worldSaltOf(this.squad);   // v3.15: per-game variety, computed once and saved (never recomputed)
     const r = seeded(start + '#world#' + this.worldSalt);
@@ -826,7 +858,7 @@ class GameState {
     const gf = f.home === 0 ? f.hg : f.ag, ga = f.home === 0 ? f.ag : f.hg;
     return gf > ga ? 'W' : gf < ga ? 'L' : 'D';
   }
-  matchOn(date) { return this.calendar.events.some(e => e.type === 'match' && e.date === date); }
+  matchOn(date) { return this.calendar.events.some(e => GameState.isGameEvent(e) && e.date === date); }   // v3.29: + friendlies
   /** Mon–Fri of the current week: [{ k, date }]. */
   weekDays() { const w = this.weekState(); return WEEK.PLAN_KEYS.map((k, i) => ({ k, date: isoAdd(w.start, i) })); }
   /** Can the coach still change this day? Future days always; today only before the week is confirmed. */
@@ -861,10 +893,14 @@ class GameState {
   /** Sunday (daily hook): an empty gym or an overloaded week upsets the factions.
       v3.21: the team's cohesion is recalculated first; the k-th empty week in a row costs Board / Parents 2k (capped). */
   weekReview(date) {
-    const w = this.weekState(), first = this.calendar.events[0] && isoAdd(this.calendar.events[0].date, -SEASON.FIRST_MATCH_OFFSET);
+    const w = this.weekState(), first = this.seasonStartDate();
     if (weekKey(date) !== 'sun' || weekStartOf(date) !== w.start || (first && w.start < first)) return null;
     this.bondWeek(date);   // v3.25: envy, decay, friends' morale — before the cohesion that reads ATMOS
     this.updateCohesion(date);
+    if (!w.present && this.inPreseason(date)) {   // v3.29 honeymoon: no Board / Parents penalty, the streak doesn't grow
+      this.addDiary({ date, key: 'week.emptyPre', cls: 'ev' });
+      return 'emptyPre';
+    }
     if (!w.present) {   // no training with a kid in it this week
       const k = w.emptyStreak = (w.emptyStreak || 0) + 1;
       this.addRep('board', Math.max(WEEK.EMPTY_CAP, WEEK.EMPTY_BOARD * k)); this.addRep('parents', Math.max(WEEK.EMPTY_CAP, WEEK.EMPTY_PARENTS * k));
@@ -912,21 +948,27 @@ class GameState {
     return !!sig && list.some(c => c.signal === sig && clueConfirmed(list, c));
   }
   /* ---------- v2.8 faction reputation ---------- */
-  addRep(key, delta) { if (this.rep && key in this.rep) this.rep[key] = clamp(Math.round(this.rep[key] + delta), 0, 100); }
+  addRep(key, delta) {
+    if (!this.rep || !(key in this.rep)) return;
+    if (delta && this.inPreseason()) delta = Math.sign(delta) * Math.max(1, Math.trunc(Math.abs(delta) * PRESEASON.REP_MULT));   // v3.29 honeymoon
+    this.rep[key] = clamp(Math.round(this.rep[key] + delta), 0, 100);
+  }
   /** Daily: squad rep drifts 1 toward the squad's average morale; 1st of the month: board grant; Sundays: parents. */
   repDaily(date) {
     this.captainDaily();   // v3.8
     const avg = this.squad.reduce((a, p) => a + p.dyn.morale, 0) / this.squad.length;
     this.addRep('squad', Math.sign(Math.round(avg) - this.rep.squad));
     const d = new Date(date + 'T00:00:00Z');
-    const seasonStart = isoAdd(this.calendar.events[0]?.date || date, -SEASON.FIRST_MATCH_OFFSET);
+    const seasonStart = this.seasonStartDate() || date;
     if (d.getUTCDate() === 1 && date > seasonStart) {   // no grant on the opening day of the season
       const grant = Math.max(0, Math.round(REP.BOARD_GRANT_BASE + (this.rep.board - 50) * REP.BOARD_GRANT_STEP));
       if (grant) this.addMoney(grant, 'grant', false, date);
       this.addDiary({ date, key: grant ? 'rep.boardGrant' : 'rep.boardNone', vars: { m: '$' + grant }, cls: 'ev' });
-      this.addMoney(-FINANCE.RENT, 'rent', true, date);   // v3.15: pitch rent — forced, may go below $0
-      this.addDiary({ date, key: 'fin.rent', vars: { m: '$' + FINANCE.RENT }, cls: 'ev' });
-      if (this.budget < 0) { this.addRep('board', FINANCE.RENT_LATE_BOARD); this.addDiary({ date, key: 'fin.rentLate', cls: 'ev' }); }
+      if (!this.moneyOff(date)) {   // v3.29: no rent before Oct 1 of a new-style season (the grant stays)
+        this.addMoney(-FINANCE.RENT, 'rent', true, date);   // v3.15: pitch rent — forced, may go below $0
+        this.addDiary({ date, key: 'fin.rent', vars: { m: '$' + FINANCE.RENT }, cls: 'ev' });
+        if (this.budget < 0) { this.addRep('board', FINANCE.RENT_LATE_BOARD); this.addDiary({ date, key: 'fin.rentLate', cls: 'ev' }); }
+      }
     }
     if (d.getUTCDay() === 0) {
       if (this.rep.parents >= REP.PARENTS_HIGH) {
@@ -1052,10 +1094,11 @@ class GameState {
   }
   /* ---------- v2.9 KICK OUT OF THE ACADEMY ---------- */
   /** Why this kid can't be expelled (i18n key) — or null. Keeps ≥ COACH.MIN_SQUAD kids and at least one goalkeeper. */
-  expelBlock(id) {
+  expelBlock(id, office = false) {   // v3.29: office = the coach's own [ Expel ] (blocked in the preseason)
     const p = this.player(id);
     if (!p) return 'office.kickNo.gone';
     if (this.squad.length <= COACH.MIN_SQUAD) return 'office.kickNo.size';
+    if (office && this.inPreseason()) return 'office.kickNo.preseason';   // v3.29 honeymoon: nobody is sent home before matchday 1
     return null;
   }
   /** Permanently removes a kid: squad, XI (best bench replacement), notes, queued events, today's locker, last report. */
@@ -1164,7 +1207,7 @@ class GameState {
           if (res === true) improved.push(p);
           else if (res === 'plateau' && !(p.plateau ||= []).includes(R.grow.group)) { p.plateau.push(R.grow.group); plateau.push(p); }   // v3.11: told once per group
         }
-        if (R.injury && Math.random() < R.injury) { p.injuryDays = Math.max(p.injuryDays, rnd(...R.injDays)); hurt.push(p); }
+        if (R.injury && Math.random() < R.injury) { p.injuryDays = Math.max(p.injuryDays, this.capInjury(rnd(...R.injDays), date || this.calendar.date)); hurt.push(p); }   // v3.29: ≤ 3 days in the preseason
       } else {
         p.energy = clamp(p.energy + ENERGY.DAILY_REST, 0, 100);
         p.dyn.sharpness = Math.max(SHARPNESS.FLOOR, p.dyn.sharpness + SHARPNESS.DAILY);
@@ -1288,9 +1331,9 @@ class GameState {
   }
   /** v1.8: after a match — sharpness from minutes (full game +12, sub +6, unused −2); morale from the result,
       goals and red cards, amplified by passion (0.6×–1.4×). */
-  applyMatchDynamics(eng, result, cap = eng.captainReport?.()) {
+  applyMatchDynamics(eng, result, cap = eng.captainReport?.(), { friendly = false } = {}) {
     const rm = REP.MATCH[result];   // v2.8: results move the Board and the dressing room
-    if (rm) { this.addRep('board', rm.board); this.addRep('squad', rm.squad); }
+    if (rm && !friendly) { this.addRep('board', rm.board); this.addRep('squad', rm.squad); }   // v3.29: a friendly moves no faction
     const subIn = new Set(eng.subs.map(x => x.in));
     for (const p of this.squad) {
       const played = eng.everPlayed.has(p.id), st = eng.stats.get(p.id);
@@ -1298,8 +1341,9 @@ class GameState {
       p.dyn.sharpness = clamp(p.dyn.sharpness + sh, 0, 100);
       let m = MORALE[result] + (st ? st.goals * MORALE.GOAL + st.red * MORALE.RED : 0);
       if (!played) m -= 2;
-      p.dyn.morale = clamp(Math.round(p.dyn.morale + m * (0.6 + p.psych.passion / 25)), 0, 100);
-      if (played && cap?.trait === 'leader') p.dyn.morale = clamp(p.dyn.morale + CAPTAIN.POST_MORALE, 0, 100);   // v3.7: a real leader lifts the dressing room
+      const fm = friendly ? PRESEASON.FRIENDLY_MORALE : 1;   // v3.29: a friendly moves morale at half strength
+      p.dyn.morale = clamp(Math.round(p.dyn.morale + m * (0.6 + p.psych.passion / 25) * fm), 0, 100);
+      if (played && cap?.trait === 'leader') p.dyn.morale = clamp(p.dyn.morale + Math.round(CAPTAIN.POST_MORALE * fm), 0, 100);   // v3.7: a real leader lifts the dressing room
     }
   }
   /** v3.5: the post-match team talk is still owed (lastReport.talk === null; older saves have no field = done). */
@@ -1357,7 +1401,7 @@ class GameState {
   recordCoachNotes(rep) {
     for (const pr of rep.players) {
       const p = this.player(pr.id); if (!p) continue;
-      this.coachNotes[pr.id] = { md: rep.md, opp: rep.opponent, keys: coachNote(p, pr.stats, pr), role: pr.role };
+      this.coachNotes[pr.id] = { md: rep.md, ...(rep.friendly ? { fr: rep.fr } : {}), opp: rep.opponent, keys: coachNote(p, pr.stats, pr), role: pr.role };
     }
   }
   seasonOf(id) { return this.seasonStats[id] || { ...MatchEngine.blankStats(), apps: 0 }; }
@@ -1386,7 +1430,7 @@ class GameState {
   /** KASSA.EXE is due at the first stop of a month (also old saves without fees). */
   /** v3.24: the cash desk belongs to the month's first stop that is NOT a match day (the 1st on a Saturday → the next stop;
       the 1st on a Monday → inside PLANNER.EXE as in v3.17). Rent and the grant are still booked on the 1st (repDaily). */
-  kassaDue() { return this.phase === 'calendar' && this.squad.length > 0 && this.fees?.month !== this.monthOf(); }
+  kassaDue() { return this.phase === 'calendar' && this.squad.length > 0 && this.fees?.month !== this.monthOf() && !this.moneyOff(); }   // v3.29: none before Oct 1
   /** Last month's ledger totals for the cash desk: { month, rows: {cat: sum}, total } — null for the academy's first month. */
   lastMonthReport() {
     const d = new Date(this.monthOf() + '-01T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() - 1);
@@ -1598,7 +1642,7 @@ class GameState {
       } else {
         this.newSeason(SEASON.FIRST_YEAR);   // older saves: keep the squad, start the league
       }
-      for (const p of this.squad) this.addYardClues(p, `${this.season}-${SEASON.START_MONTH_DAY}`);   // v3.23: old saves get their yard clues once (dated the season start)
+      for (const p of this.squad) this.addYardClues(p, this.seasonStartDate() || `${this.season}-${SEASON.START_MONTH_DAY}`);   // v3.29: via the season-start helper   // v3.23: old saves get their yard clues once (dated the season start)
       // v3.25 bonds (old saves: yard / school seeded per kid, the starting table rebuilt — the same values on every load)
       this.bondMeta = d.bondMeta && typeof d.bondMeta === 'object' ? { known: {}, matches: {}, ...d.bondMeta } : { known: {}, matches: {} };
       this.bonds = d.bonds && typeof d.bonds === 'object' ? Object.fromEntries(Object.entries(d.bonds).filter(([k, e]) => e && Number.isFinite(e.v) && k.split('|').every(id => this.player(id)))) : null;

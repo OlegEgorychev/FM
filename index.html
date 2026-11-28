@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Youth Academy Manager v3.28</title>
+<title>Youth Academy Manager v3.29</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=PT+Sans:ital,wght@0,400;0,700;1,400&family=PT+Mono&display=swap" rel="stylesheet">
 <style>
@@ -1029,6 +1029,10 @@ body.fx .crt-scan{ opacity: .9; }
   box-shadow: inset 0 0 0 1px #e2b85a, 0 0 8px rgba(226,184,90,.35); }
 .cal-day.match{ background: #24364e; } .cal-day.match:hover{ background: #2e4562; }
 .cal-day.today.match{ background: #5c4a1e; }
+/* v3.29 preseason friendlies: a muted olive tile, not the league blue */
+.sw-friendly, .t-friendly{ background: #5d6b3a; }
+.cal-day.friendly{ background: #2f3826; } .cal-day.friendly:hover{ background: #3a4530; }
+.cal-day.today.friendly{ background: #5c4a1e; }
 .cd-n{ font: var(--fs-l)/1 var(--mono); color: #c9d2d9; }
 .cal-day.today .cd-n{ color: #ffe9a8; }
 .cd-ev{ display: flex; align-items: center; gap: 4px; margin-top: 3px; }
@@ -2596,6 +2600,13 @@ const YARD = { SHOW: 14, MAX: 2, WRONG: 0.2,
 const WEEK = { AP_BASE: 4, AP_MAX: 7, CARRY_MAX: 2, WIN_BONUS: 1, MAX_TRAININGS: 5, DEFAULT_REGIME: 'match', DEFAULT_DAYS: ['tue', 'thu'],
   WARN_HEAVY: 3, WARN_OVER: 4, EMPTY_BOARD: -2, EMPTY_PARENTS: -2, EMPTY_CAP: -6, HEAVY_FROM: 4, HEAVY_PARENTS: -2,
   KEYS: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], PLAN_KEYS: ['mon', 'tue', 'wed', 'thu', 'fri'] };
+/* v3.29 PRESEASON ("honeymoon") — all TEST values. Four Saturdays of friendlies before matchday 1 (SEASON in 04-league-calendar.js).
+   While the date is before matchday 1 (new-style seasons only, i.e. calendar.start is stored): addRep deltas × REP_MULT
+   (sign kept, |d| = max(1, trunc(|d| × REP_MULT)) when d ≠ 0); NO_EVENTS never roll and are never queued; no expelling from the
+   office; no world events; training injuries / match knocks ≤ MAX_INJURY_DAYS; an empty week costs nothing (one diary line).
+   Until MONEY_FROM (month-day of the season's year): no KASSA, no fees, no rent (the Sep 1 board grant stays). */
+const PRESEASON = { SATURDAYS: 4, REP_MULT: 0.5, MAX_INJURY_DAYS: 3, NO_EVENTS: ['dad', 'scout', 'pool', 'truant'], MONEY_FROM: '10-01',
+  FRIENDLY_MORALE: 0.25 /* a friendly's morale from the result × this; no REP.MATCH faction move */ };
 /* v3.21 COHESION — one team value 0–100 (state.cohesion), all numbers are TEST values.
    Sunday: C ← clamp(C × DECAY + GAIN × T_eff, 0, 100), T_eff = Σ (kids who trained / squad size) over the week's trainings, ≤ T_CAP.
    Equilibrium ≈ 0 / 40 / 80 / 100 for 0 / 1 / 2 / 3 full trainings; from 50 with empty weeks 35 → 25 → 17 → 12.
@@ -5307,6 +5318,34 @@ Object.assign(I18N.ru, {
   'dbg.ev.clash': 'Стычка на тренировке', 'dbg.ev.blame': '«Это ты виноват»', 'dbg.ev.fight': 'Драка', 'dbg.ev.envy': 'Любимчик тренера', 'dbg.ev.pairreq': '«Можно мне с ним?»', 'dbg.ev.twinfight': 'Братья поссорились', 'dbg.ev.fightmum': 'Звонок мамы', 'dbg.ev.twinmiss': 'Скучает по брату',
   'dbg.clashForce': 'ЗАПУСТИТЬ',
 });
+
+/* v3.29 PRESEASON — friendlies on the preseason Saturdays, the honeymoon rules */
+Object.assign(I18N.en, {
+  'pre.diary': 'Preseason: four Saturdays until matchday 1 ({d}).',
+  'ev.friendly.label': 'Friendly · vs {o}', 'ev.friendly.sub': '{date} · preseason · plays {f}', 'fr.tag': 'Friendly',
+  'cal.fr': 'FR', 'cal.lg.friendly': 'Friendly', 'cal.info.friendly': 'Friendly vs {o}.',
+  'cal.arriveFr': 'FRIENDLY: {o}. The Match tab is unlocked.', 'cal.closedFr': 'Friendly closed: {x}-{y} vs {o}. It does not count in the table.',
+  'dlg.friendlyTitle': 'Friendly!', 'dlg.friendly': 'A friendly today: {o} ({v}).<br>The Match tab is unlocked. The result does not go into the table.',
+  'match.titleFr': 'MATCHDAY.EXE — Friendly vs {o}', 'ms.fr': 'Friendly',
+  'notes.headFr': 'FRIENDLY: vs {o}', 'notes.statusFr': 'Report for the friendly.', 'pi.noteFromFr': 'Last note · friendly vs {o}',
+  'pl.friendly': 'FRIENDLY', 'mb.agenda.friendly': 'Today: a FRIENDLY vs {o}.', 'clue.src.friendly': 'Friendly',
+  'sus.redFr': 'Red card in the friendly — no ban for the league: {k}.',
+  'week.emptyPre': 'The kids are waiting for training.',
+  'office.kickNo.preseason': 'Not before the league starts: in the preseason every kid gets his chance.',
+});
+Object.assign(I18N.ru, {
+  'pre.diary': 'Предсезонка: четыре субботы до первого тура ({d}).',
+  'ev.friendly.label': 'Товарищеский матч · против {o}', 'ev.friendly.sub': '{date} · предсезонка · играет {f}', 'fr.tag': 'Товарищеский',
+  'cal.fr': 'ТМ', 'cal.lg.friendly': 'Товарищеский матч', 'cal.info.friendly': 'Товарищеский матч: против {o}.',
+  'cal.arriveFr': 'ТОВАРИЩЕСКИЙ МАТЧ: {o}. Вкладка «Матч» открыта.', 'cal.closedFr': 'Товарищеский матч сыгран: {x}-{y} против {o}. В таблицу не идёт.',
+  'dlg.friendlyTitle': 'Товарищеский матч!', 'dlg.friendly': 'Сегодня товарищеский матч: {o} ({v}).<br>Вкладка «Матч» открыта. Результат не идёт в таблицу.',
+  'match.titleFr': 'MATCHDAY.EXE — Товарищеский матч: {o}', 'ms.fr': 'Товарищеский матч',
+  'notes.headFr': 'ТОВАРИЩЕСКИЙ МАТЧ: против {o}', 'notes.statusFr': 'Отчёт по товарищескому матчу.', 'pi.noteFromFr': 'Последняя заметка · товарищеский матч, {o}',
+  'pl.friendly': 'ТОВ. МАТЧ', 'mb.agenda.friendly': 'Сегодня ТОВАРИЩЕСКИЙ МАТЧ: {o}.', 'clue.src.friendly': 'Товарищеский матч',
+  'sus.redFr': 'Красная карточка в товарищеском матче — в лиге без дисквалификации: {k}.',
+  'week.emptyPre': 'Ребята ждут тренировок.',
+  'office.kickNo.preseason': 'Не раньше старта лиги: в предсезонку каждый получает свой шанс.',
+});
 class Lang {
   static KEY = 'yam_lang';
   constructor() {
@@ -5779,7 +5818,13 @@ class Player {
 const isoAdd = (iso, days) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 const daysBetween = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000);
 const fmtDate = (iso, opts) => new Date(iso + 'T00:00:00Z').toLocaleDateString(L.locale(), { timeZone: 'UTC', ...opts });
-const SEASON = { START_MONTH_DAY: '09-01', FIRST_MATCH_OFFSET: 6, MATCH_INTERVAL: 7, FIRST_YEAR: 2002 };
+// v3.29: the league opens on the first Saturday on/after LEAGUE_FROM; the season (preseason) starts PRESEASON_DAYS earlier (a Monday).
+// START_MONTH_DAY + FIRST_MATCH_OFFSET only rebuild the start of old saves (v3.28 and older: Sep 1, first match 6 days later).
+const SEASON = { FIRST_YEAR: 2004, LEAGUE_FROM: '09-15', PRESEASON_DAYS: 33, MATCH_INTERVAL: 7, FIRST_MATCH_OFFSET: 6 /* old saves only */, START_MONTH_DAY: '09-01' /* old saves only */ };
+/** v3.29: matchday 1 of a season — the first Saturday on or after `${year}-${SEASON.LEAGUE_FROM}`. */
+const leagueStartOf = year => { let d = `${year}-${SEASON.LEAGUE_FROM}`; while (new Date(d + 'T00:00:00Z').getUTCDay() !== 6) d = isoAdd(d, 1); return d; };
+/** v3.29: the season's first day (the Monday PRESEASON_DAYS before matchday 1). */
+const seasonStartOf = year => isoAdd(leagueStartOf(year), -SEASON.PRESEASON_DAYS);
 
 /* =========================================================
    EMBLEM GENERATOR (v1.6) — procedural 32x32 pixel-art club badges.
@@ -6222,16 +6267,23 @@ class GameState {
   newSeason(year) {
     this.season = year;
     this.league = League.create(this.clubName, this.league?.teams, new Set((this.globalPlayers || this.squad).map(p => p.surname)));
-    const start = `${year}-${SEASON.START_MONTH_DAY}`;
+    // v3.29: the season opens with a preseason — matchday 1 = the first Saturday on/after Sep 15, the start = the Monday 33 days
+    // earlier, a friendly on each of the PRESEASON.SATURDAYS Saturdays before matchday 1 (AI clubs from the weakest hidden strength)
+    const start = seasonStartOf(year), md1 = leagueStartOf(year);
+    const weak = this.league.teams.filter(t => !t.user).sort((a, b) => a.strength - b.strength || a.id - b.id);
     const events = [];
-    for (let md = 1; md <= this.league.matchdays; md++) {
-      events.push({ id: `md${md}`, type: 'match', md, date: isoAdd(start, SEASON.FIRST_MATCH_OFFSET + SEASON.MATCH_INTERVAL * (md - 1)), done: false });
+    for (let i = 0; i < PRESEASON.SATURDAYS; i++) {
+      events.push({ id: `fr${i + 1}`, type: 'friendly', fr: i + 1, opp: weak[i % weak.length].id, date: isoAdd(md1, -SEASON.MATCH_INTERVAL * (PRESEASON.SATURDAYS - i)), done: false });
     }
-    this.calendar = { date: start, events };
+    for (let md = 1; md <= this.league.matchdays; md++) {
+      events.push({ id: `md${md}`, type: 'match', md, date: isoAdd(md1, SEASON.MATCH_INTERVAL * (md - 1)), done: false });
+    }
+    this.calendar = { date: start, start, events };
     this.phase = 'calendar';
     this.lastReport = null;
     this.notebookUnlocked = false;
-    this.diary = [{ date: start, key: 'cal.welcome', vars: { y: year, z: String(year + 1).slice(2) } }];
+    this.diary = [{ date: start, key: 'cal.welcome', vars: { y: year, z: String(year + 1).slice(2) } },
+      { date: start, key: 'pre.diary', vars: { n: PRESEASON.SATURDAYS, d: { date: md1 } }, cls: 'ev' }];   // v3.29
     this.seasonStats = {};   // playerId → cumulative stats this season (+ apps)
     this.cheats = this.cheats || { forceWin: false };   // v1.8 DEBUG.EXE
     this.coachNotes = {};    // v1.5: playerId → last Notebook note the coach actually saw { md, keys, role }
@@ -6241,15 +6293,39 @@ class GameState {
     this.save();
   }
 
+  /* ----- v3.29 season dates: one place for "when does the season / the league start" ----- */
+  /** The season's first day: stored since v3.29; old saves (no calendar.start) → the v3.28 formula (first match − FIRST_MATCH_OFFSET). */
+  seasonStartDate() {
+    const c = this.calendar;
+    if (c?.start) return c.start;
+    const first = c?.events.find(e => e.type === 'match') || c?.events[0];
+    return first ? isoAdd(first.date, -SEASON.FIRST_MATCH_OFFSET) : null;
+  }
+  /** Matchday 1 of the league (the first league match of the calendar). */
+  leagueStartDate() { return this.calendar?.events.find(e => e.type === 'match')?.date || null; }
+  /** v3.29 honeymoon: a new-style season (calendar.start stored) before matchday 1. Old saves never are. */
+  inPreseason(date = this.calendar?.date) { const md1 = this.leagueStartDate(); return !!this.calendar?.start && !!md1 && !!date && date < md1; }
+  /** v3.29: before Oct 1 of a new-style season — no KASSA, no fees, no rent. */
+  moneyOff(date = this.calendar?.date) { return !!this.calendar?.start && !!date && date < `${this.season}-${PRESEASON.MONEY_FROM}`; }
+  /** v3.29: training injuries / match knocks are capped during the preseason. */
+  capInjury(days, date = this.calendar?.date) { return this.inPreseason(date) ? Math.min(days, PRESEASON.MAX_INJURY_DAYS) : days; }
+  static isGameEvent(e) { return e.type === 'match' || e.type === 'friendly'; }
+
   /* ----- current match context (from the calendar + league) ----- */
-  nextMatchEvent() { return this.calendar.events.filter(e => !e.done && e.type === 'match').sort((a, b) => a.date.localeCompare(b.date))[0] || null; }
+  /** v3.29: the next game of the calendar — a league match or a preseason friendly. */
+  nextMatchEvent() { return this.calendar.events.filter(e => !e.done && GameState.isGameEvent(e)).sort((a, b) => a.date.localeCompare(b.date))[0] || null; }
   matchContext() {
     const ev = this.nextMatchEvent();
     if (!ev) return null;
+    if (ev.type === 'friendly') {   // v3.29: no fixture, no table — a home game against one AI club; md = null (seeds use ev.id)
+      const opp = this.league.team(ev.opp);
+      const players = this.league.matchXI(opp, new Set(this.squad.map(p => p.surname)));
+      return { ev, md: null, friendly: true, fr: ev.fr, seedKey: ev.id, fixture: null, opp, venue: 'home', team: { name: opp.name, players, formation: opp.formation } };
+    }
     const fixture = this.league.userFixture(ev.md);
     const opp = this.league.team(fixture.home === 0 ? fixture.away : fixture.home);
     const players = this.league.matchXI(opp, new Set(this.squad.map(p => p.surname)));   // v3.4: rotation by energy
-    return { ev, md: ev.md, fixture, opp, venue: fixture.home === 0 ? 'home' : 'away',
+    return { ev, md: ev.md, seedKey: ev.md, fixture, opp, venue: fixture.home === 0 ? 'home' : 'away',
       team: { name: opp.name, players, formation: opp.formation } };
   }
   userRow() { return this.league.table().find(r => r.team.user); }
@@ -6805,7 +6881,7 @@ class GameState {
     const used = new Set();
     for (const pr of rep.players) {
       const p = this.player(pr.id); if (!p || pr.gk) continue;   // the keeper is judged by his saves line
-      const c = rollClue(p, { date, source: 'match', ref: rep.md, stats: pr.stats, used });
+      const c = rollClue(p, { date, source: rep.friendly ? 'friendly' : 'match', ref: rep.friendly ? rep.fr : rep.md, stats: pr.stats, used });   // v3.29: friendlies have their own source
       pr.clue = c.textKey;
       this.addClue(p, c);
     }
@@ -6855,6 +6931,7 @@ class GameState {
     this.worldEvent = null;   // last week's event is over
     const md1 = this.calendar.events.find(e => e.type === 'match');
     if (this.phase === 'draft' || !this.squad.length || !md1 || start <= weekStartOf(md1.date)) return null;
+    if (this.inPreseason(start)) return null;   // v3.29: summer holidays — no school / city events in the preseason
     if (this.worldLast && isoAdd(this.worldLast, 7) === start) return null;
     this.worldSalt ||= GameState.worldSaltOf(this.squad);   // v3.15: per-game variety, computed once and saved (never recomputed)
     const r = seeded(start + '#world#' + this.worldSalt);
@@ -6968,7 +7045,7 @@ class GameState {
     const gf = f.home === 0 ? f.hg : f.ag, ga = f.home === 0 ? f.ag : f.hg;
     return gf > ga ? 'W' : gf < ga ? 'L' : 'D';
   }
-  matchOn(date) { return this.calendar.events.some(e => e.type === 'match' && e.date === date); }
+  matchOn(date) { return this.calendar.events.some(e => GameState.isGameEvent(e) && e.date === date); }   // v3.29: + friendlies
   /** Mon–Fri of the current week: [{ k, date }]. */
   weekDays() { const w = this.weekState(); return WEEK.PLAN_KEYS.map((k, i) => ({ k, date: isoAdd(w.start, i) })); }
   /** Can the coach still change this day? Future days always; today only before the week is confirmed. */
@@ -7003,10 +7080,14 @@ class GameState {
   /** Sunday (daily hook): an empty gym or an overloaded week upsets the factions.
       v3.21: the team's cohesion is recalculated first; the k-th empty week in a row costs Board / Parents 2k (capped). */
   weekReview(date) {
-    const w = this.weekState(), first = this.calendar.events[0] && isoAdd(this.calendar.events[0].date, -SEASON.FIRST_MATCH_OFFSET);
+    const w = this.weekState(), first = this.seasonStartDate();
     if (weekKey(date) !== 'sun' || weekStartOf(date) !== w.start || (first && w.start < first)) return null;
     this.bondWeek(date);   // v3.25: envy, decay, friends' morale — before the cohesion that reads ATMOS
     this.updateCohesion(date);
+    if (!w.present && this.inPreseason(date)) {   // v3.29 honeymoon: no Board / Parents penalty, the streak doesn't grow
+      this.addDiary({ date, key: 'week.emptyPre', cls: 'ev' });
+      return 'emptyPre';
+    }
     if (!w.present) {   // no training with a kid in it this week
       const k = w.emptyStreak = (w.emptyStreak || 0) + 1;
       this.addRep('board', Math.max(WEEK.EMPTY_CAP, WEEK.EMPTY_BOARD * k)); this.addRep('parents', Math.max(WEEK.EMPTY_CAP, WEEK.EMPTY_PARENTS * k));
@@ -7054,21 +7135,27 @@ class GameState {
     return !!sig && list.some(c => c.signal === sig && clueConfirmed(list, c));
   }
   /* ---------- v2.8 faction reputation ---------- */
-  addRep(key, delta) { if (this.rep && key in this.rep) this.rep[key] = clamp(Math.round(this.rep[key] + delta), 0, 100); }
+  addRep(key, delta) {
+    if (!this.rep || !(key in this.rep)) return;
+    if (delta && this.inPreseason()) delta = Math.sign(delta) * Math.max(1, Math.trunc(Math.abs(delta) * PRESEASON.REP_MULT));   // v3.29 honeymoon
+    this.rep[key] = clamp(Math.round(this.rep[key] + delta), 0, 100);
+  }
   /** Daily: squad rep drifts 1 toward the squad's average morale; 1st of the month: board grant; Sundays: parents. */
   repDaily(date) {
     this.captainDaily();   // v3.8
     const avg = this.squad.reduce((a, p) => a + p.dyn.morale, 0) / this.squad.length;
     this.addRep('squad', Math.sign(Math.round(avg) - this.rep.squad));
     const d = new Date(date + 'T00:00:00Z');
-    const seasonStart = isoAdd(this.calendar.events[0]?.date || date, -SEASON.FIRST_MATCH_OFFSET);
+    const seasonStart = this.seasonStartDate() || date;
     if (d.getUTCDate() === 1 && date > seasonStart) {   // no grant on the opening day of the season
       const grant = Math.max(0, Math.round(REP.BOARD_GRANT_BASE + (this.rep.board - 50) * REP.BOARD_GRANT_STEP));
       if (grant) this.addMoney(grant, 'grant', false, date);
       this.addDiary({ date, key: grant ? 'rep.boardGrant' : 'rep.boardNone', vars: { m: '$' + grant }, cls: 'ev' });
-      this.addMoney(-FINANCE.RENT, 'rent', true, date);   // v3.15: pitch rent — forced, may go below $0
-      this.addDiary({ date, key: 'fin.rent', vars: { m: '$' + FINANCE.RENT }, cls: 'ev' });
-      if (this.budget < 0) { this.addRep('board', FINANCE.RENT_LATE_BOARD); this.addDiary({ date, key: 'fin.rentLate', cls: 'ev' }); }
+      if (!this.moneyOff(date)) {   // v3.29: no rent before Oct 1 of a new-style season (the grant stays)
+        this.addMoney(-FINANCE.RENT, 'rent', true, date);   // v3.15: pitch rent — forced, may go below $0
+        this.addDiary({ date, key: 'fin.rent', vars: { m: '$' + FINANCE.RENT }, cls: 'ev' });
+        if (this.budget < 0) { this.addRep('board', FINANCE.RENT_LATE_BOARD); this.addDiary({ date, key: 'fin.rentLate', cls: 'ev' }); }
+      }
     }
     if (d.getUTCDay() === 0) {
       if (this.rep.parents >= REP.PARENTS_HIGH) {
@@ -7194,10 +7281,11 @@ class GameState {
   }
   /* ---------- v2.9 KICK OUT OF THE ACADEMY ---------- */
   /** Why this kid can't be expelled (i18n key) — or null. Keeps ≥ COACH.MIN_SQUAD kids and at least one goalkeeper. */
-  expelBlock(id) {
+  expelBlock(id, office = false) {   // v3.29: office = the coach's own [ Expel ] (blocked in the preseason)
     const p = this.player(id);
     if (!p) return 'office.kickNo.gone';
     if (this.squad.length <= COACH.MIN_SQUAD) return 'office.kickNo.size';
+    if (office && this.inPreseason()) return 'office.kickNo.preseason';   // v3.29 honeymoon: nobody is sent home before matchday 1
     return null;
   }
   /** Permanently removes a kid: squad, XI (best bench replacement), notes, queued events, today's locker, last report. */
@@ -7306,7 +7394,7 @@ class GameState {
           if (res === true) improved.push(p);
           else if (res === 'plateau' && !(p.plateau ||= []).includes(R.grow.group)) { p.plateau.push(R.grow.group); plateau.push(p); }   // v3.11: told once per group
         }
-        if (R.injury && Math.random() < R.injury) { p.injuryDays = Math.max(p.injuryDays, rnd(...R.injDays)); hurt.push(p); }
+        if (R.injury && Math.random() < R.injury) { p.injuryDays = Math.max(p.injuryDays, this.capInjury(rnd(...R.injDays), date || this.calendar.date)); hurt.push(p); }   // v3.29: ≤ 3 days in the preseason
       } else {
         p.energy = clamp(p.energy + ENERGY.DAILY_REST, 0, 100);
         p.dyn.sharpness = Math.max(SHARPNESS.FLOOR, p.dyn.sharpness + SHARPNESS.DAILY);
@@ -7430,9 +7518,9 @@ class GameState {
   }
   /** v1.8: after a match — sharpness from minutes (full game +12, sub +6, unused −2); morale from the result,
       goals and red cards, amplified by passion (0.6×–1.4×). */
-  applyMatchDynamics(eng, result, cap = eng.captainReport?.()) {
+  applyMatchDynamics(eng, result, cap = eng.captainReport?.(), { friendly = false } = {}) {
     const rm = REP.MATCH[result];   // v2.8: results move the Board and the dressing room
-    if (rm) { this.addRep('board', rm.board); this.addRep('squad', rm.squad); }
+    if (rm && !friendly) { this.addRep('board', rm.board); this.addRep('squad', rm.squad); }   // v3.29: a friendly moves no faction
     const subIn = new Set(eng.subs.map(x => x.in));
     for (const p of this.squad) {
       const played = eng.everPlayed.has(p.id), st = eng.stats.get(p.id);
@@ -7440,8 +7528,9 @@ class GameState {
       p.dyn.sharpness = clamp(p.dyn.sharpness + sh, 0, 100);
       let m = MORALE[result] + (st ? st.goals * MORALE.GOAL + st.red * MORALE.RED : 0);
       if (!played) m -= 2;
-      p.dyn.morale = clamp(Math.round(p.dyn.morale + m * (0.6 + p.psych.passion / 25)), 0, 100);
-      if (played && cap?.trait === 'leader') p.dyn.morale = clamp(p.dyn.morale + CAPTAIN.POST_MORALE, 0, 100);   // v3.7: a real leader lifts the dressing room
+      const fm = friendly ? PRESEASON.FRIENDLY_MORALE : 1;   // v3.29: a friendly moves morale at half strength
+      p.dyn.morale = clamp(Math.round(p.dyn.morale + m * (0.6 + p.psych.passion / 25) * fm), 0, 100);
+      if (played && cap?.trait === 'leader') p.dyn.morale = clamp(p.dyn.morale + Math.round(CAPTAIN.POST_MORALE * fm), 0, 100);   // v3.7: a real leader lifts the dressing room
     }
   }
   /** v3.5: the post-match team talk is still owed (lastReport.talk === null; older saves have no field = done). */
@@ -7499,7 +7588,7 @@ class GameState {
   recordCoachNotes(rep) {
     for (const pr of rep.players) {
       const p = this.player(pr.id); if (!p) continue;
-      this.coachNotes[pr.id] = { md: rep.md, opp: rep.opponent, keys: coachNote(p, pr.stats, pr), role: pr.role };
+      this.coachNotes[pr.id] = { md: rep.md, ...(rep.friendly ? { fr: rep.fr } : {}), opp: rep.opponent, keys: coachNote(p, pr.stats, pr), role: pr.role };
     }
   }
   seasonOf(id) { return this.seasonStats[id] || { ...MatchEngine.blankStats(), apps: 0 }; }
@@ -7528,7 +7617,7 @@ class GameState {
   /** KASSA.EXE is due at the first stop of a month (also old saves without fees). */
   /** v3.24: the cash desk belongs to the month's first stop that is NOT a match day (the 1st on a Saturday → the next stop;
       the 1st on a Monday → inside PLANNER.EXE as in v3.17). Rent and the grant are still booked on the 1st (repDaily). */
-  kassaDue() { return this.phase === 'calendar' && this.squad.length > 0 && this.fees?.month !== this.monthOf(); }
+  kassaDue() { return this.phase === 'calendar' && this.squad.length > 0 && this.fees?.month !== this.monthOf() && !this.moneyOff(); }   // v3.29: none before Oct 1
   /** Last month's ledger totals for the cash desk: { month, rows: {cat: sum}, total } — null for the academy's first month. */
   lastMonthReport() {
     const d = new Date(this.monthOf() + '-01T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() - 1);
@@ -7740,7 +7829,7 @@ class GameState {
       } else {
         this.newSeason(SEASON.FIRST_YEAR);   // older saves: keep the squad, start the league
       }
-      for (const p of this.squad) this.addYardClues(p, `${this.season}-${SEASON.START_MONTH_DAY}`);   // v3.23: old saves get their yard clues once (dated the season start)
+      for (const p of this.squad) this.addYardClues(p, this.seasonStartDate() || `${this.season}-${SEASON.START_MONTH_DAY}`);   // v3.29: via the season-start helper   // v3.23: old saves get their yard clues once (dated the season start)
       // v3.25 bonds (old saves: yard / school seeded per kid, the starting table rebuilt — the same values on every load)
       this.bondMeta = d.bondMeta && typeof d.bondMeta === 'object' ? { known: {}, matches: {}, ...d.bondMeta } : { known: {}, matches: {} };
       this.bonds = d.bonds && typeof d.bonds === 'object' ? Object.fromEntries(Object.entries(d.bonds).filter(([k, e]) => e && Number.isFinite(e.v) && k.split('|').every(id => this.player(id)))) : null;
@@ -9573,8 +9662,24 @@ class RadarView {
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.28';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.29';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.29', name: { en: 'Preseason', ru: 'Предсезонка' },
+    en: [
+      'A new game now starts on Monday 16 August 2004: season 2004/05, with four weeks of preseason before matchday 1 on Saturday 18 September.',
+      'Every preseason Saturday is a friendly against a league club, the weakest first. It plays like a match day (briefing, locker room, match or Quick Sim, the Coach\'s Word, the Notebook) but stays out of the table, the season stats and the leaders. No REVIEW or "After the game" after it, and a red card brings no ban.',
+      'Honeymoon until the league starts: reputation moves at half speed, no money offers (dad, scout, pool) and no truant, no expelling kids, no school or city events, injuries last 3 days at most, and an empty week only gets a line in the diary.',
+      'No cash desk, fees or pitch rent until 1 October. The board grant on 1 September stays.',
+      'Old saves stay in season 2002/03 and play exactly as before.',
+    ],
+    ru: [
+      'Новая игра теперь начинается в понедельник 16 августа 2004 года: сезон 2004/05, перед первым туром (суббота, 18 сентября) — четыре недели предсезонки.',
+      'Каждую субботу предсезонки — товарищеский матч с клубом лиги, сначала самые слабые. День как матчевый (сводка, раздевалка, матч или быстрая симуляция, «Слово тренера», Блокнот), но в таблицу, статистику сезона и бомбардиров не идёт. После товарищеского нет REVIEW и «После игры», красная карточка — без дисквалификации.',
+      'Медовый месяц до старта лиги: репутация меняется вдвое медленнее, нет денежных предложений (отец, скаут, тотализатор) и прогульщика, нельзя отчислять, нет школьных и городских событий, травмы не дольше 3 дней, а пустая неделя — только строка в дневнике.',
+      'До 1 октября нет кассы, взносов и аренды поля. Грант правления 1 сентября остаётся.',
+      'Старые сохранения остаются в сезоне 2002/03 и играют как раньше.',
+    ],
+  },
   { v: '3.28', name: { en: 'Hints', ru: 'Подсказки' },
     en: [
       'PLANNER.EXE: hover (or tab to) a training regime to see what the kids do and what they will pick up. The chosen regime\'s hint is also written under the buttons — handy on a touch screen.',
@@ -11176,7 +11281,7 @@ class ProfileCard {
         : `<span class="pi-none">${L.t('pi.noRole')}</span>`) + ui.flagChips(p);
       const n = s.coachNotes?.[p.id];
       noteHtml = n
-        ? `<div class="pi-note-h">${L.t('pi.noteFrom', { n: n.md, o: esc(L.team(n.opp || '')) })}</div><p>${esc(n.keys.filter(k => k in I18N.en).map(k => k === 'note.role' ? L.t(k, { r: L.tag(n.role) }) : L.t(k)).join(' '))}</p>`
+        ? `<div class="pi-note-h">${L.t(n.fr ? 'pi.noteFromFr' : 'pi.noteFrom', { n: n.md, o: esc(L.team(n.opp || '')) })}</div><p>${esc(n.keys.filter(k => k in I18N.en).map(k => k === 'note.role' ? L.t(k, { r: L.tag(n.role) }) : L.t(k)).join(' '))}</p>`
         : `<p class="pi-none">${L.t('pi.noNote')}</p>`;
     } else {
       roleHtml = `<span class="pi-none">${L.t('pi.scout')}</span>`;
@@ -11889,7 +11994,7 @@ const NARRATIVE_EVENTS = [
           { key: 'office.btn.crit', tone: 'gray', next: 'crit' },
           { key: 'office.btn.check', tone: 'gray', next: 'check' },
           ...(s.feeOwes(kid.id) ? [{ key: 'office.btn.fee', tone: 'gray', next: 'fee' }] : []),   // v3.15: only for a kid who owes
-          { key: 'office.btn.kick', tone: 'red', blocked: s.expelBlock(kid.id), next: 'kickConfirm' },   // v2.9: destructive
+          { key: 'office.btn.kick', tone: 'red', blocked: s.expelBlock(kid.id, true), next: 'kickConfirm' },   // v2.9: destructive
         ] });
     },
   },
@@ -12333,11 +12438,14 @@ class EventEngine {
   get active() { return !!this.state.pendingEvent; }
   get events() { return NARRATIVE_EVENTS; }
   find(id) { return NARRATIVE_EVENTS.find(e => e.id === id); }
+  /** v3.29 honeymoon: PRESEASON.NO_EVENTS (dad / scout / pool / truant) never roll and are never queued before matchday 1. */
+  offSeason(id, date = this.state.calendar.date) { return PRESEASON.NO_EVENTS.includes(id) && this.state.inPreseason(date); }
 
   /* ---------- v2.2 time bombs: state.eventQueue = [{ id, due, matchDay, from }] ---------- */
   /** Schedules `id` for `days` after `from` (ISO date). matchDay = fire on the first MATCH day on/after that date. */
   schedule(id, { days = 0, date = null, matchDay = false, from = this.state.calendar.date, by = null, cast = null } = {}) {
     const due = date || isoAdd(from, days);
+    if (this.offSeason(id)) return;   // v3.29
     this.state.eventQueue.push({ id, due, matchDay: !!matchDay, from: by, ...(cast ? { cast } : {}) });
     this.state.eventQueue.sort((a, b) => a.due.localeCompare(b.due));
   }
@@ -12349,7 +12457,8 @@ class EventEngine {
   /** After a NON-match day. Returns true when an event fired (the calendar must pause). */
   roll(date, { resume = true, cont = false } = {}) {   // v2.5: resume=false in the day loop; v3.13: cont = a [ CONTINUE ] run goes on afterwards
     if (this.active) return false;
-    const due = this.takeDue(date, false);
+    let due = this.takeDue(date, false);
+    if (due && this.offSeason(due.id, date)) due = null;   // v3.29: (an older queue entry) dropped
     if (due && this.find(due.id)?.silent) this.find(due.id).apply(this.state, date);   // v3.22: no dialogue (poolleak)
     else if (due && this.fire(due.id, date, { resume, cont, cast: due.cast })) return true;
     if (!this.enabled) return false;
@@ -12363,7 +12472,7 @@ class EventEngine {
     // v2.4: on a training day the training events are evaluated first (the routine has just run)
     const pool = (s.isOurTraining(date) ? shuffle(NARRATIVE_EVENTS.filter(e => e.when === 'training')) : [])
       .concat(shuffle(NARRATIVE_EVENTS.filter(e => (e.when || 'day') === 'day')));
-    for (const ev of pool) if (ev.trigger(s, date) && this.fire(ev.id, date, { resume, cont })) return true;
+    for (const ev of pool) if (!this.offSeason(ev.id, date) && ev.trigger(s, date) && this.fire(ev.id, date, { resume, cont })) return true;   // v3.29: honeymoon
     return false;
   }
   /** v2.2: on a MATCH day, before kick-off (called when the calendar stops on the matchday). */
@@ -12378,7 +12487,7 @@ class EventEngine {
       if (b && this.fire(b.id, date, { after: 'matchday', cast: b.cast })) return true;
     }
     for (const ev of shuffle(NARRATIVE_EVENTS.filter(e => e.when === 'matchday')))
-      if (ev.trigger(s, date, ctx) && this.fire(ev.id, date, { after: 'matchday' })) return true;
+      if (!this.offSeason(ev.id, date) && ev.trigger(s, date, ctx) && this.fire(ev.id, date, { after: 'matchday' })) return true;
     return false;
   }
   /** Starts an event now (also used by DEBUG.EXE). resume = continue the calendar afterwards; after = 'matchday' → matchday dialog. */
@@ -12644,7 +12753,7 @@ class MatchSummary {
         <div class="ms-team home">${emblemHTML(me, 'lg')}<span>${esc(L.team(s.clubName))}</span></div>
         <div class="ms-score">${rep.gf} - ${rep.ga}</div>
         <div class="ms-team away">${emblemHTML(opp, 'lg')}<span>${esc(L.team(rep.opponent))}</span></div>
-        <div class="ms-sub"><span class="ms-res ${rep.result}">${L.t('res.' + rep.result)}</span><span>${L.t('ms.md', { n: rep.md })} · ${L.t('venue.' + rep.venue)}</span>${rep.ht ? `<span>${L.t('ms.ht')} ${rep.ht[0]}-${rep.ht[1]}</span>` : ''}${rep.instant ? `<span>${L.t('ms.quick')}</span>` : ''}${rep.coh != null ? `<span class="ms-coh" title="${esc(L.t('coh.tip'))}">${L.t('coh.line', { b: L.t('coh.band.' + cohBand(rep.coh)) })}</span>` : ''}</div>
+        <div class="ms-sub"><span class="ms-res ${rep.result}">${L.t('res.' + rep.result)}</span><span>${(rep.friendly ? L.t('ms.fr') : L.t('ms.md', { n: rep.md }))} · ${L.t('venue.' + rep.venue)}</span>${rep.ht ? `<span>${L.t('ms.ht')} ${rep.ht[0]}-${rep.ht[1]}</span>` : ''}${rep.instant ? `<span>${L.t('ms.quick')}</span>` : ''}${rep.coh != null ? `<span class="ms-coh" title="${esc(L.t('coh.tip'))}">${L.t('coh.line', { b: L.t('coh.band.' + cohBand(rep.coh)) })}</span>` : ''}</div>
         ${rep.coh != null && rep.coh < COH.LOW && rep.result !== 'W' ? `<div class="ms-cause">${L.t('coh.cause')}</div>`
           : rep.bondCause && this.ui.state.player(rep.bondCause.a) && this.ui.state.player(rep.bondCause.b) ? `<div class="ms-cause ms-bond">${esc(L.t('bond.cause', { a: L.name(this.ui.state.player(rep.bondCause.a).name), b: L.name(this.ui.state.player(rep.bondCause.b).name) }))}</div>` : ''}
       </div>
@@ -12655,7 +12764,7 @@ class MatchSummary {
         <div>${L.t('ms.pass')}<b>${pct(t[0])}% - ${pct(t[1])}%</b></div>
         <div>${L.t('ms.cards')}<b>${t[0].yellow ?? 0}/${t[0].red ?? 0} - ${t[1].yellow ?? 0}/${t[1].red ?? 0}</b></div>
       </div>${this.talkHTML(rep)}`;
-    document.getElementById('msum-title').textContent = `MATCH_SUMMARY.EXE — ${L.t('ms.md', { n: rep.md })}`;
+    document.getElementById('msum-title').textContent = `MATCH_SUMMARY.EXE — ${(rep.friendly ? L.t('ms.fr') : L.t('ms.md', { n: rep.md }))}`;
     const pending = this.pending;
     document.getElementById('msum-status').textContent = L.t(pending ? 'tt.needed' : 'ms.status');
     document.getElementById('msum-go').disabled = pending;   // v3.5
@@ -12925,7 +13034,7 @@ class MorningBriefing {
     if (this.report) return;   // v3.17: the training report is drawn once by openReport()
     const s = this.state, date = s.calendar.date, wx = MorningBriefing.weather(date), info = this.ui.dayInfo(date);
     const w = s.weekState(), plan = s.phase === 'calendar' && !w.confirmed;   // v3.13: Monday — PLANNER.EXE comes next
-    const kind = s.phase === 'matchday' ? 'match' : plan ? 'plan' : info.kind;
+    const kind = s.phase === 'matchday' ? (s.matchContext()?.friendly ? 'friendly' : 'match') : plan ? 'plan' : info.kind;   // v3.29: + a friendly
     this.layer.dataset.wx = wx;
     document.getElementById('mb-date').textContent = fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     document.getElementById('mb-weather').innerHTML = `<span class="wx-ico wx-${wx}"></span>${L.t('wx.' + wx)}`;
@@ -13222,8 +13331,8 @@ class WeekPlanner {
       const head = `<div class="pl-day"><b>${esc(fmtDate(date, { weekday: 'short' }))}</b><span>${esc(fmtDate(date, { day: 'numeric', month: 'short' }))}</span>${isToday ? `<em>${L.t('pl.today')}</em>` : ''}${we ? `<i class="pl-we" title="${esc(wtip)}" aria-label="${esc(wtip)}">&#10022;</i>` : ''}</div>`;
       const cls = `pl-col${past ? ' past' : ''}${isToday ? ' now' : ''}${we ? ' we' : ''}`;
       if (s.matchOn(date) || !WEEK.PLAN_KEYS.includes(k)) {   // fixed days: the match / Sunday rest
-        const ev = s.calendar.events.find(e => e.type === 'match' && e.date === date), ctx = s.matchContext();
-        const label = ev ? L.t('pl.match') + (ctx && ctx.ev.id === ev.id ? `<small>${esc(L.team(ctx.opp.name))}</small>` : '') : L.t('pl.rest');
+        const ev = s.calendar.events.find(e => GameState.isGameEvent(e) && e.date === date), ctx = s.matchContext();
+        const label = ev ? L.t(ev.type === 'friendly' ? 'pl.friendly' : 'pl.match') + (ctx && ctx.ev.id === ev.id ? `<small>${esc(L.team(ctx.opp.name))}</small>` : '') : L.t('pl.rest');
         return `<div class="${cls} fixed${ev ? ' m' : ''}">${head}<div class="pl-fixed">${label}</div></div>`;
       }
       const cur = w.plan[k], editable = s.dayEditable(date), todayRegime = isToday && w.confirmed && cur;
@@ -13898,6 +14007,11 @@ class UIController {
       },
       onArrive: ev => this.onMatchdayArrived(ev),
     });
+    cal.registerType('friendly', {   // v3.29: a preseason friendly — the same day flow as a league match, nothing in the table
+      blocking: true,
+      label: ev => L.t('ev.friendly.label', { o: esc(L.team(this.state.league.team(ev.opp)?.name || '')) }),
+      onArrive: ev => this.onMatchdayArrived(ev),
+    });
     // Future event types plug in here, e.g.:
     // cal.registerType('training', { blocking: false, label: ev => '…', onArrive: ev => this.state.applyTraining(ev) });
     // cal.registerType('dialogue', { blocking: true,  label: ev => '…', onArrive: ev => this.openDialogue(ev) });
@@ -13994,6 +14108,7 @@ class UIController {
     if (x && typeof x === 'object' && 'pid' in x) { const p = this.state.player(x.pid); return p ? L.name(p.name) : '?'; }   // v1.9 diary
     if (x && typeof x === 'object' && Array.isArray(x.list)) return x.list.map(p => this.v(p)).join(', ');
     if (x && typeof x === 'object' && Array.isArray(x.fixtures)) return x.fixtures.map(f => this.fxText(f)).join('; ');
+    if (x && typeof x === 'object' && 'date' in x && !('pid' in x)) return fmtDate(x.date, { day: 'numeric', month: 'long' });   // v3.29 diary: a date
     if (x && typeof x === 'object' && 'team' in x) return L.team(x.team);
     if (x && typeof x === 'object' && 'venue' in x) return L.t('venue.' + x.venue);
     return String(x);
@@ -14511,7 +14626,10 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
       const n = daysBetween(date, ev.date);
       const when = n <= 0 ? `<span class="today">${L.t('dash.today')}</span>` : n === 1 ? L.t('dash.tomorrow') : L.t('dash.inDays', { n });
       let sub = '', badge = emblemHTML(lg.team(0), 'lg');
-      if (ev.type === 'match' && ctx) {
+      if (ev.type === 'friendly' && ctx?.friendly && ctx.ev.id === ev.id) {   // v3.29
+        badge = emblemHTML(ctx.opp, 'lg');
+        sub = `<span class="tag t-friendly">${L.t('fr.tag')}</span> ` + L.t('ev.friendly.sub', { date: fmtDate(ev.date, { weekday: 'short', day: 'numeric', month: 'short' }), f: ctx.opp.formation });
+      } else if (ev.type === 'match' && ctx) {
         badge = emblemHTML(ctx.opp, 'lg');
         sub = `<span class="tag t-${ctx.venue}">${L.t('venue.' + ctx.venue)}</span> `
           + L.t('ev.match.sub', { date: fmtDate(ev.date, { weekday: 'short', day: 'numeric', month: 'short' }), pos: lg.position(ctx.opp.id), f: ctx.opp.formation });
@@ -14525,7 +14643,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     } else {
       this.$('next-event').innerHTML = `<div class="ne-row">${emblemHTML(lg.team(0), 'lg')}</div><div class="ev-title">${L.t('dash.none')}</div>`;
     }
-    this.$('cal-legend').innerHTML = ['match', 'W', 'D', 'L', 'training', 'rest', 'today']
+    this.$('cal-legend').innerHTML = [...(s.calendar.events.some(e => e.type === 'friendly') ? ['friendly'] : []), 'match', 'W', 'D', 'L', 'training', 'rest', 'today']
       .map(k => `<li><i class="sw sw-${k}"></i>${L.t('cal.lg.' + k)}</li>`).join('');
 
     // club panel
@@ -14588,7 +14706,8 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
       if (lg.played(f)) { const gf = home ? f.hg : f.ag, ga = home ? f.ag : f.hg; res = { r: gf > ga ? 'W' : gf < ga ? 'L' : 'D', gf, ga }; }
       return { kind: 'match', ev, f, opp, venue: home ? 'home' : 'away', res };
     }
-    const start = s.calendar.events[0] && isoAdd(s.calendar.events[0].date, -SEASON.FIRST_MATCH_OFFSET);
+    if (ev?.type === 'friendly') return { kind: 'friendly', ev, opp: lg.team(ev.opp), venue: 'home', res: ev.res || null };   // v3.29 (the score only in the diary)
+    const start = s.seasonStartDate();
     const end = s.calendar.events[s.calendar.events.length - 1]?.date;
     if (!(start && iso >= start && iso <= end)) return { kind: 'off' };
     return { kind: this.trainedOn(iso) ? 'training' : 'rest' };   // v2.4 → v3.13: the weekly plan
@@ -14615,7 +14734,10 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
       const iso = `${ym}-${String(n).padStart(2, '0')}`, d = this.dayInfo(iso);
       const cls = ['cal-day', d.kind, iso === today ? 'today' : '', iso < today ? 'past' : '', d.res ? 'r-' + d.res.r : ''].filter(Boolean).join(' ');
       let body = '';
-      if (d.kind === 'match') {
+      if (d.kind === 'friendly') {   // v3.29
+        body = `<div class="cd-ev">${emblemHTML(d.opp, 'xs')}<span class="cd-tag t-friendly">${L.t('cal.fr')}</span></div>
+          <div class="cd-opp">${esc(L.team(d.opp.name))}</div>`;
+      } else if (d.kind === 'match') {
         const tag = d.res ? `${d.res.gf}-${d.res.ga}` : `${L.t('cal.md')}${d.ev.md}`;
         body = `<div class="cd-ev">${emblemHTML(d.opp, 'xs')}<span class="cd-tag ${d.res ? 't-' + d.res.r : 't-match'}">${tag}</span></div>
           <div class="cd-opp">${esc(L.team(d.opp.name))}</div>`;
@@ -14631,6 +14753,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
 
   dayText(iso, d = this.dayInfo(iso)) {
     const when = fmtDate(iso, { weekday: 'short', day: 'numeric', month: 'short' });
+    if (d.kind === 'friendly') return `${when}: ` + L.t('cal.info.friendly', { o: L.team(d.opp.name) });   // v3.29
     if (d.kind === 'match') return `${when}: ` + L.t(d.res ? 'cal.info.played' : 'cal.info.match',
       { md: d.ev.md, o: L.team(d.opp.name), v: L.t('venue.' + d.venue), x: d.res?.gf, y: d.res?.ga });
     return `${when}: ` + L.t({ rest: 'cal.info.rest', training: 'cal.info.training' }[d.kind] || 'cal.info.off', { n: ENERGY.DAILY_REST, d: TRAINING.DRAIN, s: TRAINING.SHARP });
@@ -15091,7 +15214,19 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
         s.addDiary({ date, key: 'sus.red', vars: { k: { pid: own.id }, n: EVENTS_CFG.RED_BAN }, cls: 'ev' });
       }
       if (eng.injured.has(p.id) && Math.random() < EVENTS_CFG.KNOCK_TO_INJURY) {
-        own.injuryDays = Math.max(own.injuryDays, rnd(...EVENTS_CFG.KNOCK_DAYS));
+        own.injuryDays = Math.max(own.injuryDays, s.capInjury(rnd(...EVENTS_CFG.KNOCK_DAYS), date));   // v3.29: ≤ 3 days before matchday 1
+        s.addDiary({ date, key: 'inj.match', vars: { k: { pid: own.id }, d: own.injuryDays }, cls: 'ev' });
+      }
+    }
+  }
+  /** v3.29: after a friendly — a red card is only a diary line (no ban carries into the league); knocks ≤ PRESEASON.MAX_INJURY_DAYS. */
+  applyFriendlyKnocks(eng) {
+    const s = this.state, date = s.calendar.date;
+    for (const p of eng.sides[0].all) {
+      const own = s.player(p.id); if (!own) continue;
+      if (eng.st(p).red) s.addDiary({ date, key: 'sus.redFr', vars: { k: { pid: own.id } }, cls: 'ev' });
+      if (eng.injured.has(p.id) && Math.random() < EVENTS_CFG.KNOCK_TO_INJURY) {
+        own.injuryDays = Math.max(own.injuryDays, s.capInjury(rnd(...EVENTS_CFG.KNOCK_DAYS), date));
         s.addDiary({ date, key: 'inj.match', vars: { k: { pid: own.id }, d: own.injuryDays }, cls: 'ev' });
       }
     }
@@ -15144,7 +15279,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     s.phase = 'matchday';
     const ctx = s.matchContext();
     const vars = { md: ev.md, o: { team: ctx.opp.name }, v: L.t('venue.' + ctx.venue) };
-    s.addDiary({ date: ev.date, key: 'cal.arrive', vars: { ...vars, v: { venue: ctx.venue } }, cls: 'hl' });
+    s.addDiary({ date: ev.date, key: ctx.friendly ? 'cal.arriveFr' : 'cal.arrive', vars: { ...vars, v: { venue: ctx.venue } }, cls: 'hl' });   // v3.29: a friendly
     s.xiAutoDiary(s.ensureAvailableXI(), ev.date);
     s.save();
     this.engine = null;
@@ -15183,7 +15318,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   showMatchdayDialog() {
     const s = this.state, ctx = s.matchContext(), ev = s.nextMatchEvent();
     if (!ctx || s.phase !== 'matchday') return;
-    this.alert(L.t('dlg.matchday', { md: ev.md, o: esc(L.team(ctx.opp.name)), v: L.t('venue.' + ctx.venue) }), L.t('dlg.matchdayTitle'), 'match', [
+    this.alert(L.t(ctx.friendly ? 'dlg.friendly' : 'dlg.matchday', { md: ev.md, o: esc(L.team(ctx.opp.name)), v: L.t('venue.' + ctx.venue) }), L.t(ctx.friendly ? 'dlg.friendlyTitle' : 'dlg.matchdayTitle'), 'match', [
       { label: L.t('modal.toLocker'), primary: true, onClick: () => this.locker.open() },   // v2.6: who turned up?
       { label: L.t('modal.toTeam'), onClick: () => this.show('team') },
       { label: L.t('modal.later') },
@@ -15217,7 +15352,8 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     s.tickInjuries();   // v2.2: the match day counts as a day of healing too
     s.clearDayStatus();   // v2.6
     this.cal.advanceDay();
-    s.addDiary({ date: ev.date, key: 'cal.closed', vars: { md: ev.md, x: rep.gf, y: rep.ga, o: { team: rep.opponent }, pos: s.league.position(0) } });
+    if (ev.type === 'friendly') { ev.res = { gf: rep.gf, ga: rep.ga }; s.addDiary({ date: ev.date, key: 'cal.closedFr', vars: { x: rep.gf, y: rep.ga, o: { team: rep.opponent } } }); }   // v3.29: the score lives in the diary
+    else s.addDiary({ date: ev.date, key: 'cal.closed', vars: { md: ev.md, x: rep.gf, y: rep.ga, o: { team: rep.opponent }, pos: s.league.position(0) } });
     s.phase = this.cal.nextEvent() ? 'calendar' : 'seasonEnd';
     s.notebookUnlocked = false;   // POST-MATCH only exists until the matchday is closed
     this.engine = null;
@@ -15496,7 +15632,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     this.$('sb-home').textContent = L.team(s.clubName).replace(' U-14', '');
     if (ctx) {
       const v = L.t('venue.' + ctx.venue);
-      this.$('match-title').textContent = L.t('match.title', { n: ctx.md, v });
+      this.$('match-title').textContent = ctx.friendly ? L.t('match.titleFr', { o: L.team(ctx.opp.name) }) : L.t('match.title', { n: ctx.md, v });   // v3.29
       this.$('match-fixture').textContent = L.t('match.venue', { c: L.team(s.clubName), v });
       this.$('sb-away').textContent = L.team(ctx.opp.name);
       this.$('forms').textContent = `${e ? e.sides[0].formation : s.formation} vs ${ctx.opp.formation}`;
@@ -15553,10 +15689,11 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     if (this.state.phase !== 'matchday') { this.alert(L.t('dlg.noMatch'), L.t('nav.match'), 'warn'); return null; }
     if (this.events.active) { this.events.open(); return null; }   // v2.2: answer the match-day dilemma first
     if (!this.state.dayState().locker?.done) { this.locker.open(); return null; }   // v2.6: roll call before kick-off
-    const pk = this.state.promiseCardKid();                         // v3.22: the promise card must be answered (visual + Quick Sim)
+    const fr = !!this.state.matchContext()?.friendly;               // v3.29: promises and the showcase belong to league matches
+    const pk = fr ? null : this.state.promiseCardKid();             // v3.22: the promise card must be answered (visual + Quick Sim)
     if (pk) { this.events.fire('promise', this.state.calendar.date, { cast: { kid: pk.id } }); return null; }
-    this.state.ensureShowcaseXI();                                  // v2.3: the scout's three start
-    this.state.ensurePromiseXI();                                   // v3.22: the card's answer stands (keep → in, break → out)
+    if (!fr) this.state.ensureShowcaseXI();                         // v2.3: the scout's three start
+    if (!fr) this.state.ensurePromiseXI();                          // v3.22: the card's answer stands (keep → in, break → out)
     const fixes = this.state.ensureAvailableXI();                   // v2.2: nobody injured / suspended kicks off
     if (fixes.length) { this.renderTeam(); this.prepareMatch(); }
     const missing = this.state.starters().filter(p => !p.available).map(p => p.id);   // v2.6: not enough kids turned up → short-handed
@@ -15574,12 +15711,12 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
       onEnd: eng => this.onMatchEnd(eng),
       onHalfTime: eng => this.onHalfTime(eng),
       onSub: (out, inP) => this.onSub(out, inP),
-    }, { mentality: this.mentality, speed: this.speed, forceWin: !!this.state.cheats?.forceWin, missing, squadRep: this.state.rep.squad, duties: () => this.state.duties, md: ctx.md,
+    }, { mentality: this.mentality, speed: this.speed, forceWin: !!this.state.cheats?.forceWin, missing, squadRep: this.state.rep.squad, duties: () => this.state.duties, md: ctx.md ?? ctx.seedKey,
       cohesion: [this.state.cohesion ?? COH.START, COH.AI],   // v3.21: our cohesion vs the AI clubs' fixed value
       bonds: this.state.bonds ? this.state.engineBonds() : null });   // v3.25: our bonds only (AI clubs have none)
     if (missing.length) this.engine.log('turn', 'lr.shortHanded', { n: 11 - missing.length }, 0);
     if (this.engine.forceWin) this.engine.log('coach', 'dbg.forceLog', {}, 0);
-    this.checkPromises();   // v1.9
+    if (!ctx.friendly) this.checkPromises();   // v1.9 (v3.29: not in a friendly)
     this.liveSel = null;
     this.radar.setup(this.engine.sides);
     return this.engine;
@@ -15646,11 +15783,14 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     const s = this.state, ctx = s.matchContext();
     const [a, b] = eng.sides;
     // v3.4 match log (memory only): every duel + per-team summary, exported from the Match Summary
-    this.lastMatchLog = eng.logData({ md: ctx.md, date: s.calendar.date, opponent: ctx.opp.name, venue: ctx.venue, oppStrength: ctx.opp.strength, squadRep: s.rep.squad, captain: s.duties?.captain || null });
+    const fr = !!ctx.friendly;   // v3.29: a preseason friendly — no table, no season stats, no REVIEW / AFTER_GAME, no bans
+    this.lastMatchLog = eng.logData({ md: ctx.md ?? ctx.seedKey, friendly: fr, date: s.calendar.date, opponent: ctx.opp.name, venue: ctx.venue, oppStrength: ctx.opp.strength, squadRep: s.rep.squad, captain: s.duties?.captain || null });
     const result = a.score > b.score ? 'W' : a.score === b.score ? 'D' : 'L';
-    s.league.setUserResult(ctx.fixture, a.score, b.score);
-    const others = s.league.simulateOthers(ctx.md);
-    this.appendLog({ minute: 90, type: 'flavor', key: 'match.others', vars: { r: { fixtures: others } }, side: -1, r: 0 });
+    if (!fr) {
+      s.league.setUserResult(ctx.fixture, a.score, b.score);
+      const others = s.league.simulateOthers(ctx.md);
+      this.appendLog({ minute: 90, type: 'flavor', key: 'match.others', vars: { r: { fixtures: others } }, side: -1, r: 0 });
+    }
     const played = a.all.filter(p => eng.everPlayed.has(p.id));   // starters + substitutes (v2.6: minus empty slots)
     // v3.23: the man of the match is chosen BEFORE the report — outfield kids only (whoever stood in goal / is tagged GK is never the subject of REVIEW)
     const outfield = played.filter(p => !eng.isGK(p) && !GameState.isKeeper(p)).map(p => [p.id, { ...eng.st(p) }]);
@@ -15658,7 +15798,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     const sample = shuffle(played).slice(0, 3);   // (same Math.random consumption as before v3.23)
     if (motm && !sample.some(p => p.id === motm) && sample.length) sample[sample.length - 1] = played.find(p => p.id === motm);   // he replaces the last of the three
     s.lastReport = {
-      md: ctx.md, opponent: ctx.opp.name, venue: ctx.venue, gf: a.score, ga: b.score, result, coh: Math.round(s.cohesion ?? COH.START),   // v3.21
+      md: ctx.md, ...(fr ? { friendly: true, fr: ctx.fr } : {}), opponent: ctx.opp.name, venue: ctx.venue, gf: a.score, ga: b.score, result, coh: Math.round(s.cohesion ?? COH.START),   // v3.21
       atmos: s.bonds ? +s.atmos().toFixed(3) : null,   // v3.25 (harness only — never shown)
       // v2.1: Match Summary data (identical for visual and instant matches: both come from the same tick())
       events: eng.matchEvents.map(e => ({ ...e })), ht: eng.htScore || null, instant: !!eng.instant,
@@ -15674,32 +15814,36 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     };
     // v3.7 hidden captain traits: what the coach SAW of the armband + subtle clues about the 3 sampled kids (words only, seeded)
     const capRep = eng.captainReport();
-    s.lastReport.capObs = captainObservation(capRep, ctx.md);
-    for (const pr of s.lastReport.players) { const k = psychClue(s.player(pr.id), ctx.md, capRep?.id); if (k) pr.psy = k; }
+    s.lastReport.capObs = captainObservation(capRep, ctx.md ?? ctx.seedKey);
+    for (const pr of s.lastReport.players) { const k = psychClue(s.player(pr.id), ctx.md ?? ctx.seedKey, capRep?.id); if (k) pr.psy = k; }
     s.recordMatchClues(s.lastReport, s.calendar.date);   // v3.18: one clue per Notebook kid (an episode, sometimes wrong)
-    s.trackRoles(eng.everPlayed);   // v3.18: roles that played this match now cost morale to change
-    s.tickComplaints(s.calendar.date);   // v3.20: parents' "wrong role" complaints count this match (before tonight's talk)
-    s.startReview(result, outfield, s.calendar.date, ctx.md);   // v3.19: REVIEW.EXE owed after a win / draw (loss → streak); v3.23: outfield kids only
+    if (!fr) {
+      s.trackRoles(eng.everPlayed);   // v3.18: roles that played this match now cost morale to change
+      s.tickComplaints(s.calendar.date);   // v3.20: parents' "wrong role" complaints count this match (before tonight's talk)
+      s.startReview(result, outfield, s.calendar.date, ctx.md);   // v3.19: REVIEW.EXE owed after a win / draw (loss → streak); v3.23: outfield kids only
+    }
     if (this.events.enabled) s.blameRoll(eng, result); else { const cm = s.clashMeta?.(); if (cm) { cm.post = null; cm.tilt = null; } }   // v3.27: "It's your fault" (before the remarks: it tilts them)
-    s.startAfter(result, played.map(p => [p.id, { ...eng.st(p) }]), eng.matchEvents, s.calendar.date, ctx.md);   // v3.20: AFTER_GAME.EXE after a loss / draw
-    s.recordSeasonStats(played.map(p => [p.id, eng.st(p)]), new Set(played.filter(p => eng.isGK(p)).map(p => p.id)), eng.lineOf);   // v3.24: + who kept goal; v3.28: + line
-    s.league.recordKids(b.all.map(p => [p.id, eng.st(p)]));
-    s.league.aiAfterMatch(ctx.opp, new Map(b.all.map(p => [p.id, eng.energy.get(p.id)])));   // v3.4: the opponent keeps his tired legs   // v1.7: opponent kids feed the league leaders
+    if (!fr) {
+      s.startAfter(result, played.map(p => [p.id, { ...eng.st(p) }]), eng.matchEvents, s.calendar.date, ctx.md);   // v3.20: AFTER_GAME.EXE after a loss / draw
+      s.recordSeasonStats(played.map(p => [p.id, eng.st(p)]), new Set(played.filter(p => eng.isGK(p)).map(p => p.id)), eng.lineOf);   // v3.24: + who kept goal; v3.28: + line
+      s.league.recordKids(b.all.map(p => [p.id, eng.st(p)]));
+      s.league.aiAfterMatch(ctx.opp, new Map(b.all.map(p => [p.id, eng.energy.get(p.id)])));   // v3.4: the opponent keeps his tired legs   // v1.7: opponent kids feed the league leaders
+    }
     s.recordCoachNotes(s.lastReport);
     s.applyLiveFatigue(eng);
-    s.applyMatchDynamics(eng, result, capRep);
+    s.applyMatchDynamics(eng, result, capRep, { friendly: fr });
     s.trackPositions(eng);   // v3.6: out-of-position streaks (live + Quick Sim)
-    s.trackCaptaincy(eng, result, capRep);   // v3.8: armband tenure, bench streaks, promised pitch time (before bans tick down)
+    if (!fr) s.trackCaptaincy(eng, result, capRep);   // v3.8: armband tenure, bench streaks, promised pitch time (before bans tick down); v3.29: league only
     s.bondMatch(eng, result);   // v3.25: side by side, assists, the win, blame, the fight for a place, twins
     s.lastReport.bondCause = s.bondCauseOf(eng);   // v3.25: a lost pass between two kids the coach knows don't get on
-    this.applyAvailabilityAfterMatch(eng, ctx);   // v2.2
+    if (fr) this.applyFriendlyKnocks(eng); else this.applyAvailabilityAfterMatch(eng, ctx);   // v2.2; v3.29: a friendly — knocks only (≤ 3 days), no bans
     if (s.cheats?.forceWin) s.cheats.forceWin = false;   // v1.8: one-shot debug cheat
     this.debug?.render();
     s.phase = 'post';
     s.notebookUnlocked = true;
     this.nbTab = 'match';   // v3.25: a new match opens on its own tab
     s.save();
-    this.tableMd = ctx.md;
+    if (!fr) this.tableMd = ctx.md;
     this.renderAll();
     this.$('tk-notes').classList.add('alert');
     if (eng.instant) {   // v2.0 Quick Sim
@@ -15856,14 +16000,14 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     const back = this.state.phase === 'post' ? `<div class="row-btns"><button class="btn go big" id="btn-back">${L.t(this.state.afterPending ? 'notes.backAfter' : this.state.reviewPending ? 'notes.backReview' : 'notes.back')}</button></div>` : '';
     body.innerHTML = this.nbTabs() + `
       <div class="nb-head">
-        <h2>${L.t('notes.head', { n: rep.md, o: esc(L.team(rep.opponent)) })}</h2>
+        <h2>${L.t(rep.friendly ? 'notes.headFr' : 'notes.head', { n: rep.md, o: esc(L.team(rep.opponent)) })}</h2>
         <span class="res ${rep.result}">${L.t('res.' + rep.result)} &nbsp;${rep.gf} - ${rep.ga}</span>
       </div>
       ${this.state.phase === 'post' ? `<p class="nb-talk${this.state.talkPending ? ' pending' : ''}">${L.t(this.state.talkPending ? 'tt.nbPending' : 'tt.nbDone')} <button class="btn" id="btn-nb-msum" type="button">${L.t('tt.nbOpen')}</button></p>` : ''}
       <p class="nb-hint">${L.t('notes.hint')}</p>
       <p class="nb-legend"><span style="${rateStyle(80)}">■ &gt; 75%</span> · <span style="${rateStyle(30)}">■ &lt; 40%</span> · ${L.t('nb.legend')}</p>
       ${this.captainNoteHTML(rep)}<div class="cards">${cards}</div>${otherHtml}${back}`;
-    this.$('notes-status').textContent = L.t('notes.status', { n: rep.md });
+    this.$('notes-status').textContent = L.t(rep.friendly ? 'notes.statusFr' : 'notes.status', { n: rep.md });
   }
 }
 

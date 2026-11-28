@@ -2282,3 +2282,31 @@ Object.assign(I18N.ru, {
   'dbg.ev.clash': 'Стычка на тренировке', 'dbg.ev.blame': '«Это ты виноват»', 'dbg.ev.fight': 'Драка', 'dbg.ev.envy': 'Любимчик тренера', 'dbg.ev.pairreq': '«Можно мне с ним?»', 'dbg.ev.twinfight': 'Братья поссорились', 'dbg.ev.fightmum': 'Звонок мамы', 'dbg.ev.twinmiss': 'Скучает по брату',
   'dbg.clashForce': 'ЗАПУСТИТЬ',
 });
+
+/* v3.29 PRESEASON — friendlies on the preseason Saturdays, the honeymoon rules */
+Object.assign(I18N.en, {
+  'pre.diary': 'Preseason: four Saturdays until matchday 1 ({d}).',
+  'ev.friendly.label': 'Friendly · vs {o}', 'ev.friendly.sub': '{date} · preseason · plays {f}', 'fr.tag': 'Friendly',
+  'cal.fr': 'FR', 'cal.lg.friendly': 'Friendly', 'cal.info.friendly': 'Friendly vs {o}.',
+  'cal.arriveFr': 'FRIENDLY: {o}. The Match tab is unlocked.', 'cal.closedFr': 'Friendly closed: {x}-{y} vs {o}. It does not count in the table.',
+  'dlg.friendlyTitle': 'Friendly!', 'dlg.friendly': 'A friendly today: {o} ({v}).<br>The Match tab is unlocked. The result does not go into the table.',
+  'match.titleFr': 'MATCHDAY.EXE — Friendly vs {o}', 'ms.fr': 'Friendly',
+  'notes.headFr': 'FRIENDLY: vs {o}', 'notes.statusFr': 'Report for the friendly.', 'pi.noteFromFr': 'Last note · friendly vs {o}',
+  'pl.friendly': 'FRIENDLY', 'mb.agenda.friendly': 'Today: a FRIENDLY vs {o}.', 'clue.src.friendly': 'Friendly',
+  'sus.redFr': 'Red card in the friendly — no ban for the league: {k}.',
+  'week.emptyPre': 'The kids are waiting for training.',
+  'office.kickNo.preseason': 'Not before the league starts: in the preseason every kid gets his chance.',
+});
+Object.assign(I18N.ru, {
+  'pre.diary': 'Предсезонка: четыре субботы до первого тура ({d}).',
+  'ev.friendly.label': 'Товарищеский матч · против {o}', 'ev.friendly.sub': '{date} · предсезонка · играет {f}', 'fr.tag': 'Товарищеский',
+  'cal.fr': 'ТМ', 'cal.lg.friendly': 'Товарищеский матч', 'cal.info.friendly': 'Товарищеский матч: против {o}.',
+  'cal.arriveFr': 'ТОВАРИЩЕСКИЙ МАТЧ: {o}. Вкладка «Матч» открыта.', 'cal.closedFr': 'Товарищеский матч сыгран: {x}-{y} против {o}. В таблицу не идёт.',
+  'dlg.friendlyTitle': 'Товарищеский матч!', 'dlg.friendly': 'Сегодня товарищеский матч: {o} ({v}).<br>Вкладка «Матч» открыта. Результат не идёт в таблицу.',
+  'match.titleFr': 'MATCHDAY.EXE — Товарищеский матч: {o}', 'ms.fr': 'Товарищеский матч',
+  'notes.headFr': 'ТОВАРИЩЕСКИЙ МАТЧ: против {o}', 'notes.statusFr': 'Отчёт по товарищескому матчу.', 'pi.noteFromFr': 'Последняя заметка · товарищеский матч, {o}',
+  'pl.friendly': 'ТОВ. МАТЧ', 'mb.agenda.friendly': 'Сегодня ТОВАРИЩЕСКИЙ МАТЧ: {o}.', 'clue.src.friendly': 'Товарищеский матч',
+  'sus.redFr': 'Красная карточка в товарищеском матче — в лиге без дисквалификации: {k}.',
+  'week.emptyPre': 'Ребята ждут тренировок.',
+  'office.kickNo.preseason': 'Не раньше старта лиги: в предсезонку каждый получает свой шанс.',
+});

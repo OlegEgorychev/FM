@@ -57,6 +57,10 @@
   box-shadow: inset 0 0 0 1px #e2b85a, 0 0 8px rgba(226,184,90,.35); }
 .cal-day.match{ background: #24364e; } .cal-day.match:hover{ background: #2e4562; }
 .cal-day.today.match{ background: #5c4a1e; }
+/* v3.29 preseason friendlies: a muted olive tile, not the league blue */
+.sw-friendly, .t-friendly{ background: #5d6b3a; }
+.cal-day.friendly{ background: #2f3826; } .cal-day.friendly:hover{ background: #3a4530; }
+.cal-day.today.friendly{ background: #5c4a1e; }
 .cd-n{ font: var(--fs-l)/1 var(--mono); color: #c9d2d9; }
 .cal-day.today .cd-n{ color: #ffe9a8; }
 .cd-ev{ display: flex; align-items: center; gap: 4px; margin-top: 3px; }

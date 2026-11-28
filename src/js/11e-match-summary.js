@@ -104,7 +104,7 @@ class MatchSummary {
         <div class="ms-team home">${emblemHTML(me, 'lg')}<span>${esc(L.team(s.clubName))}</span></div>
         <div class="ms-score">${rep.gf} - ${rep.ga}</div>
         <div class="ms-team away">${emblemHTML(opp, 'lg')}<span>${esc(L.team(rep.opponent))}</span></div>
-        <div class="ms-sub"><span class="ms-res ${rep.result}">${L.t('res.' + rep.result)}</span><span>${L.t('ms.md', { n: rep.md })} · ${L.t('venue.' + rep.venue)}</span>${rep.ht ? `<span>${L.t('ms.ht')} ${rep.ht[0]}-${rep.ht[1]}</span>` : ''}${rep.instant ? `<span>${L.t('ms.quick')}</span>` : ''}${rep.coh != null ? `<span class="ms-coh" title="${esc(L.t('coh.tip'))}">${L.t('coh.line', { b: L.t('coh.band.' + cohBand(rep.coh)) })}</span>` : ''}</div>
+        <div class="ms-sub"><span class="ms-res ${rep.result}">${L.t('res.' + rep.result)}</span><span>${(rep.friendly ? L.t('ms.fr') : L.t('ms.md', { n: rep.md }))} · ${L.t('venue.' + rep.venue)}</span>${rep.ht ? `<span>${L.t('ms.ht')} ${rep.ht[0]}-${rep.ht[1]}</span>` : ''}${rep.instant ? `<span>${L.t('ms.quick')}</span>` : ''}${rep.coh != null ? `<span class="ms-coh" title="${esc(L.t('coh.tip'))}">${L.t('coh.line', { b: L.t('coh.band.' + cohBand(rep.coh)) })}</span>` : ''}</div>
         ${rep.coh != null && rep.coh < COH.LOW && rep.result !== 'W' ? `<div class="ms-cause">${L.t('coh.cause')}</div>`
           : rep.bondCause && this.ui.state.player(rep.bondCause.a) && this.ui.state.player(rep.bondCause.b) ? `<div class="ms-cause ms-bond">${esc(L.t('bond.cause', { a: L.name(this.ui.state.player(rep.bondCause.a).name), b: L.name(this.ui.state.player(rep.bondCause.b).name) }))}</div>` : ''}
       </div>
@@ -115,7 +115,7 @@ class MatchSummary {
         <div>${L.t('ms.pass')}<b>${pct(t[0])}% - ${pct(t[1])}%</b></div>
         <div>${L.t('ms.cards')}<b>${t[0].yellow ?? 0}/${t[0].red ?? 0} - ${t[1].yellow ?? 0}/${t[1].red ?? 0}</b></div>
       </div>${this.talkHTML(rep)}`;
-    document.getElementById('msum-title').textContent = `MATCH_SUMMARY.EXE — ${L.t('ms.md', { n: rep.md })}`;
+    document.getElementById('msum-title').textContent = `MATCH_SUMMARY.EXE — ${(rep.friendly ? L.t('ms.fr') : L.t('ms.md', { n: rep.md }))}`;
     const pending = this.pending;
     document.getElementById('msum-status').textContent = L.t(pending ? 'tt.needed' : 'ms.status');
     document.getElementById('msum-go').disabled = pending;   // v3.5
