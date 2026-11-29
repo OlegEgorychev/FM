@@ -4,7 +4,7 @@
    routine, one seeded diary line a day) → 'draft' on the trial Saturday (calendar.trial, 21 Aug 2004) → 'calendar'.
    World generation and the Math.random order are untouched: the map re-draws the trial pool from a seeded stream only.
    ========================================================= */
-GameState.PRE_SQUAD = ['intro', 'wait', 'draft'];
+GameState.PRE_SQUAD = ['intro', 'wait', 'draft', 'arrival'];   // v3.31: 'arrival' = the trial-day desk (the camp); 'draft' = a v3.30 save only
 /** ?nointro (or window.YAM_SKIP_INTRO): tests skip NEW_COACH, the intro, the notebook and the map → straight to the trial-day draft. */
 GameState.skipIntro = () => typeof window !== 'undefined' && (!!window.YAM_SKIP_INTRO || /[?&]nointro\b/.test(window.location?.search || ''));
 GameState.freshTut = (mode = 'newbie') => ({ mode: mode === 'veteran' ? 'veteran' : 'newbie', seen: {}, rules: {}, unlocked: [], log: [] });
@@ -73,7 +73,7 @@ const StoryMixin = {
     return true;
   },
   /** 16–20 Aug: the day passes with no squad routine (no training, briefing, KASSA, events) — one seeded "waiting" line.
-      Returns false when the trial day has come (phase → 'draft'). */
+      Returns false when the trial day has come (phase → 'arrival', v3.31). */
   waitDay() {
     if (this.phase !== 'wait') return false;
     const date = this.calendar.date, trial = this.calendar.trial;
@@ -83,17 +83,18 @@ const StoryMixin = {
       this.addDiary({ date, key: 'wait.' + k, cls: 'ev' });
       this.calendar.date = isoAdd(date, 1);
     }
-    if (this.calendar.date >= trial) { this.calendar.date = trial; this.phase = 'draft'; }
+    if (this.calendar.date >= trial) { this.calendar.date = trial; this.enterArrival(); }   // v3.31: the camp arrival (was the draft)
     this.save();
     return this.phase === 'wait';
   },
-  /** ?nointro: coach "Test Coach", veteran (no hints), posters at the school + garages, the trial-day draft. */
+  /** ?nointro: coach "Test Coach", veteran (no hints), posters at the school + garages, the trial-day arrival (v3.31; was the draft). */
   skipToTrial() {
     this.coach = { first: 'Test', last: 'Coach' };
     this.tut = GameState.legacyTut();
     this.applyPoster(['school', 'garages']);
     this.calendar.date = this.calendar.trial;
-    this.phase = 'draft'; this.intro = null;
+    this.intro = null;
+    this.enterArrival();
   },
   coachName() { return this.coach ? `${this.coach.first} ${this.coach.last}` : ''; },
 };

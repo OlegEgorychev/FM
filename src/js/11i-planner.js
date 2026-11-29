@@ -105,7 +105,7 @@ class WeekPlanner {
       const cls = `pl-col${past ? ' past' : ''}${isToday ? ' now' : ''}${we ? ' we' : ''}`;
       if (s.matchOn(date) || !WEEK.PLAN_KEYS.includes(k)) {   // fixed days: the match / Sunday rest
         const ev = s.calendar.events.find(e => GameState.isGameEvent(e) && e.date === date), ctx = s.matchContext();
-        const label = ev ? L.t(ev.type === 'friendly' ? 'pl.friendly' : 'pl.match') + (ctx && ctx.ev.id === ev.id ? `<small>${esc(L.team(ctx.opp.name))}</small>` : '') : L.t('pl.rest');
+        const label = ev ? (s.campIntra(ev) ? L.t('pl.intra') : L.t(ev.type === 'friendly' ? 'pl.friendly' : 'pl.match') + (ctx && ctx.ev.id === ev.id ? `<small>${esc(L.team(ctx.opp.name))}</small>` : '')) : L.t('pl.rest');   // v3.31
         return `<div class="${cls} fixed${ev ? ' m' : ''}">${head}<div class="pl-fixed">${label}</div></div>`;
       }
       const cur = w.plan[k], editable = s.dayEditable(date), todayRegime = isToday && w.confirmed && cur;

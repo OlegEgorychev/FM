@@ -38,6 +38,10 @@ class UIController {
     this.afterView = new AfterGameView(this);    // v3.20: AFTER_GAME.EXE (remarks after a loss, praise / listen after a draw)
     this.tutorial = new Tutorial(this);          // v3.30: margin notes (TUTORIAL_HINTS)
     this.story = new StoryFlow(this);            // v3.30: NEW_COACH.EXE → intro → father's notebook → district map → wait
+    this.arrival = new ArrivalView(this);        // v3.31 camp: the trial-day desk
+    this.campMatch = new CampMatchView(this);    // v3.31: BIBS_VS_SHIRTS.EXE (split, swaps, pencil, half-time)
+    this.campResults = new CampResultsView(this);   // v3.31: the internal match counters
+    this.campReg = new CampRegisterView(this);   // v3.31: the season registration
     this.state.onBudget = d => this.renderBudget(d);
     this.setupCalendar();
     this.bind();
@@ -67,7 +71,7 @@ class UIController {
     });
     cal.registerType('friendly', {   // v3.29: a preseason friendly — the same day flow as a league match, nothing in the table
       blocking: true,
-      label: ev => L.t('ev.friendly.label', { o: esc(L.team(this.state.league.team(ev.opp)?.name || '')) }),
+      label: ev => this.state.campIntra(ev) ? L.t('ev.intra.label') : L.t('ev.friendly.label', { o: esc(L.team(this.state.league.team(ev.opp)?.name || '')) }),   // v3.31: the camp's internal match
       onArrive: ev => this.onMatchdayArrived(ev),
     });
     // Future event types plug in here, e.g.:
@@ -78,6 +82,7 @@ class UIController {
       s.repDaily(date);   // v2.8: faction reputation (board grant on the 1st, parents on Sundays, squad drift)
       s.weekReview(date);   // v3.13: Sunday — empty gym / overloaded week
       s.worldDaily(date);   // v3.14: who was away at the school / city event
+      s.campDaily(date);   // v3.31: the morning after a phone cut his friends heard
       if (!r.training) return { key: 'cal.rest', vars: { n: ENERGY.DAILY_REST } };
       const ids = list => ({ list: list.map(p => ({ pid: p.id })) });
       if (r.improved.length) s.addDiary({ date, key: 'tr.improved', vars: { s: ids(r.improved) }, cls: 'tr' });
@@ -108,10 +113,13 @@ class UIController {
     this.renderCoach();
     if (this.state.noSquad) {   // v3.1: no squad yet (v3.30: the story, the wait, the trial-day draft)
       if (this.state.phase === 'draft') this.draft?.render();
+      if (this.state.phase === 'arrival' && this.arrival?.isOpen) this.arrival.render();   // v3.31
       if (this.state.phase === 'wait') this.renderWait();
+      this.renderCampButtons?.();
       this.renderReadme(); this.renderBudget?.(); this.syncLocks();
       return;
     }
+    this.renderCampButtons();   // v3.31: [ SEASON REGISTRATION ], body.camp-open (the League waits for the registration)
     this.renderLiveRoster(); this.renderAssistant(this.engine);
     this.renderDash();
     this.renderTeam();
@@ -246,6 +254,11 @@ class UIController {
     this.$('btn-instant').addEventListener('click', () => this.onInstantSim());   // v2.0
     this.$('btn-ver').addEventListener('click', () => this.show('readme'));
     this.$('btn-resume').addEventListener('click', () => this.resumeMatch());
+    this.$('radar').addEventListener('click', e => {   // v3.31: a token of an internal match → the pencil
+      const d = e.target.closest('.pl[data-pid]');
+      if (d && this.engine?.intra && !this.engine.finished) this.campPencilClick(d.dataset.pid);
+    });
+    for (const id of ['btn-camp-reg', 'btn-camp-reg2']) this.$(id)?.addEventListener('click', () => this.campReg.open());   // v3.31
     const lr = this.$('live-roster');
     lr.addEventListener('click', e => { const row = e.target.closest('.r-row'); if (row) this.onLiveRosterClick(row.dataset.id); });
     lr.addEventListener('keydown', e => {
@@ -325,6 +338,7 @@ class UIController {
     });
 
     document.querySelectorAll('[data-shout]').forEach(b => b.addEventListener('click', () => {
+      if (this.engine?.intra) return;   // v3.31: no shouts in an internal match
       this.mentality = b.dataset.shout;
       if (this.live) this.engine.setMentality(this.mentality);
       this.renderShouts();
@@ -462,6 +476,7 @@ class UIController {
   /* ---------- MATCH: live roster & substitutions (left column, v1.1) ---------- */
   renderLiveRoster() {
     const eng = this.engine, s = this.state;
+    if (s.matchContext()?.intra && (eng?.intra || s.phase === 'matchday')) { this.renderIntraRoster(); return; }   // v3.31: Bibs vs Shirts
     const onPitch = eng ? eng.sides[0].entries.map(e => e.p) : s.starters();
     const lines = eng ? eng.sides[0].entries.map(e => e.line) : s.slots().map(x => x.line);
     const onIds = onPitch.map(p => p.id);
@@ -513,6 +528,7 @@ class UIController {
 
   onLiveRosterClick(id) {
     const eng = this.engine, s = this.state;
+    if (eng?.intra || (!eng && s.matchContext()?.intra)) { this.campPencilClick(id); return; }   // v3.31: the pencil, no substitutions
     const row = this.$('live-roster').querySelector(`.r-row[data-id="${id}"]`);
     if (!row || row.classList.contains('disabled')) return;
     const isOn = x => eng ? eng.sides[0].entries.some(e => e.p.id === x) : s.isStarter(x);
@@ -541,6 +557,12 @@ class UIController {
   }
 
   onHalfTime(eng) {
+    if (eng.intra) {   // v3.31: the split window again (3 more swaps, a new pencil); the trial day: the latecomers first
+      const cp = this.state.dayState().camp; if (cp) { cp.half = 2; cp.swaps = 0; this.state.save(); }
+      this.renderMatchChrome(); this.renderLiveRoster();
+      if (this.campLatePending()) this.campLateAsk(() => this.campMatch.open()); else this.campMatch.open();
+      return;
+    }
     const [a, b] = eng.sides;
     this.$('ht-score').textContent = `${L.team(a.name).replace(' U-14', '')}  ${a.score} - ${b.score}  ${L.team(b.name)}`;
     this.$('ht-banner').hidden = false;
@@ -556,6 +578,7 @@ class UIController {
 
   /* ---------- MATCH: assistant coach (right column, v1.1) ---------- */
   assistantMessages(eng) {
+    if (eng?.intra || (!eng && this.state.matchContext?.()?.intra)) return [{ key: eng?.finished ? 'asst.ft' : 'camp.asst', pr: 10 }];   // v3.31: nothing to manage — watch
     if (!eng) return this.state.phase === 'matchday' ? [{ key: 'asst.pre', pr: 10 }] : [];
     if (eng.finished) return [{ key: 'asst.ft', pr: 10 }];
     const [us, them] = eng.sides;
@@ -604,6 +627,7 @@ class UIController {
     if (view === 'notes' && !this.notesAvail) { this.alert(L.t('dlg.nbLocked'), L.t('dlg.nbTitle'), 'warn'); return; }
     if (view === 'notes' && !this.notesOpen) this.nbTab = 'locker';   // v3.25: between matches the Notebook opens on "Locker room"
     if (view === 'match' && !this.matchOpen) { this.alert(L.t('dlg.noMatch'), L.t('nav.match'), 'warn'); return; }
+    if (view === 'table' && this.state.camp?.open) view = 'dash';   // v3.31: the League opens with the season registration
     this.view = view;
     const scenes = { dash: 'scene-office', team: 'scene-squad', match: 'scene-match', table: 'scene-table', notes: 'scene-notes', readme: 'scene-office' };
     // several views can share one backdrop (readme uses the office): compare by scene id, not by view name
@@ -699,7 +723,9 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
       const n = daysBetween(date, ev.date);
       const when = n <= 0 ? `<span class="today">${L.t('dash.today')}</span>` : n === 1 ? L.t('dash.tomorrow') : L.t('dash.inDays', { n });
       let sub = '', badge = emblemHTML(lg.team(0), 'lg');
-      if (ev.type === 'friendly' && ctx?.friendly && ctx.ev.id === ev.id) {   // v3.29
+      if (ev.type === 'friendly' && s.campIntra(ev)) {   // v3.31: the camp's internal match
+        sub = `<span class="tag t-intra">${L.t('camp.tag')}</span> ` + L.t('ev.intra.sub', { date: fmtDate(ev.date, { weekday: 'short', day: 'numeric', month: 'short' }) });
+      } else if (ev.type === 'friendly' && ctx?.friendly && ctx.ev.id === ev.id) {   // v3.29
         badge = emblemHTML(ctx.opp, 'lg');
         sub = `<span class="tag t-friendly">${L.t('fr.tag')}</span> ` + L.t('ev.friendly.sub', { date: fmtDate(ev.date, { weekday: 'short', day: 'numeric', month: 'short' }), f: ctx.opp.formation });
       } else if (ev.type === 'match' && ctx) {
@@ -716,7 +742,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     } else {
       this.$('next-event').innerHTML = `<div class="ne-row">${emblemHTML(lg.team(0), 'lg')}</div><div class="ev-title">${L.t('dash.none')}</div>`;
     }
-    this.$('cal-legend').innerHTML = [...(s.calendar.trial ? ['trial'] : []), ...(s.calendar.events.some(e => e.type === 'friendly') ? ['friendly'] : []), 'match', 'W', 'D', 'L', 'training', 'rest', 'today']
+    this.$('cal-legend').innerHTML = [...(s.calendar.trial ? ['trial'] : []), ...(s.calendar.events.some(e => s.campIntra(e)) ? ['intra'] : []), ...(s.calendar.events.some(e => e.type === 'friendly' && !s.campIntra(e)) ? ['friendly'] : []), 'match', 'W', 'D', 'L', 'training', 'rest', 'today']
       .map(k => `<li><i class="sw sw-${k}"></i>${L.t('cal.lg.' + k)}</li>`).join('');
 
     // club panel
@@ -779,6 +805,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
       if (lg.played(f)) { const gf = home ? f.hg : f.ag, ga = home ? f.ag : f.hg; res = { r: gf > ga ? 'W' : gf < ga ? 'L' : 'D', gf, ga }; }
       return { kind: 'match', ev, f, opp, venue: home ? 'home' : 'away', res };
     }
+    if (ev?.type === 'friendly' && s.campIntra(ev)) return { kind: 'intra', ev, trial: iso === s.calendar.trial };   // v3.31: Bibs vs Shirts (no result chip)
     if (ev?.type === 'friendly') return { kind: 'friendly', ev, opp: lg.team(ev.opp), venue: 'home', res: ev.res || null };   // v3.29 (the score only in the diary)
     if (iso === s.calendar.trial) return { kind: 'trial' };   // v3.30: the trial Saturday (circled in marker)
     if (s.noSquad) return { kind: 'off' };
@@ -809,7 +836,10 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
       const iso = `${ym}-${String(n).padStart(2, '0')}`, d = this.dayInfo(iso);
       const cls = ['cal-day', d.kind, iso === today ? 'today' : '', iso < today ? 'past' : '', d.res ? 'r-' + d.res.r : ''].filter(Boolean).join(' ');
       let body = '';
-      if (d.kind === 'friendly') {   // v3.29
+      if (d.kind === 'intra') {   // v3.31
+        body = `${d.trial ? '<svg class="cd-ring" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M10 55 C 6 22, 42 5, 64 10 S 98 38, 90 62 S 55 96, 32 90 S 2 68, 14 36"/></svg>' : ''}<div class="cd-ev"><span class="cd-tag t-intra">${L.t('cal.intra')}</span></div>
+          <div class="cd-opp">${esc(L.t('cal.intraSub'))}</div>`;
+      } else if (d.kind === 'friendly') {   // v3.29
         body = `<div class="cd-ev">${emblemHTML(d.opp, 'xs')}<span class="cd-tag t-friendly">${L.t('cal.fr')}</span></div>
           <div class="cd-opp">${esc(L.team(d.opp.name))}</div>`;
       } else if (d.kind === 'match') {
@@ -830,6 +860,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
 
   dayText(iso, d = this.dayInfo(iso)) {
     const when = fmtDate(iso, { weekday: 'short', day: 'numeric', month: 'short' });
+    if (d.kind === 'intra') return `${when}: ` + L.t('cal.info.intra');   // v3.31
     if (d.kind === 'friendly') return `${when}: ` + L.t('cal.info.friendly', { o: L.team(d.opp.name) });   // v3.29
     if (d.kind === 'trial') return `${when}: ` + L.t('cal.info.trial');   // v3.30
     if (d.kind === 'match') return `${when}: ` + L.t(d.res ? 'cal.info.played' : 'cal.info.match',
@@ -885,6 +916,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     }
     if (this.events.active) { this.events.open(); return; }   // a dilemma is still waiting for an answer
     const blk = this.dayBlockers()[0];
+    if (blk === 'register') { this.campReg.open(); return; }    // v3.31: the deadline — the season registration can't be skipped
     if (blk === 'kassa') { this.kassa.open(); return; }         // v3.15: KASSA.EXE at the month's first stop
     if (blk === 'briefing') { this.briefing.open(); return; }   // v2.8: START DAY → morning briefing
     if (blk === 'week') { this.planner.open(); return; }        // v3.13: PLANNER.EXE until the week is confirmed
@@ -897,12 +929,13 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   /** Is today a day the coach has to look at? (calendar phase only; match days stop through the calendar itself) */
   isStopDay() {
     const s = this.state;
-    return s.phase === 'calendar' && (!s.weekState().confirmed || s.isOurTraining(s.calendar.date));
+    return s.phase === 'calendar' && (!s.weekState().confirmed || s.isOurTraining(s.calendar.date) || s.campDeadlineDue());   // v3.31: the registration deadline
   }
   /** Mandatory tasks that block [ CONTINUE ] on a stop day: briefing → weekly plan → locker room. */
   dayBlockers() {
     const s = this.state, out = [];
     if (!this.isStopDay()) return out;
+    if (s.campDeadlineDue()) { out.push('register'); return out; }   // v3.31: Fri before matchday 1 — first of all
     if (!s.weekState().confirmed) { out.push('week'); return out; }   // v3.17: Monday — briefing + cash desk live inside PLANNER.EXE
     if (s.kassaDue()) { out.push('kassa'); return out; }   // v3.15: the month's first stop opens with the cash desk
     if (!s.dayState().briefed) { out.push('briefing'); return out; }   // v2.8: START DAY → morning briefing
@@ -937,6 +970,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   contAfter(date) {
     if (this.cal.nextEvent() && this.events.roll(date, { resume: false, cont: true })) { this.renderAll(); return false; }   // stop: an event
     if (!this.nextMorning()) return false;                                                 // stop: match day / season over
+    if (this.state.campDeadlineDue() && !this.autoPolicy) { this.renderAll(); this.campReg.open(); return false; }   // v3.31: the registration deadline
     if (this.isStopDay()) { this.renderAll(); this.briefing.open(); return false; }        // stop: plan / training
     return true;
   }
@@ -1003,11 +1037,19 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     if (s.phase === 'matchday') {
       this.modal.close();
       if (!s.dayState().locker?.done) { const lk = s.runLocker(false); lk.done = true; lk.revealed = true; }   // who turned up (no locker window)
+      if (s.matchContext()?.intra) {   // v3.31: the internal match — today's split as drawn, the pencil, Quick Sim
+        const cp = s.campPrep(); cp.ready = true; cp.quick = true;
+        this.policyPencil();
+        this.onInstantSim();
+        if (s.phase === 'post') this.policyPost();
+        return;
+      }
       if (['reference', 'greedy', 'overload', 'empty'].includes(this.autoPolicy)) s.oblKeepXI();   // v3.27: the coach keeps his word ("next to him" / "both start")
       this.onInstantSim();
       if (s.phase === 'post') this.policyPost();
       return;
     }
+    if (s.phase === 'calendar' && this.policyCampDue()) this.policyRegister();   // v3.31: the season registration
     if (s.phase === 'calendar') { this.policyTalk(); this.runCalendar(); }
   }
   /** v3.25: every policy but `first` has one talk a week (1 AP): "How do you get on with X?" about the pair with the worst known
@@ -1199,6 +1241,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
         for (const info of infos) this.state.addDiary({ date, ...info });
         this.autoPlan();   // v3.13: a new week on the way (Monday) gets the default plan before its routine runs
         if (this.cal.nextEvent() && this.events.roll(date)) this.cal.stop();
+        if (this.state.campDeadlineDue() || (this.autoPolicy && this.policyCampDue())) this.cal.stop();   // v3.31: the registration (deadline / a policy's Monday)
         if (this.autoPolicy) return;   // v3.21: policy runs draw and save at the stop only (test/policy.js speed)
         this.state.save();
         this.renderDash();
@@ -1358,7 +1401,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     s.phase = 'matchday';
     const ctx = s.matchContext();
     const vars = { md: ev.md, o: { team: ctx.opp.name }, v: L.t('venue.' + ctx.venue) };
-    s.addDiary({ date: ev.date, key: ctx.friendly ? 'cal.arriveFr' : 'cal.arrive', vars: { ...vars, v: { venue: ctx.venue } }, cls: 'hl' });   // v3.29: a friendly
+    s.addDiary({ date: ev.date, key: ctx.intra ? 'cal.arriveIntra' : ctx.friendly ? 'cal.arriveFr' : 'cal.arrive', vars: { ...vars, v: { venue: ctx.venue } }, cls: 'hl' });   // v3.29: a friendly; v3.31: an internal match
     s.xiAutoDiary(s.ensureAvailableXI(), ev.date);
     s.save();
     this.engine = null;
@@ -1397,7 +1440,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   showMatchdayDialog() {
     const s = this.state, ctx = s.matchContext(), ev = s.nextMatchEvent();
     if (!ctx || s.phase !== 'matchday') return;
-    this.alert(L.t(ctx.friendly ? 'dlg.friendly' : 'dlg.matchday', { md: ev.md, o: esc(L.team(ctx.opp.name)), v: L.t('venue.' + ctx.venue) }), L.t(ctx.friendly ? 'dlg.friendlyTitle' : 'dlg.matchdayTitle'), 'match', [
+    this.alert(L.t(ctx.intra ? 'dlg.intra' : ctx.friendly ? 'dlg.friendly' : 'dlg.matchday', { md: ev.md, o: esc(L.team(ctx.opp.name)), v: L.t('venue.' + ctx.venue) }), L.t(ctx.intra ? 'dlg.intraTitle' : ctx.friendly ? 'dlg.friendlyTitle' : 'dlg.matchdayTitle'), 'match', [
       { label: L.t('modal.toLocker'), primary: true, onClick: () => this.locker.open() },   // v2.6: who turned up?
       { label: L.t('modal.toTeam'), onClick: () => this.show('team') },
       { label: L.t('modal.later') },
@@ -1431,7 +1474,8 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     s.tickInjuries();   // v2.2: the match day counts as a day of healing too
     s.clearDayStatus();   // v2.6
     this.cal.advanceDay();
-    if (ev.type === 'friendly') { ev.res = { gf: rep.gf, ga: rep.ga }; s.addDiary({ date: ev.date, key: 'cal.closedFr', vars: { x: rep.gf, y: rep.ga, o: { team: rep.opponent } } }); }   // v3.29: the score lives in the diary
+    if (ev.intra || rep?.intra) { ev.intra = true; if (!rep?.cancelled) ev.res = { gf: rep.gf, ga: rep.ga }; s.addDiary({ date: ev.date, key: rep?.cancelled ? 'camp.cancelled' : 'camp.closed', vars: { x: rep.gf, y: rep.ga } }); }   // v3.31: Bibs vs Shirts (or too few came)
+    else if (ev.type === 'friendly') { ev.res = { gf: rep.gf, ga: rep.ga }; s.addDiary({ date: ev.date, key: 'cal.closedFr', vars: { x: rep.gf, y: rep.ga, o: { team: rep.opponent } } }); }   // v3.29: the score lives in the diary
     else s.addDiary({ date: ev.date, key: 'cal.closed', vars: { md: ev.md, x: rep.gf, y: rep.ga, o: { team: rep.opponent }, pos: s.league.position(0) } });
     s.phase = this.cal.nextEvent() ? 'calendar' : 'seasonEnd';
     s.notebookUnlocked = false;   // POST-MATCH only exists until the matchday is closed
@@ -1669,6 +1713,13 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
 
   prepareRadar() {
     const ctx = this.state.matchContext();
+    if (ctx?.intra) {   // v3.31: today's split (empty shirts drawn as ghosts are left out)
+      const cp = this.state.phase === 'matchday' ? this.state.campPrep() : null;
+      if (!cp || cp.cancelled) { this.radar.setup([]); return; }
+      const t = this.campTeams(cp);
+      this.radar.setup([MatchEngine.buildSide(t.home, true), MatchEngine.buildSide(t.away, false)].map(sd => ({ ...sd, entries: sd.entries.filter(e => !GameState.isGhost(e.p)) })));
+      return;
+    }
     const home = MatchEngine.buildSide(this.homeTeam(), true);
     const sides = ctx ? [home, MatchEngine.buildSide(ctx.team, false)] : [home];
     this.radar.setup(sides);   // pre-match: both teams warm up in formation
@@ -1686,7 +1737,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     this.$('log-jump').hidden = true;
     const s = this.state, ctx = s.matchContext();
     if (ctx) {
-      this.appendLog({ minute: 0, type: 'flavor', key: 'match.intro', vars: { a: { team: s.clubName }, b: { team: ctx.opp.name } }, side: -1, r: 0 });
+      this.appendLog({ minute: 0, type: 'flavor', key: 'match.intro', vars: { a: { team: ctx.intra ? CAMP.SIDES[0] : s.clubName }, b: { team: ctx.opp.name } }, side: -1, r: 0 });
       this.appendLog({ minute: 0, type: 'coach', key: 'match.hintShouts', vars: {}, side: -1, r: 0 });
       const tired = s.starters().filter(p => p.energy < ENERGY.TIRED);
       if (tired.length) this.appendLog({ minute: 0, type: 'turn', key: 'match.tiredWarn', vars: { n: { list: tired } }, side: 0, r: 0 });
@@ -1708,11 +1759,12 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   renderMatchChrome() {
     const s = this.state, e = this.engine, ctx = s.matchContext();
     const btn = this.$('btn-start'), sp = this.$('speed'), st = this.$('match-status');
-    this.$('sb-home').textContent = L.team(s.clubName).replace(' U-14', '');
+    this.$('sb-home').textContent = ctx?.intra ? L.team(CAMP.SIDES[0]) : L.team(s.clubName).replace(' U-14', '');   // v3.31
+    this.$('win-match').classList.toggle('intra', !!ctx?.intra);
     if (ctx) {
       const v = L.t('venue.' + ctx.venue);
-      this.$('match-title').textContent = ctx.friendly ? L.t('match.titleFr', { o: L.team(ctx.opp.name) }) : L.t('match.title', { n: ctx.md, v });   // v3.29
-      this.$('match-fixture').textContent = L.t('match.venue', { c: L.team(s.clubName), v });
+      this.$('match-title').textContent = ctx.intra ? L.t('match.titleIntra') : ctx.friendly ? L.t('match.titleFr', { o: L.team(ctx.opp.name) }) : L.t('match.title', { n: ctx.md, v });   // v3.29; v3.31
+      this.$('match-fixture').textContent = ctx.intra ? L.t('ev.intra.label') : L.t('match.venue', { c: L.team(s.clubName), v });   // v3.31
       this.$('sb-away').textContent = L.team(ctx.opp.name);
       this.$('forms').textContent = `${e ? e.sides[0].formation : s.formation} vs ${ctx.opp.formation}`;
     }
@@ -1726,7 +1778,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     } else if (e.paused) {
       btn.disabled = false; btn.innerHTML = L.t('match.resume');
       sp.textContent = L.t('match.paused');
-      st.textContent = L.t('ht.tip');
+      st.textContent = L.t(e.intra ? 'camp.m.statusHt' : 'ht.tip');
     } else if (!e.finished) {
       slow = e.highlight;
       btn.disabled = true; btn.innerHTML = L.t('match.inProgress');
@@ -1756,6 +1808,15 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
       instead of the timer. Works from the pre-match screen, at half-time or mid-match (sims the rest). */
   onInstantSim() {
     if (this.engine?.finished) return;
+    if (this.state.matchContext()?.intra && this.state.phase === 'matchday') {   // v3.31: the internal match (the trial day stops at half-time)
+      const cp = this.state.campPrep();
+      if (cp.cancelled && !this.engine) { this.campCancelDay(); return; }
+      if (!this.engine && !cp.ready && !this.autoPolicy) { this.campMatch.open(); return; }
+      if (!this.engine) { cp.ready = true; if (cp.quick == null) cp.quick = true; }
+      if (!this.engine && !this.createEngine()) return;
+      this.campInstant();
+      return;
+    }
     if (!this.engine && !this.createEngine()) return;
     this.$('ht-banner').hidden = true;
     const t0 = performance.now();
@@ -1768,6 +1829,11 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     if (this.state.phase !== 'matchday') { this.alert(L.t('dlg.noMatch'), L.t('nav.match'), 'warn'); return null; }
     if (this.events.active) { this.events.open(); return null; }   // v2.2: answer the match-day dilemma first
     if (!this.state.dayState().locker?.done) { this.locker.open(); return null; }   // v2.6: roll call before kick-off
+    if (this.state.matchContext()?.intra) {   // v3.31: Bibs vs Shirts — the split window comes first
+      if (this.state.campPrep().cancelled) { this.campCancelDay(); return null; }
+      if (!this.state.campPrep().ready) { this.campMatch.open(); return null; }
+      return this.campCreateEngine();
+    }
     const fr = !!this.state.matchContext()?.friendly;               // v3.29: promises and the showcase belong to league matches
     const pk = fr ? null : this.state.promiseCardKid();             // v3.22: the promise card must be answered (visual + Quick Sim)
     if (pk) { this.events.fire('promise', this.state.calendar.date, { cast: { kid: pk.id } }); return null; }
@@ -1860,6 +1926,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   /** Our match is over: record it, resolve the 4 AI fixtures instantly, update table, open the notebook. */
   onMatchEnd(eng) {
     const s = this.state, ctx = s.matchContext();
+    if (ctx?.intra || eng.intra) { this.onIntraEnd(eng); return; }   // v3.31
     const [a, b] = eng.sides;
     // v3.4 match log (memory only): every duel + per-team summary, exported from the Match Summary
     const fr = !!ctx.friendly;   // v3.29: a preseason friendly — no table, no season stats, no REVIEW / AFTER_GAME, no bans
@@ -2061,7 +2128,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     const s = this.state;
     if (this.waitT || s.phase !== 'wait') return;
     const ms = this.autoPolicy ? 0 : this.waitMs ?? 260;
-    const done = () => { clearInterval(this.waitT); this.waitT = null; this.calMonth = null; this.renderAll(); if (s.phase === 'draft') this.draft.open(); };
+    const done = () => { clearInterval(this.waitT); this.waitT = null; this.calMonth = null; this.renderAll(); if (s.phase === 'draft') this.draft.open(); if (s.phase === 'arrival') this.arrival.open(); };   // v3.31
     if (!ms) { while (s.waitDay()); done(); return; }
     this.waitT = setInterval(() => { this.calMonth = null; if (s.waitDay()) this.renderWait(); else done(); }, ms);
     this.renderWait();

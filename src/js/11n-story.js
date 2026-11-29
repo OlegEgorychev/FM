@@ -236,7 +236,8 @@ class StoryFlow {
       else this.map.open(() => this.toWait());
       return;
     }
-    if (s.phase === 'draft') { ui.draft.open(); return; }
+    if (s.phase === 'draft') { ui.draft.open(); return; }   // a v3.30 save on the trial day: the old draft
+    if (s.phase === 'arrival') { ui.arrival.open(); return; }   // v3.31: the camp's trial-day desk
     if (s.phase === 'wait') { ui.renderAll(); ui.show('dash'); }
   }
   toWait() { const ui = this.ui; ui.calMonth = null; ui.renderAll(); ui.show('dash'); }

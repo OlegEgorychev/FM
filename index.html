@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Youth Academy Manager v3.30</title>
+<title>Youth Academy Manager v3.31</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=PT+Sans:ital,wght@0,400;0,700;1,400&family=PT+Mono&display=swap" rel="stylesheet">
 <style>
@@ -2112,6 +2112,143 @@ body.pre-squad #btn-full-table, body.pre-squad #today-box .td-strip{ display: no
 .nb-father{ display: flex; justify-content: flex-end; margin: -4px 0 6px; }
 @media (prefers-reduced-motion: reduce){ .tut-line{ animation: none; } }
 /* =========================================================
+   v3.31 CAMP — the trial-day desk, Bibs vs Shirts, the results, the registration board; compact lockers above 15
+   ========================================================= */
+/* the trial-day desk (trial-desk.webp; a failed picture → a plain dark desk) */
+.arrival-layer{ position: absolute; inset: 0; z-index: var(--z-phase); display: grid; place-items: center; padding: 14px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 120%, #3b3020 0%, transparent 60%), linear-gradient(#1b2420, #2a3324 55%, #3a3122); }
+.arrival-layer[hidden]{ display: none; }
+.arr-art{ position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(.55) saturate(.85); }
+.arrival-layer.no-art .arr-art{ display: none; }
+.arr-panel{ position: relative; width: min(1280px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 8px; overflow: hidden;
+  padding: 12px 16px; background: rgba(12,16,13,.72); border: 2px solid #3a4636; box-shadow: 0 0 0 1px #000, inset 0 0 60px rgba(0,0,0,.6); color: #d7e0cf; }
+.arr-head{ display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.arr-head h2{ margin: 0; font: var(--fs-xl)/1 var(--mono); letter-spacing: 2px; color: #e9efe2; text-transform: uppercase; }
+.arr-prompt{ margin: 0; flex: 1; font: var(--fs-m)/1.4 var(--ui); color: #c9d1c4; }
+.arr-count{ font: bold var(--fs-xl)/1 var(--mono); color: #ffcf5a; }
+.arr-grid{ display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 7px; cursor: pointer; }
+.arr-card{ display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 5px; min-height: 250px; background: #e8e3d0; color: #1b1b16;
+  border: 1px solid #000; box-shadow: 2px 3px 0 rgba(0,0,0,.45); transform: rotate(-.4deg); animation: arrIn .35s steps(4) both; }
+.arr-card:nth-child(2n){ transform: rotate(.5deg); } .arr-card:nth-child(3n){ transform: rotate(-.8deg); }
+.arr-card.desk{ box-shadow: 0 0 0 3px #ffcf5a, 2px 3px 0 rgba(0,0,0,.45); }
+.arr-card.empty{ background: rgba(232,227,208,.08); border-style: dashed; border-color: rgba(232,227,208,.25); box-shadow: none; animation: none; }
+@keyframes arrIn{ from{ opacity: 0; transform: translateY(-14px) rotate(-2deg); } }
+.arr-face{ width: 60px; height: 60px; border: 2px solid #1b1b16; } .arr-face svg{ width: 100%; height: 100%; display: block; }
+.arr-name{ font: bold var(--fs-s)/1.1 var(--ui); text-align: center; min-height: 2.2em; }
+.arr-bio{ display: grid; grid-template-columns: auto 1fr; gap: 0 6px; margin: 0; width: 100%; font-size: var(--fs-xs); }
+.arr-bio dt{ color: #6a6555; } .arr-bio dd{ margin: 0; text-align: right; font-family: var(--mono); font-size: var(--fs-s); }
+.arr-about{ width: 100%; margin-top: 2px; font: bold var(--fs-xs)/1 var(--mono); color: #6a6555; text-transform: uppercase; letter-spacing: 1px; }
+.arr-notes{ list-style: none; margin: 0; padding: 2px 0 0; width: 100%; display: flex; flex-direction: column; gap: 1px;
+  border-top: 1px dashed #a49f8a; font: italic var(--fs-s)/1.15 'Comic Sans MS', 'Segoe Print', cursive; color: #1d3f8a; }
+.arr-notes li::before{ content: '\2013\00a0'; } .arr-notes li.quiet{ color: #7a7563; }
+.arr-foot{ display: flex; justify-content: center; }
+#arr-go{ min-width: 320px; font-family: var(--mono) !important; letter-spacing: 1px; }
+#arr-go:disabled{ background: #3a3f3a; color: #8a978c; cursor: not-allowed; box-shadow: none; }
+.arr-status{ background: transparent; color: #8a978c; }
+@media (prefers-reduced-motion: reduce){ .arr-card{ animation: none; } }
+
+/* BIBS_VS_SHIRTS.EXE */
+.win.pinfo.campm{ width: min(880px, 100%); }
+.campm-body{ display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; }
+.cm-bar{ display: flex; gap: 16px; font: bold var(--fs-s)/1.2 var(--mono); }
+.cm-bar .cm-pens{ color: #1d3f8a; }
+.cm-cols{ display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: start; }
+.cm-vs{ align-self: center; font: bold var(--fs-xl)/1 var(--mono); color: #444; }
+.cm-side h3{ margin: 0 0 3px; padding: 3px 6px; font: bold var(--fs-m)/1.1 var(--mono); text-transform: uppercase; letter-spacing: 1px; color: #fff; }
+.cm-side.s0 h3{ background: #d8701c; } .cm-side.s1 h3{ background: #3a5f9a; }
+.cm-row{ display: grid; grid-template-columns: 34px 26px 26px 1fr 74px 26px; align-items: center; gap: 4px; padding: 1px 3px; min-height: 28px;
+  background: #fff; border: 1px solid #bbb; margin-bottom: 2px; cursor: pointer; font-size: var(--fs-s); }
+.cm-row .portrait.sm{ width: 24px; height: 24px; }
+.cm-row.sel{ outline: 2px solid #ffb000; outline-offset: -2px; background: #fff7d6; }
+.cm-row.pen{ background: #e6eeff; }
+.cm-row.empty .cm-name{ grid-column: 2 / -1; }
+.cm-row.empty{ cursor: default; color: #999; font-style: italic; background: #f2f2f2; }
+.cm-row .energy{ height: 12px; } .cm-row .energy span{ font-size: var(--fs-xs); }
+.cm-line{ font: bold var(--fs-xs)/1 var(--mono); color: #555; }
+.cm-name{ overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cm-pen{ width: 24px; height: 22px; padding: 0; cursor: pointer; font-size: var(--fs-m); background: var(--face); border: 1px solid; border-color: #fff var(--dark) var(--dark) #fff; }
+.cm-pen.on{ background: #1d3f8a; color: #fff; border-color: var(--dark) #fff #fff var(--dark); }
+.cm-out{ font-size: var(--fs-s); } .cm-row.mini{ display: inline-block; min-height: 0; padding: 1px 6px; margin: 1px 2px; }
+.cm-help{ margin: 0; font-size: var(--fs-xs); color: #444; }
+.late-faces{ display: flex; gap: 8px; justify-content: center; } .late-faces .portrait{ width: 56px; height: 56px; }
+
+/* the live match: Bibs are orange; the pencil marks the token and the roster row */
+#radar-view.intra .pl.home{ background: #e07a1f; } #radar-view.intra .pl.home.gk{ background: #9c4b0c; }
+#radar-view .pl.pen{ outline: 2px dashed #ffd84a; outline-offset: 2px; border-radius: 50%; }
+#radar-view.intra .pl{ cursor: pointer; }
+#live-roster .r-grp.s0{ background: #d8701c; color: #fff; } #live-roster .r-grp.s1{ background: #3a5f9a; color: #fff; }
+#live-roster .r-row.intra.pen{ background: rgba(70,110,230,.38); box-shadow: inset 3px 0 0 #ffd84a; } .lr-pen{ color: #ffd84a; }
+#win-match.intra .btn.shout{ opacity: .35; pointer-events: none; }
+
+/* the results */
+.win.pinfo.campr{ width: min(960px, 100%); }
+.campr-body{ display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; }
+.cr-score{ text-align: center; font: bold var(--fs-xl)/1.2 var(--mono); }
+.cr-wrap{ max-height: 520px; overflow: auto; }
+.cr-table{ width: 100%; font-size: var(--fs-s); } .cr-table th{ cursor: pointer; white-space: nowrap; }
+.cr-table th.on.up::after{ content: ' \25B2'; } .cr-table th.on.down::after{ content: ' \25BC'; }
+.cr-table td.c{ text-align: center; } .cr-table td.nm{ white-space: nowrap; }
+.cr-table td.side.s0{ color: #b0580f; font-weight: bold; } .cr-table td.side.s1{ color: #2c4f88; font-weight: bold; }
+.cr-table tr.gone td{ color: #999; } .cr-gk{ color: #555; }
+.cr-help{ margin: 0; font-size: var(--fs-xs); color: #444; }
+
+/* the registration board (roster-board.webp; a failed picture → a plain whiteboard) */
+.creg-layer{ position: absolute; inset: 0 0 38px 0; z-index: var(--z-info); display: grid; place-items: center; padding: 12px;
+  background: rgba(4,8,6,.6); }
+.creg-layer[hidden]{ display: none; }
+.win.creg{ position: relative; left: auto; top: auto; width: min(1160px, 100%); max-height: 100%; display: flex; flex-direction: column; }
+.creg-body{ display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; min-height: 0; }
+.creg-dead{ margin: 0; padding: 4px 8px; background: #b3261e; color: #fff; font: bold var(--fs-m)/1.3 var(--ui); }
+.creg-cols{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-height: 0; }
+.creg-list{ max-height: 560px; overflow: auto; background: #fff; }
+.cg-head, .cg-row{ display: grid; grid-template-columns: 26px 26px 1fr 50px 34px 40px 40px; align-items: center; gap: 4px; padding: 1px 4px; }
+.cg-head{ font: bold var(--fs-xs)/1.4 var(--mono); color: #444; border-bottom: 1px solid #999; }
+.cg-row{ min-height: 28px; border-bottom: 1px solid #ddd; cursor: pointer; font-size: var(--fs-s); }
+.cg-row .portrait.sm{ width: 24px; height: 24px; }
+.cg-row.on{ background: #dff0d6; } .cg-row.gk .cg-tag{ font-weight: bold; }
+.cg-row:hover{ background: #fff7d6; }
+.cg-back{ display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px; border-top: 2px solid #b3261e; font-size: var(--fs-s); }
+.creg-right{ position: relative; min-height: 520px; background: #f4f4ef; border: 2px solid #777; overflow: hidden; }
+.creg-art{ position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.creg-layer.no-art .creg-art{ display: none; }
+.creg-board{ position: absolute; left: 12%; right: 10%; top: 16%; bottom: 10%; display: flex; flex-direction: column; justify-content: space-between; }
+.cg-line{ display: flex; gap: 8px; align-items: baseline; min-height: 1.6em; border-bottom: 1px solid rgba(30,40,80,.25);
+  font: var(--fs-m)/1.3 'Comic Sans MS', 'Segoe Print', cursive; color: #1d2f7a; }
+.cg-line i{ width: 1.6em; font-style: normal; color: #555; text-align: right; } .cg-line.set{ cursor: pointer; } .cg-line.set:hover b{ text-decoration: line-through; }
+.creg-count{ flex: 1; font: bold var(--fs-l)/1 var(--mono); color: #b3261e; } .creg-count.ok{ color: #2f6b2a; }
+.camp-reg-btn{ width: 100%; margin-top: 4px; }
+.panel-head .camp-reg-btn{ width: auto; margin: 0 0 0 auto; }
+.camp-chip{ display: inline-block; padding: 0 6px; background: #d8701c; color: #fff; font: bold var(--fs-xs)/1.5 var(--mono); text-transform: uppercase; }
+.cut-btn{ background: #6b3a2a !important; color: #fff !important; }
+.cut-why{ color: #b3261e; font-size: var(--fs-s); }
+.call-who{ color: #555; font-style: italic; } .call-line{ font-size: var(--fs-m); }
+
+/* the League waits for the registration (like the pre-squad rule of v3.30) */
+body.camp-open #desktop .icons [data-view="table"], body.camp-open #taskbar .tk[data-view="table"], body.camp-open #startmenu [data-goto="table"],
+body.camp-open #btn-full-table, body.camp-open .mini-table{ display: none !important; }
+
+/* compact lockers: 16+ kids fit without scrolling */
+.lr-grid.many{ grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; padding: 8px; }
+.lr-grid.many .lk{ min-height: 150px; padding: 4px 4px 6px; gap: 3px; }
+.lr-grid.many .lk::before{ top: 28px; width: 36px; }
+.lr-grid.many .lk-in{ margin-top: 10px; width: 62px; height: 62px; }
+.lr-grid.many .lk-face{ width: 58px; height: 58px; }
+.lr-grid.many .lk-name{ font-size: var(--fs-xs); }
+.lr-grid.many .lk .energy{ height: 12px; }
+.lr-grid.many .lk-note{ width: 38px; height: 34px; font-size: var(--fs-l); }
+.lr-grid.many .lk-note.open{ width: 62px; }
+/* calendar: the camp's internal match */
+.sw-intra, .t-intra{ background: #b0580f; color: #fff; }
+.cal-day.intra{ background: #3a2c1c; position: relative; } .cal-day.intra:hover{ background: #47351f; }
+body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
+/* the results table: paper, readable */
+.cr-table tbody tr{ background: #fff; color: #111; } .cr-table tbody tr:nth-child(2n){ background: #f1f1ec; }
+.cr-table tbody tr:hover{ background: #fff7d6; } .cr-table tbody td{ color: inherit; }
+.cr-table thead th{ background: var(--face); color: #111; position: sticky; top: 0; }
+.creg-list, .cg-row, .cg-head{ color: #111; }
+/* the camp windows sit just under the profile card: [i] / right-click from them opens PLAYER_INFO.EXE on top */
+.campm-layer, .campr-layer, .creg-layer{ z-index: calc(var(--z-info) - 1); }
+/* =========================================================
    RESPONSIVE
    ========================================================= */
 /* v3.26: removed @media (max-width: 820px) — never true on the ≥1440×900 canvas */
@@ -2174,6 +2311,7 @@ body.pre-squad #btn-full-table, body.pre-squad #today-box .td-strip{ display: no
               <div id="today-box"></div>
             </div>
             <button class="btn go big" id="btn-sim"></button>
+            <button class="btn camp-reg-btn" id="btn-camp-reg" type="button" hidden></button>
             <p class="sim-hint" id="sim-hint"></p>
             <div class="groupbox"><span class="gb-label" data-i18n="cal.legend"></span>
               <ul class="cal-legend" id="cal-legend"></ul>
@@ -2232,6 +2370,7 @@ body.pre-squad #btn-full-table, body.pre-squad #today-box .td-strip{ display: no
               <button class="btn small" id="btn-auto" data-i18n="tac.auto"></button>
               <button class="btn small" id="btn-clear" data-i18n="team.clear"></button>
               <span class="swap-hint" id="swap-hint" role="status" hidden data-i18n="team.hintSel"></span>
+              <button class="btn small camp-reg-btn" id="btn-camp-reg2" type="button" hidden></button>
             </div>
             <div class="tac-strip" id="tac-strength"></div>
             <div class="board-wrap"><div class="pitch board" id="tac-board"></div></div>
@@ -2399,8 +2538,8 @@ body.pre-squad #btn-full-table, body.pre-squad #today-box .td-strip{ display: no
       <div class="titlebar"><span class="t-ico">i</span><span class="t-txt" id="pinfo-title">PLAYER_INFO.EXE</span><button class="tb-btn" id="pinfo-x" data-i18n-aria="ui.close">&times;</button></div>
       <div class="pinfo-tabs"><span class="pinfo-tab" data-i18n="pi.tab"></span></div>
       <div class="win-body pinfo-body" id="pinfo-body"></div>
-      <div class="row-btns pinfo-btns"><button class="btn ff office-btn" id="pinfo-office" type="button" hidden></button><button class="btn ff office-btn" id="pinfo-talk" type="button" hidden></button><button class="btn go" id="pinfo-ok" type="button" data-i18n="ui.ok"></button></div>
-      <div class="statusbar"><span id="pinfo-status"></span></div>
+      <div class="row-btns pinfo-btns"><button class="btn ff office-btn" id="pinfo-office" type="button" hidden></button><button class="btn ff office-btn" id="pinfo-talk" type="button" hidden></button><button class="btn ff office-btn cut-btn" id="pinfo-cut" type="button" hidden></button><button class="btn go" id="pinfo-ok" type="button" data-i18n="ui.ok"></button></div>
+      <div class="statusbar"><span id="pinfo-status"></span><span class="tut-line" id="tut-profile" hidden></span></div>
     </section>
   </div>
 
@@ -2452,6 +2591,53 @@ body.pre-squad #btn-full-table, body.pre-squad #today-box .td-strip{ display: no
       <div class="dr-grid" id="dr-grid"></div>
       <footer class="dr-foot"><button class="btn go big" id="dr-start" type="button"></button></footer>
       <div class="statusbar dr-status"><span class="tut-line" id="tut-draft" hidden></span></div>
+    </section>
+  </div>
+
+  <!-- v3.31: the camp — the trial-day desk (new academies; a v3.30 save on the trial day keeps the draft above) -->
+  <div class="arrival-layer" id="arrival-view" hidden>
+    <img class="arr-art" id="arr-art" alt="" aria-hidden="true">
+    <section class="arr-panel" role="dialog" aria-modal="true" aria-labelledby="arr-title">
+      <header class="arr-head">
+        <h2 id="arr-title"><span data-i18n="camp.arr.title"></span><button class="tb-btn tb-help" type="button" id="help-arrival" data-help="arrival">?</button></h2>
+        <div class="tut-help" id="tut-help-arrival" hidden></div>
+        <p class="arr-prompt" data-i18n="camp.arr.prompt"></p><span class="arr-count" id="arr-count"></span>
+      </header>
+      <div class="arr-grid" id="arr-grid"></div>
+      <footer class="arr-foot"><button class="btn go big" id="arr-go" type="button"></button></footer>
+      <div class="statusbar arr-status"><span id="arr-status"></span><span class="tut-line" id="tut-arrival" hidden></span></div>
+    </section>
+  </div>
+  <!-- v3.31: BIBS_VS_SHIRTS.EXE — the split before kick-off / at half-time -->
+  <div class="pinfo-layer campm-layer" id="campm-layer" hidden>
+    <section class="win pinfo campm open" role="dialog" aria-modal="true" aria-labelledby="campm-title">
+      <div class="titlebar"><span class="t-ico">&#9673;</span><span class="t-txt" id="campm-title">BIBS_VS_SHIRTS.EXE</span></div>
+      <div class="win-body campm-body" id="campm-body"></div>
+      <div class="row-btns pinfo-btns"><button class="btn ff" id="campm-quick" type="button"></button><button class="btn go" id="campm-go" type="button"></button></div>
+      <div class="statusbar"><span id="campm-status"></span><span class="tut-line" id="tut-campmatch" hidden></span></div>
+    </section>
+  </div>
+  <!-- v3.31: the internal match results -->
+  <div class="pinfo-layer campr-layer" id="campr-layer" hidden>
+    <section class="win pinfo campr open" role="dialog" aria-modal="true" aria-labelledby="campr-title">
+      <div class="titlebar"><span class="t-ico">&#9998;</span><span class="t-txt" id="campr-title"></span></div>
+      <div class="win-body campr-body" id="campr-body"></div>
+      <div class="row-btns pinfo-btns"><button class="btn go" id="campr-go" type="button" data-i18n="camp.r.go"></button></div>
+    </section>
+  </div>
+  <!-- v3.31: the season registration (roster-board.webp) -->
+  <div class="creg-layer" id="creg-layer" hidden>
+    <section class="win creg open" role="dialog" aria-modal="true" aria-labelledby="creg-title">
+      <div class="titlebar"><span class="t-ico">&#9776;</span><span class="t-txt" id="creg-title" data-i18n="camp.g.title"></span><button class="tb-btn" id="creg-x" data-i18n-aria="ui.close">&times;</button></div>
+      <div class="win-body creg-body">
+        <p class="creg-dead" id="creg-dead" data-i18n="camp.g.dead" hidden></p>
+        <div class="creg-cols">
+          <div class="creg-left"><div class="gb-label" data-i18n="camp.g.left"></div><div class="creg-list sunken" id="creg-left"></div></div>
+          <div class="creg-right"><img class="creg-art" id="creg-art" alt="" aria-hidden="true"><div class="creg-board" id="creg-board"></div></div>
+        </div>
+      </div>
+      <div class="row-btns pinfo-btns"><span class="creg-count" id="creg-count"></span><button class="btn go" id="creg-go" type="button"></button></div>
+      <div class="statusbar"><span id="creg-status"></span></div>
     </section>
   </div>
 
@@ -2939,7 +3125,7 @@ const CLUE_SIGNALS = {
   screen: { role: 'Anchor',     attrs: ['Mark'],            stats: ['intercepts'],                                  min: 1, lots: 4 },
   finish: { role: 'Finisher',   attrs: ['Shoot'],           stats: ['onTarget'],                                    min: 1, lots: 3 },
 };
-const CLUES = { WRONG: 0.2, MAX_PER_KID: 8, PHRASES: 4, NEUTRAL: 3, FIT_TIE: 0.5, TIP: 3, SOURCES: { match: '\u26BD', training: '\u{1F3C3}', review: '\u2606', voice: '\u{1F5E3}', yard: '\u{1F3DF}', talk: '\u{1F4AC}' } };   // v3.25 'talk' (Have a word)   // v3.19 'review'; v3.20 'voice' (AFTER_GAME.EXE)
+const CLUES = { WRONG: 0.2, MAX_PER_KID: 8, PHRASES: 4, NEUTRAL: 3, FIT_TIE: 0.5, TIP: 3, SOURCES: { match: '\u26BD', training: '\u{1F3C3}', review: '\u2606', voice: '\u{1F5E3}', yard: '\u{1F3DF}', talk: '\u{1F4AC}', camp: '\u{1F3BD}' } };   // v3.31 'camp' (internal match, pencil)   // v3.25 'talk' (Have a word)   // v3.19 'review'; v3.20 'voice' (AFTER_GAME.EXE)
 const KEEPER_NOTE = { ROUGH: 4 };   // v3.18.1: goals let in from which the keeper's day reads as a rough one, whatever his saves
 /* v3.18: changing / removing a role that already played a match costs morale (0–100); first assignment and same-week fixes are free.
    v3.19 GROWTH: p.roles = [{ id, level, m }] (m = league matches he played with it since he got it), at most SLOTS, levels 1–LEVELS.
@@ -3237,9 +3423,28 @@ const HINT = { MAX_LEN: 90, AUTO_HIDE_MS: 6000 };
 const TUTORIAL_HINTS = [
   { id: 'map.two', screen: 'map', when: s => s.phase === 'intro', after: [], text: 'tut.map.two', rule: 0, mode: 'newbie', prio: 1 },
   { id: 'cal.wait', screen: 'dashboard', when: s => s.phase === 'wait', after: [], text: 'tut.cal.wait', rule: 0, mode: 'all', prio: 1 },
-  { id: 'draft.notes', screen: 'draft', when: s => s.phase === 'draft', after: [], text: 'tut.draft.notes', rule: 2, mode: 'all', prio: 1 },
-  { id: 'draft.15', screen: 'draft', when: s => s.phase === 'draft', after: ['draft.notes'], text: 'tut.draft.15', rule: 0, mode: 'newbie', prio: 2 },
+  // v3.31: the yard-notes rows moved from the old draft to the trial-day arrival screen (the old draft of a v3.30 save shows none)
+  { id: 'camp.all', screen: 'arrival', when: s => s.phase === 'arrival', after: [], text: 'tut.camp.all', rule: 0, mode: 'all', prio: 1 },
+  { id: 'draft.notes', screen: 'arrival', when: s => s.phase === 'arrival', after: ['camp.all'], text: 'tut.draft.notes', rule: 2, mode: 'all', prio: 2 },
+  { id: 'draft.15', screen: 'arrival', when: s => s.phase === 'arrival', after: ['draft.notes'], text: 'tut.draft.15', rule: 0, mode: 'newbie', prio: 3 },
+  { id: 'camp.pencil', screen: 'campmatch', when: s => !!s.camp?.open, after: [], text: 'tut.camp.pencil', rule: 0, mode: 'newbie', prio: 1 },
+  { id: 'camp.cut', screen: 'profile', when: s => !!s.camp?.open && s.camp.games.length >= 1, after: [], text: 'tut.camp.cut', rule: 3, mode: 'newbie', prio: 1 },
+  { id: 'camp.register', screen: 'dashboard', when: s => !!s.camp?.open && s.squad.length >= CAMP.MIN && s.camp.games.length >= 1, after: [], text: 'tut.camp.register', rule: 0, mode: 'all', prio: 2 },
 ];
+/* v3.31 CAMP ("Лагерь") — recruitment through the preseason camp instead of the draft. Every number is a TEST value [П].
+   21 Aug: ARRIVE kids from the poster pool (its seeded order, twin pair 1 together) + LATE latecomers at half-time of the first
+   internal match → all in the squad at once. Every preseason Saturday until the registration: an internal match Bibs vs Shirts
+   (both sides our kids). The coach cuts kids ("Don't come any more", 0 AP) in person (only if he is here today) or by phone,
+   and registers MIN–MAX kids for the season by DEADLINE (the day before matchday 1). */
+const CAMP = { ARRIVE: 16, LATE: 2, MIN: 12, MAX: 15, SWAPS: 3, PENCIL: 3, CARD_MS: 400, COMPACT_FROM: 16,
+  IMG: { DESK: 'assets/trial-desk.webp', BOARD: 'assets/roster-board.webp' },
+  SIDES: ['Bibs', 'Shirts'],
+  FRIEND: 20, HERE_MORALE: -3, NEWS_MORALE: -2, SQUAD: -1, REG_MORALE: -2,
+  CALL: { kid: 0.5, mum: 0.3 /* dad = the rest */ }, PARENTS: { kid: -1, parent: -2, poor: 0 },
+  REACT: { ACCEPT_COMPOSURE: 12, ARGUE_PASSION: 14, ARGUE_DISC: 8 },
+  POLICY_AFTER: 2 /* reference / greedy / overload register on the Monday after this many internal matches */,
+  GEM: { LOUD_ROOM: [4, 6], QUIET_AGE: 13, QUIET_ROOM: [9, 10], QUIET_RAISE: 9 },
+  KNOCK_DAYS: 3, MIN_SIDE: 5 /* fewer kids a side (keeper included) → no internal match that day */ };
 const UNLOCKS = [];   // v3.30: declared only — the full registry ({ id, when: s => bool }) comes in v3.33
 const COACH_FIRST = ['Mark', 'Steve', 'Paul', 'Gary', 'Neil', 'Ian', 'Andy', 'Martin', 'Simon', 'Graham', 'Colin', 'Keith', 'Alan', 'Rob', 'Phil', 'Tony'];
 /* =========================================================
@@ -3259,6 +3464,7 @@ const RU_NAMES = {
 const RU_TEAMS = {
   'Ashford Rovers U-14': 'Эшфорд Роверс U-14', 'Dockside Juniors': 'Доксайд Джуниорс', "St. Albert's U-14": 'Сент-Олбертс U-14',
   'Ironworks Colts': 'Айронворкс Колтс', 'Northgate Rangers': 'Нортгейт Рейнджерс', 'Millbrook Wanderers': 'Миллбрук Уондерерс',
+  'Bibs': 'Манишки', 'Shirts': 'Футболки',   // v3.31: the camp's internal match
   'Canal Street Youth': 'Канал-Стрит Юниорс', 'Fernhill Athletic': 'Фернхилл Атлетик', 'Gasworks Boys': 'Газворкс Бойз', 'Crossley Athletic': 'Кроссли Атлетик',
 };
 const POS_LABEL = { en: { GK: 'GK', DEF: 'DEF', MID: 'MID', FWD: 'FWD' }, ru: { GK: 'ВРТ', DEF: 'ЗАЩ', MID: 'ПЗ', FWD: 'НАП' } };
@@ -5628,6 +5834,131 @@ Object.assign(I18N.ru, {
   'dbg.tutShown': 'показана {d}', 'dbg.tutDone': 'Обучение сброшено: все заметки на полях покажутся снова.',
   'draft.title': 'Просмотр',
 });
+/* v3.31 CAMP — the trial-day desk, the internal match, the cut, the season registration (RU drafts from the spec). */
+Object.assign(I18N.en, {
+  'tut.draft.15': 'I need a keeper, defenders, a midfield and a couple of strikers.',
+  'tut.camp.all': 'Everyone who wanted to came. I can\'t keep them all.',
+  'tut.camp.pencil': 'I can\'t watch them all. Watch the ones who caught your eye.',
+  'tut.camp.cut': 'You can say "don\'t come" to his face or on the phone. Those are different conversations.',
+  'tut.camp.register': 'I can register the team early — then the real games start earlier.',
+  'camp.arr.title': 'Trial day', 'camp.arr.prompt': 'They come to the desk one by one. Everyone who came is in the camp.',
+  'camp.arr.about': 'About me', 'camp.arr.count': 'At the desk: {n} / {t}', 'camp.arr.go': '[ ON THE PITCH ]',
+  'camp.arr.ready': 'Everyone is here. Two more promised to come later.', 'camp.arr.skip': 'Click — everyone at once.',
+  'camp.diary.arrive': 'Trial day: {n} kids came. All of them are in the camp — for now.',
+  'camp.late.title': 'Two latecomers', 'camp.late.text': '{a} and {b} ran up at half-time — the bus was late. They\'re already changed.',
+  'camp.late.btnPlay': '[ Let them play ]', 'camp.late.btnWatch': '[ Let them watch ]',
+  'camp.late.play': 'Latecomers: {s} — in the camp, played the second half.', 'camp.late.watch': 'Latecomers: {s} — in the camp, watched from the bench.',
+  'camp.short': 'Not enough kids for eleven a side: {n} against {n}.',
+  'camp.m.title': 'Bibs vs Shirts', 'camp.m.empty': 'empty shirt', 'camp.m.penTip': 'Pencil: watch him this half (a clue after the match)',
+  'camp.m.watching': 'Watching:', 'camp.m.sitting': 'Sitting out:', 'camp.m.half1': 'First half', 'camp.m.half2': 'Second half',
+  'camp.m.swaps': 'Swaps left: {n} / {m}', 'camp.m.pens': 'Pencil: {n} / {m}',
+  'camp.m.help': 'Click two kids to swap them (sides or positions). ✎ — watch him this half.', 'camp.m.helpSel': 'Now click the kid he swaps with. Click him again to cancel.',
+  'camp.m.kick': '[ KICK OFF ]', 'camp.m.quick': '[ QUICK SIM ]', 'camp.m.second': '[ SECOND HALF ]',
+  'camp.m.status': 'Everyone here is ours. No shouts, no subs — just watch.', 'camp.m.statusHt': 'Half-time: three more swaps and a new pencil.',
+  'camp.swap.none': 'Pick two kids who are in today\'s match.', 'camp.swap.limit': 'No more swaps this half ({m} used).',
+  'camp.pen.full': 'The pencil already has {m} names this half.', 'camp.lr.help': 'Click a kid (or his token) — the pencil: up to {m} per half.',
+  'camp.r.title': 'Internal match', 'camp.r.help': 'Only what everyone saw. Click a column to sort. Right-click a kid — his profile.',
+  'camp.r.num': '#', 'camp.r.name': 'Name', 'camp.r.side': 'Side', 'camp.r.min': 'Min', 'camp.r.pass': 'Pass ✓/✗', 'camp.r.tackles': 'Tkl',
+  'camp.r.intercepts': 'Int', 'camp.r.drib': 'Drb ✓/✗', 'camp.r.shots': 'Sh (on)', 'camp.r.goals': 'G', 'camp.r.assists': 'A', 'camp.r.saves': 'Sv', 'camp.r.rating': 'Rating',
+  'camp.r.tip.num': 'Shirt number', 'camp.r.tip.name': 'Name', 'camp.r.tip.side': 'Bibs / Shirts', 'camp.r.tip.min': 'Minutes played', 'camp.r.tip.pass': 'Passes completed / lost',
+  'camp.r.tip.tackles': 'Tackles won', 'camp.r.tip.intercepts': 'Interceptions', 'camp.r.tip.drib': 'Dribbles won / lost', 'camp.r.tip.shots': 'Shots (on target)',
+  'camp.r.tip.goals': 'Goals', 'camp.r.tip.assists': 'Assists', 'camp.r.tip.saves': 'Saves', 'camp.r.tip.rating': 'Match rating from the counters (1–10)',
+  'camp.r.penTip': 'Under the pencil — a clue in his profile', 'camp.r.gk': 'in goal', 'camp.r.side0': 'Bibs', 'camp.r.side1': 'Shirts', 'camp.r.go': '[ CONTINUE ]',
+  'camp.closed': 'Internal match: Bibs {x}-{y} Shirts.',
+  'camp.chip': 'in camp', 'camp.pi.lbl': 'Camp', 'camp.pi.games': 'internal matches: {n}, average rating {a}', 'camp.pi.none': 'no internal matches yet',
+  'camp.cut.btn': 'Don\'t come any more', 'camp.cut.btnTip': 'Cut him from the camp (0 AP): in person or by phone',
+  'camp.cut.title': 'Don\'t come any more', 'camp.cut.ask': 'Tell {k} he needn\'t come any more?',
+  'camp.cut.person': 'Tell him in person', 'camp.cut.phone': 'Phone his home', 'camp.cut.twinGone': '{k} won\'t come either — he left with his brother.',
+  'camp.cutNo.gone': 'He is not in the camp.', 'camp.cutNo.size': 'Fewer than {m} would be left in the camp.', 'camp.cutNo.gk': 'Then nobody is left who could go in goal.',
+  'camp.cutNo.away': 'He isn\'t here today — only by phone.', 'camp.cutNo.live': 'Not during the match.',
+  'camp.react.accept': 'OK. Thanks for telling me to my face.', 'camp.react.upset': '…I get it.', 'camp.react.argue': 'I\'m no worse than {b}! Give me one more go!',
+  'camp.react.ok': 'Take care.',
+  'camp.call.title': 'A call home', 'camp.call.who.kid': 'He picks up himself.', 'camp.call.who.mum': 'His mum picks up.', 'camp.call.who.dad': 'His dad picks up.',
+  'camp.call.kid': 'Oh… OK then. Goodbye.', 'camp.call.waited': 'He was so looking forward to these trainings…',
+  'camp.call.market': 'Maybe it\'s for the best — he has to help at the market.', 'camp.call.section': 'I see. We\'ll find another club.', 'camp.call.hang': 'Hang up',
+  'camp.cutd.person': 'Told {k} to his face: he needn\'t come any more.', 'camp.cutd.phone': 'Phoned {k}\'s home: he needn\'t come any more.', 'camp.cutd.twin': '{k} left the camp with his brother.',
+  'camp.news': '{a} was quiet all day: {b} won\'t be coming any more.',
+  'camp.back': '{k} is back in the camp.',
+  'camp.g.btn': '[ SEASON REGISTRATION ] · {n} in camp', 'camp.g.btnTip': 'Register {a}–{b} kids for the season (final)',
+  'camp.g.title': 'Season registration', 'camp.g.confirm': 'This is final. The others will leave.', 'camp.g.yes': '[ SUBMIT ]',
+  'camp.g.n': 'Gm', 'camp.g.avg': 'Avg', 'camp.g.nTip': 'Internal matches played', 'camp.g.avgTip': 'Average rating in the camp', 'camp.g.clTip': 'Pencil clues',
+  'camp.g.back': 'Bring a cut kid back (no penalty):', 'camp.g.count': '{n} of {a}–{b}', 'camp.g.go': '[ SUBMIT THE REGISTRATION ]', 'camp.g.ready': '{n} names on the board.',
+  'camp.g.dead': 'Matchday 1 is tomorrow. The registration has to go in today.', 'camp.g.left': 'In the camp', 'camp.g.board': 'TEAM ROSTER',
+  'camp.reg.no.closed.why': 'The registration is already in.', 'camp.reg.no.size.why': 'Put {a}–{b} names on the board.', 'camp.reg.no.gk.why': 'Somebody on the board has to be able to go in goal.',
+  'camp.reg.diary': 'Season registration: {n} kids. {m} left the camp.',
+  'camp.tag': 'Camp', 'ev.intra.label': 'Internal match · Bibs vs Shirts', 'ev.intra.sub': '{date} · preseason camp · our kids on both sides',
+  'cal.intra': 'CAMP', 'cal.intraSub': 'Bibs–Shirts', 'cal.info.intra': 'Internal match: Bibs vs Shirts (until the season registration).', 'cal.lg.intra': 'Internal match',
+  'cal.arriveIntra': 'INTERNAL MATCH today: Bibs vs Shirts. The Match tab is unlocked.',
+  'dlg.intraTitle': 'Internal match!', 'dlg.intra': 'Today the camp plays Bibs vs Shirts.<br>Both sides are ours: watch, pencil, decide.',
+  'lr.kindIntra': 'Internal match · Bibs vs Shirts', 'mb.agenda.intra': 'Today: an INTERNAL MATCH, Bibs vs Shirts.', 'pl.intra': 'CAMP',
+  'match.titleIntra': 'MATCHDAY.EXE — Internal match: Bibs vs Shirts',
+  'dbg.gem': 'GEM', 'dbg.gemTip': 'v3.31 camp gems (loud / quiet), never shown in the game',
+  'camp.asst': 'Our kids on both sides. Nothing to change — watch the ones who caught your eye.',
+  'camp.cancel.title': 'No internal match', 'camp.cancel.text': 'Too few came today — not even {n} for two sides. The kids kicked a ball about and went home.',
+  'camp.cancelled': 'Internal match called off: too few kids came.',
+});
+Object.assign(I18N.ru, {
+  'tut.draft.15': 'Нужен вратарь, защитники, полузащита и пара нападающих.',
+  'tut.camp.all': 'Пришли все, кто хотел. Оставить смогу не всех.',
+  'tut.camp.pencil': 'За всеми не уследишь. Смотри на тех, кто зацепил.',
+  'tut.camp.cut': 'Сказать «не приходи» можно в лицо или по телефону. Это разные разговоры.',
+  'tut.camp.register': 'Заявку можно подать раньше — тогда раньше начнутся настоящие игры.',
+  'camp.arr.title': 'Просмотр', 'camp.arr.prompt': 'Подходят к столу по одному. Все, кто пришёл, — в лагере.',
+  'camp.arr.about': 'О себе', 'camp.arr.count': 'У стола: {n} / {t}', 'camp.arr.go': '[ НА ПОЛЕ ]',
+  'camp.arr.ready': 'Все здесь. Ещё двое обещали подойти позже.', 'camp.arr.skip': 'Клик — все сразу.',
+  'camp.diary.arrive': 'Просмотр: пришли {n} детей. Все в лагере — пока.',
+  'camp.late.title': 'Двое опоздали', 'camp.late.text': '{a} и {b} прибежали к перерыву — автобус опоздал. Уже переоделись.',
+  'camp.late.btnPlay': '[ Выпустить ]', 'camp.late.btnWatch': '[ Пусть посмотрят ]',
+  'camp.late.play': 'Опоздавшие: {s} — в лагере, сыграли второй тайм.', 'camp.late.watch': 'Опоздавшие: {s} — в лагере, смотрели со скамейки.',
+  'camp.short': 'На одиннадцать с каждой стороны не хватает: {n} на {n}.',
+  'camp.m.title': 'Манишки против Футболок', 'camp.m.empty': 'пустая футболка', 'camp.m.penTip': 'Карандаш: смотреть за ним в этом тайме (зацепка после матча)',
+  'camp.m.watching': 'Смотрят:', 'camp.m.sitting': 'Сидят:', 'camp.m.half1': 'Первый тайм', 'camp.m.half2': 'Второй тайм',
+  'camp.m.swaps': 'Перестановок: {n} / {m}', 'camp.m.pens': 'Карандаш: {n} / {m}',
+  'camp.m.help': 'Клик по двум детям — поменять (стороны или позиции). ✎ — смотреть за ним в этом тайме.', 'camp.m.helpSel': 'Теперь клик по тому, с кем поменять. Повторный клик — отмена.',
+  'camp.m.kick': '[ НАЧАТЬ МАТЧ ]', 'camp.m.quick': '[ БЫСТРЫЙ МАТЧ ]', 'camp.m.second': '[ ВТОРОЙ ТАЙМ ]',
+  'camp.m.status': 'Здесь все свои. Ни криков, ни замен — просто смотри.', 'camp.m.statusHt': 'Перерыв: ещё три перестановки и новый карандаш.',
+  'camp.swap.none': 'Выбери двух детей, которые сегодня играют.', 'camp.swap.limit': 'Перестановок в этом тайме больше нет (их было {m}).',
+  'camp.pen.full': 'В карандаше уже {m} имени на этот тайм.', 'camp.lr.help': 'Клик по ребёнку (или фишке) — карандаш: до {m} за тайм.',
+  'camp.r.title': 'Итоги внутреннего матча', 'camp.r.help': 'Только то, что видели все. Клик по столбцу — сортировка. Правый клик — профиль.',
+  'camp.r.num': '№', 'camp.r.name': 'Имя', 'camp.r.side': 'Сторона', 'camp.r.min': 'Мин', 'camp.r.pass': 'Пасы ✓/✗', 'camp.r.tackles': 'Отб',
+  'camp.r.intercepts': 'Пер', 'camp.r.drib': 'Обв ✓/✗', 'camp.r.shots': 'Уд (ств)', 'camp.r.goals': 'Г', 'camp.r.assists': 'П', 'camp.r.saves': 'Сейв', 'camp.r.rating': 'Оценка',
+  'camp.r.tip.num': 'Номер', 'camp.r.tip.name': 'Имя', 'camp.r.tip.side': 'Манишки / Футболки', 'camp.r.tip.min': 'Сыграно минут', 'camp.r.tip.pass': 'Пасы точные / потери',
+  'camp.r.tip.tackles': 'Выигранные отборы', 'camp.r.tip.intercepts': 'Перехваты', 'camp.r.tip.drib': 'Обводки удачные / нет', 'camp.r.tip.shots': 'Удары (в створ)',
+  'camp.r.tip.goals': 'Голы', 'camp.r.tip.assists': 'Передачи', 'camp.r.tip.saves': 'Сейвы', 'camp.r.tip.rating': 'Оценка за матч по счётчикам (1–10)',
+  'camp.r.penTip': 'Под карандашом — зацепка в профиле', 'camp.r.gk': 'в воротах', 'camp.r.side0': 'Манишки', 'camp.r.side1': 'Футболки', 'camp.r.go': '[ ДАЛЬШЕ ]',
+  'camp.closed': 'Внутренний матч: Манишки {x}-{y} Футболки.',
+  'camp.chip': 'в лагере', 'camp.pi.lbl': 'Лагерь', 'camp.pi.games': 'внутренних матчей: {n}, средняя оценка {a}', 'camp.pi.none': 'внутренних матчей пока нет',
+  'camp.cut.btn': 'Больше не приходи', 'camp.cut.btnTip': 'Отсеять из лагеря (0 ОД): лично или по телефону',
+  'camp.cut.title': 'Больше не приходи', 'camp.cut.ask': '{k} — сказать, что больше можно не приходить?',
+  'camp.cut.person': 'Сказать лично', 'camp.cut.phone': 'Позвонить домой', 'camp.cut.twinGone': '{k} тоже больше не придёт — ушёл вместе с братом.',
+  'camp.cutNo.gone': 'Его нет в лагере.', 'camp.cutNo.size': 'В лагере останется меньше {m}.', 'camp.cutNo.gk': 'Тогда в воротах будет некому стоять.',
+  'camp.cutNo.away': 'Сегодня его здесь нет — только по телефону.', 'camp.cutNo.live': 'Не во время матча.',
+  'camp.react.accept': 'Ладно. Спасибо, что сказали в глаза.', 'camp.react.upset': '…Понял.', 'camp.react.argue': 'Я же не хуже, чем {b}! Дайте ещё раз!',
+  'camp.react.ok': 'Береги себя.',
+  'camp.call.title': 'Звонок домой', 'camp.call.who.kid': 'Трубку берёт он сам.', 'camp.call.who.mum': 'Трубку берёт мама.', 'camp.call.who.dad': 'Трубку берёт папа.',
+  'camp.call.kid': 'А… ну ладно. До свидания.', 'camp.call.waited': 'Он так ждал этих тренировок…',
+  'camp.call.market': 'Может, и к лучшему — ему надо помогать на рынке.', 'camp.call.section': 'Ясно. Найдём другую секцию.', 'camp.call.hang': 'Положить трубку',
+  'camp.cutd.person': '{k}: сказал лично, что больше можно не приходить.', 'camp.cutd.phone': '{k}: позвонил домой — больше можно не приходить.', 'camp.cutd.twin': 'Ушёл из лагеря вместе с братом: {k}.',
+  'camp.news': '{a} весь день молчал: {b} больше не придёт.',
+  'camp.back': 'Вернулся в лагерь: {k}.',
+  'camp.g.btn': '[ ЗАЯВКА НА СЕЗОН ] · в лагере {n}', 'camp.g.btnTip': 'Заявить {a}–{b} детей на сезон (окончательно)',
+  'camp.g.title': 'Заявка на сезон', 'camp.g.confirm': 'Это окончательно. Остальные уйдут.', 'camp.g.yes': '[ ПОДАТЬ ]',
+  'camp.g.n': 'Игр', 'camp.g.avg': 'Ср.', 'camp.g.nTip': 'Сыграно внутренних матчей', 'camp.g.avgTip': 'Средняя оценка в лагере', 'camp.g.clTip': 'Зацепки карандаша',
+  'camp.g.back': 'Вернуть отсеянного (без штрафа):', 'camp.g.count': '{n} из {a}–{b}', 'camp.g.go': '[ ПОДАТЬ ЗАЯВКУ ]', 'camp.g.ready': 'На доске имён: {n}.',
+  'camp.g.dead': 'Завтра первый тур. Заявку нужно подать сегодня.', 'camp.g.left': 'В лагере', 'camp.g.board': 'TEAM ROSTER',
+  'camp.reg.no.closed.why': 'Заявка уже подана.', 'camp.reg.no.size.why': 'На доске должно быть {a}–{b} имён.', 'camp.reg.no.gk.why': 'Кто-то на доске должен уметь стоять в воротах.',
+  'camp.reg.diary': 'Заявка на сезон: {n} детей. Ушли из лагеря: {m}.',
+  'camp.tag': 'Лагерь', 'ev.intra.label': 'Внутренний матч · Манишки против Футболок', 'ev.intra.sub': '{date} · лагерь предсезонки · с обеих сторон наши',
+  'cal.intra': 'ЛАГЕРЬ', 'cal.intraSub': 'Манишки–Футболки', 'cal.info.intra': 'Внутренний матч: Манишки против Футболок (до заявки на сезон).', 'cal.lg.intra': 'Внутренний матч',
+  'cal.arriveIntra': 'Сегодня ВНУТРЕННИЙ МАТЧ: Манишки против Футболок. Вкладка «Матч» открыта.',
+  'dlg.intraTitle': 'Внутренний матч!', 'dlg.intra': 'Сегодня лагерь играет: Манишки против Футболок.<br>С обеих сторон наши — смотри, отмечай карандашом, решай.',
+  'lr.kindIntra': 'Внутренний матч · Манишки против Футболок', 'mb.agenda.intra': 'Сегодня ВНУТРЕННИЙ МАТЧ: Манишки против Футболок.', 'pl.intra': 'ЛАГЕРЬ',
+  'match.titleIntra': 'MATCHDAY.EXE — Внутренний матч: Манишки против Футболок',
+  'dbg.gem': 'GEM', 'dbg.gemTip': 'v3.31 самородки лагеря (громкий / тихий), в игре не показываются',
+  'camp.asst': 'С обеих сторон наши. Менять нечего — смотри на тех, кто зацепил.',
+  'camp.cancel.title': 'Внутреннего матча не будет', 'camp.cancel.text': 'Сегодня пришло слишком мало — не набрать и {n} на две стороны. Попинали мяч и разошлись.',
+  'camp.cancelled': 'Внутренний матч отменён: пришло слишком мало детей.',
+});
 class Lang {
   static KEY = 'yam_lang';
   constructor() {
@@ -6573,6 +6904,7 @@ class GameState {
     for (const p of this.squad) { p.energy = 100; p.banned = []; }   // summer break; v3.19: banished REVIEW roles come back
     this.review = null; this.lossStreak = 0;   // v3.19
     this.after = null; this.parentComplaints = [];   // v3.20
+    this.camp = null;   // v3.31: the camp belongs to the first preseason of a new academy only
     this.save();
   }
 
@@ -6600,6 +6932,10 @@ class GameState {
   matchContext() {
     const ev = this.nextMatchEvent();
     if (!ev) return null;
+    if (this.campIntra?.(ev)) {   // v3.31: the camp's internal match — Bibs vs Shirts, both sides our kids (sides: dayState().camp)
+      return { ev, md: null, friendly: true, intra: true, fr: ev.fr, seedKey: ev.id, fixture: null, venue: 'home', team: null,
+        opp: { id: null, name: CAMP.SIDES[1], formation: this.formation, strength: null, intra: true } };
+    }
     if (ev.type === 'friendly') {   // v3.29: no fixture, no table — a home game against one AI club; md = null (seeds use ev.id)
       const opp = this.league.team(ev.opp);
       const players = this.league.matchXI(opp, new Set(this.squad.map(p => p.surname)));
@@ -7575,26 +7911,7 @@ class GameState {
   expel(id, { to = 'free_agent' } = {}) {   // v3.22: to = 'big_club' when the scout takes him (no rep penalties live here)
     const p = this.player(id);
     if (!p || this.expelBlock(id)) return false;
-    const slot = this.lineup.indexOf(id);
-    this.squad = this.squad.filter(x => x !== p);
-    if (slot >= 0) {
-      const bench = this.squad.filter(x => !this.lineup.includes(x.id));
-      const want = slot === 0 ? 'GK' : LINE_POS[this.slots()[slot].line];
-      const score = b => (b.available ? 1000 : 0) + (b.position === want ? 100 : 0) + b.overall - (b.hasFlag('Promised_Start') ? 5000 : 0);   // v3.0: by the coach's tags; v3.22: a promised kid only by the card
-      const best = bench.sort((a, b) => score(b) - score(a))[0];
-      this.lineup[slot] = best.id;
-    }
-    delete this.coachNotes[id];
-    for (const d in this.duties) if (this.duties[d] === id) this.duties[d] = null;   // v3.0
-    this.eventQueue = this.eventQueue.filter(q => !q.cast || ![].concat(...Object.values(q.cast)).includes(id));
-    if (this.lastReport) this.lastReport.players = this.lastReport.players.filter(r => r.id !== id);
-    const lk = this.today?.locker;
-    if (lk) { delete lk.absent[id]; lk.checked = lk.checked.filter(x => x !== id); if (lk.request?.pid === id) lk.request = null; if (lk.posRequest?.pid === id) lk.posRequest = null;
-      if ([lk.capRequest?.pid, lk.capRequest?.mate, lk.capRequest?.hint].includes(id)) lk.capRequest = null; }   // v3.8
-    if (this.worldEvent) this.worldEvent.playerIds = this.worldEvent.playerIds.filter(x => x !== id);   // v3.14
-    this.bondLeave(p);   // v3.25: best mates are upset; his pairs go
-    p.teamId = to;   // v3.1: he stays in the world database (future transfers)
-    p.flags = p.flags.filter(f => f !== 'Promised_Start'); p.promiseBy = null; p.promiseChoice = null;
+    this.removeFromSquad(p, to);
     (this.expelled = this.expelled || []).push({ id, name: p.name, number: p.number, date: this.calendar.date });
     const tw = p.twinId && this.player(p.twinId);   // v3.25 shared fate: his brother leaves with him (50 %) or takes it hard
     if (tw && !this.twinFollowing) {
@@ -7605,6 +7922,30 @@ class GameState {
     }
     this.save();
     return true;
+  }
+  /** v3.31: what every departure shares (v2.9 expel, the scout, the camp cut / registration): squad, XI (best bench replacement),
+      notes, queued events, today's locker, last report, bonds (mates = false: his best mates are not upset here — the camp has its own rule). */
+  removeFromSquad(p, to = 'free_agent', { mates = true } = {}) {
+    const id = p.id, slot = this.lineup.indexOf(id);
+    this.squad = this.squad.filter(x => x !== p);
+    if (slot >= 0) {
+      const bench = this.squad.filter(x => !this.lineup.includes(x.id));
+      const want = slot === 0 ? 'GK' : LINE_POS[this.slots()[slot].line];
+      const score = b => (b.available ? 1000 : 0) + (b.position === want ? 100 : 0) + b.overall - (b.hasFlag('Promised_Start') ? 5000 : 0);   // v3.0: by the coach's tags; v3.22: a promised kid only by the card
+      const best = bench.sort((a, b) => score(b) - score(a))[0];
+      if (best) this.lineup[slot] = best.id;
+    }
+    delete this.coachNotes[id];
+    for (const d in this.duties) if (this.duties[d] === id) this.duties[d] = null;   // v3.0
+    this.eventQueue = this.eventQueue.filter(q => !q.cast || ![].concat(...Object.values(q.cast)).includes(id));
+    if (this.lastReport) this.lastReport.players = this.lastReport.players.filter(r => r.id !== id);
+    const lk = this.today?.locker;
+    if (lk) { delete lk.absent[id]; lk.checked = lk.checked.filter(x => x !== id); if (lk.request?.pid === id) lk.request = null; if (lk.posRequest?.pid === id) lk.posRequest = null;
+      if ([lk.capRequest?.pid, lk.capRequest?.mate, lk.capRequest?.hint].includes(id)) lk.capRequest = null; }   // v3.8
+    if (this.worldEvent) this.worldEvent.playerIds = this.worldEvent.playerIds.filter(x => x !== id);   // v3.14
+    this.bondLeave(p, this.calendar?.date, mates);   // v3.25: best mates are upset; his pairs go
+    p.teamId = to;   // v3.1: he stays in the world database (future transfers)
+    p.flags = p.flags.filter(f => f !== 'Promised_Start'); p.promiseBy = null; p.promiseChoice = null;
   }
 
   /** v2.8: "Immediate request" — maybe one present kid asks to go home (low discipline asks more). Rolled with the arrivals. */
@@ -8032,6 +8373,7 @@ class GameState {
         lastReport: this.lastReport, review: this.review || null, lossStreak: this.lossStreak || 0, after: this.after || null, parentComplaints: this.parentComplaints || [], notebookUnlocked: this.notebookUnlocked, diary: this.diary, seasonStats: this.seasonStats, coachNotes: this.coachNotes, cheats: this.cheats,
         budget: this.budget, rep: this.rep, duties: this.duties, captaincy: this.captaincy, today: this.today, week: this.week || null, away: this.away || null, worldEvent: this.worldEvent || null, worldLast: this.worldLast || null, worldSalt: this.worldSalt || null, ledger: this.ledger || {}, fees: this.fees || null, cohesion: this.cohesion ?? COH.START, stats: this.stats || {}, newsSeen: this.newsSeen || {}, excuseLog: this.excuseLog || [], fines: this.fines || [], gkByHand: this.gkByHand || null, expelled: this.expelled || [], bonds: this.bonds || null, bondMeta: this.bondMeta || null,
         coach: this.coach || null, tut: this.tut || null, poster: this.poster || null, intro: this.intro || null,   // v3.30
+        camp: this.camp || null,   // v3.31
         pendingEvent: this.pendingEvent, eventLog: this.eventLog, eventQueue: this.eventQueue,
       }));
     } catch (e) { /* storage unavailable: play in memory */ }
@@ -8044,7 +8386,8 @@ class GameState {
       if (GameState.PRE_SQUAD.includes(d.phase) && Array.isArray(d.pool) && d.draft) {   // v3.1: reload in the middle of the Yard Match (v3.30: or the story / the wait)
         this.newAcademy();
         this.globalPlayers = d.pool.map(p => new Player({ ...p, tags: [] }));
-        this.draft = { pool: d.draft.pool.filter(id => this.globalPlayers.some(p => p.id === id)), signed: (d.draft.signed || []).filter(id => d.draft.pool.includes(id)), twins: d.draft.twins || {} };
+        this.draft = { pool: d.draft.pool.filter(id => this.globalPlayers.some(p => p.id === id)), signed: (d.draft.signed || []).filter(id => d.draft.pool.includes(id)), twins: d.draft.twins || {},
+          ...(d.draft.camp && Array.isArray(d.draft.camp.arrive) ? { camp: d.draft.camp } : {}) };   // v3.31: the arrival plan (the same kids after a reload)
         if (d.v >= 4 && d.league && d.calendar) {   // v3.30: the saved league and calendar (the trial day, 3 friendlies; a v3.29 draft keeps its 4)
           this.league = new League(d.league, new Set());
           this.calendar = d.calendar;
@@ -8052,6 +8395,7 @@ class GameState {
           this.away = Array.isArray(d.away) ? d.away : null;
         }
         this.phase = d.phase;
+        if (this.phase === 'arrival') this.enterArrival();   // v3.31 (draws the plan if an older save had none)
         this.intro = d.phase === 'intro' ? (d.intro && typeof d.intro === 'object' ? d.intro : { step: 'coach' }) : null;
         this.coach = d.coach && d.coach.first ? d.coach : null;
         this.tut = GameState.validTut(d.tut) || (d.phase === 'intro' ? null : GameState.legacyTut());   // a v3.29 draft save: no hints
@@ -8134,6 +8478,7 @@ class GameState {
       this.tut = GameState.validTut(d.tut) || GameState.legacyTut();
       this.poster = d.poster && Array.isArray(d.poster.places) ? d.poster : null;
       this.intro = null;
+      this.camp = d.camp && typeof d.camp === 'object' && Array.isArray(d.camp.games) && d.calendar?.start ? { news: [], cut: [], late: [], order: [], arrived: {}, gems: {}, ...d.camp } : null;   // v3.31 (in-season saves: none)
       this.save();
       return true;
     } catch (e) { return false; }
@@ -8362,8 +8707,8 @@ const BondsMixin = {
   /** No bond ≥ 20 and at least one ≤ −20. */
   isLoner(p) { const l = this.bondsOf(p.id); return !l.some(x => x.v >= 20) && l.some(x => x.v <= -20); },
   /** A kid leaves (expel / the scout / "misses his brother"): best mates are upset, the twin may follow. */
-  bondLeave(p, date = this.calendar?.date) {
-    for (const x of this.bondsOf(p.id)) if (x.v >= 60 && !areTwins(p, this.player(x.id))) { const q = this.player(x.id); q.dyn.morale = clamp(q.dyn.morale + BOND.FRIEND_LEAVES, 0, 100); }
+  bondLeave(p, date = this.calendar?.date, mates = true) {   // v3.31: mates = false — the camp cut / registration (own rules)
+    if (mates) for (const x of this.bondsOf(p.id)) if (x.v >= 60 && !areTwins(p, this.player(x.id))) { const q = this.player(x.id); q.dyn.morale = clamp(q.dyn.morale + BOND.FRIEND_LEAVES, 0, 100); }
     for (const k of Object.keys(this.bonds || {})) if (k.split('|').includes(p.id)) delete this.bonds[k];
   },
 
@@ -9105,7 +9450,7 @@ Object.assign(GameState.prototype, ClashMixin);
    routine, one seeded diary line a day) → 'draft' on the trial Saturday (calendar.trial, 21 Aug 2004) → 'calendar'.
    World generation and the Math.random order are untouched: the map re-draws the trial pool from a seeded stream only.
    ========================================================= */
-GameState.PRE_SQUAD = ['intro', 'wait', 'draft'];
+GameState.PRE_SQUAD = ['intro', 'wait', 'draft', 'arrival'];   // v3.31: 'arrival' = the trial-day desk (the camp); 'draft' = a v3.30 save only
 /** ?nointro (or window.YAM_SKIP_INTRO): tests skip NEW_COACH, the intro, the notebook and the map → straight to the trial-day draft. */
 GameState.skipIntro = () => typeof window !== 'undefined' && (!!window.YAM_SKIP_INTRO || /[?&]nointro\b/.test(window.location?.search || ''));
 GameState.freshTut = (mode = 'newbie') => ({ mode: mode === 'veteran' ? 'veteran' : 'newbie', seen: {}, rules: {}, unlocked: [], log: [] });
@@ -9174,7 +9519,7 @@ const StoryMixin = {
     return true;
   },
   /** 16–20 Aug: the day passes with no squad routine (no training, briefing, KASSA, events) — one seeded "waiting" line.
-      Returns false when the trial day has come (phase → 'draft'). */
+      Returns false when the trial day has come (phase → 'arrival', v3.31). */
   waitDay() {
     if (this.phase !== 'wait') return false;
     const date = this.calendar.date, trial = this.calendar.trial;
@@ -9184,22 +9529,427 @@ const StoryMixin = {
       this.addDiary({ date, key: 'wait.' + k, cls: 'ev' });
       this.calendar.date = isoAdd(date, 1);
     }
-    if (this.calendar.date >= trial) { this.calendar.date = trial; this.phase = 'draft'; }
+    if (this.calendar.date >= trial) { this.calendar.date = trial; this.enterArrival(); }   // v3.31: the camp arrival (was the draft)
     this.save();
     return this.phase === 'wait';
   },
-  /** ?nointro: coach "Test Coach", veteran (no hints), posters at the school + garages, the trial-day draft. */
+  /** ?nointro: coach "Test Coach", veteran (no hints), posters at the school + garages, the trial-day arrival (v3.31; was the draft). */
   skipToTrial() {
     this.coach = { first: 'Test', last: 'Coach' };
     this.tut = GameState.legacyTut();
     this.applyPoster(['school', 'garages']);
     this.calendar.date = this.calendar.trial;
-    this.phase = 'draft'; this.intro = null;
+    this.intro = null;
+    this.enterArrival();
   },
   coachName() { return this.coach ? `${this.coach.first} ${this.coach.last}` : ''; },
 };
 Object.defineProperty(GameState.prototype, 'noSquad', Object.getOwnPropertyDescriptor(StoryMixin, 'noSquad'));
 for (const k of Object.keys(StoryMixin)) if (k !== 'noSquad') GameState.prototype[k] = StoryMixin[k];
+/* =========================================================
+   v3.31 CAMP — recruitment through the preseason camp (game state). Spec: project doc claude/spec-v3.31-lager.md.
+   Sat 21 Aug (phase 'arrival'): CAMP.ARRIVE kids of the poster pool come to the desk in its seeded order (twin pair 1 together),
+   all of them join the squad at once; CAMP.LATE latecomers turn up at half-time of the first internal match.
+   Until the registration every preseason Saturday is an internal match "Bibs vs Shirts" (both sides our kids, the event stays a
+   'friendly' of the calendar, matchContext().intra). The coach cuts kids in person / by phone and registers CAMP.MIN–MAX of them.
+   state.camp = { open, arrived: { id: date }, order, late, lateDone, cut: [{ id, name, number, date, how, who, avg }],
+     registered: null | { date, ids }, deadline, games: [{ date, score, rows, pencil, late }], news: [], gems: { loud, quiet } }
+   No Math.random anywhere here: the arrivals, the gems, the latecomers and the phone calls are seeded.
+   ========================================================= */
+GameState.isGhost = p => !!p && typeof p.id === 'string' && p.id.startsWith('ghost');
+/** Where his "About me" points on the pitch (the internal-match split): GK (hands), DEF, MID or ATT; nothing → MID. */
+GameState.noteLine = p => {
+  const n = p?.yardNotes || (typeof DraftView !== 'undefined' ? DraftView.notes(p) : []);
+  if (n.includes('hands')) return 'GK';
+  for (const k of n) {
+    if (k === 'tackle' || k === 'strong') return 'DEF';
+    if (k === 'pass' || k === 'engine') return 'MID';
+    if (k === 'shot' || k === 'dribble' || k === 'pace') return 'ATT';
+  }
+  return 'MID';
+};
+GameState.median = list => { const a = [...list].sort((x, y) => x - y); return a.length ? (a.length % 2 ? a[(a.length - 1) / 2] : (a[a.length / 2 - 1] + a[a.length / 2]) / 2) : 0; };
+GameState.statDiff = (full, h1) => { const out = {}; for (const k of Object.keys(full || {})) out[k] = (full[k] || 0) - (h1?.[k] || 0); return out; };
+
+const CampMixin = {
+  /* ---------- the trial day ---------- */
+  /** Who comes on 21 Aug: { arrive: [CAMP.ARRIVE ids in desk order], late: [CAMP.LATE ids], gems: { loud, quiet }, raised }.
+      The poster pool's own seeded order; a twin of pair 1 who came brings his brother (the last non-twin stays at home);
+      the latecomers from the rest of the pool (seeded 'camp#' + world, no twins); then the two gems (see DESIGN.md "Camp"). */
+  campPlan() {
+    const w = this.globalPlayers, byId = id => w.find(p => p.id === id), pool = [...(this.draft?.pool || [])];
+    const twin = id => !!byId(id)?.twinId;
+    const arrive = pool.slice(0, CAMP.ARRIVE);
+    for (const id of [...arrive]) {
+      const t = byId(id)?.twinId;
+      if (!t || arrive.includes(t) || !pool.includes(t)) continue;
+      for (let i = arrive.length - 1; i >= 0; i--) if (!twin(arrive[i])) { arrive.splice(i, 1); break; }
+      arrive.splice(arrive.indexOf(id) + 1, 0, t);
+    }
+    const rest = pool.filter(id => !arrive.includes(id) && !twin(id)), r = seeded('camp#' + GameState.worldSeedOf(w));
+    const late = [];
+    while (late.length < CAMP.LATE && rest.length) late.push(rest.splice(Math.floor(r() * rest.length), 1)[0]);
+    // the gems: never highlighted. loud = the free agent with the best current fit and a middling growth room; quiet = a 13-year-old
+    // with a big room and average skills (the free agents' median overall). Not among the 18 → he takes the place of the last
+    // non-twin at the desk (not a latecomer: two gem latecomers every game would be a tell).
+    const free = w.filter(p => p.teamId === 'free_agent' && !p.twinId), room = p => p.psych.potential, fit = p => Math.max(...Object.values(roleFit(p)));
+    const loud = free.filter(p => room(p) >= CAMP.GEM.LOUD_ROOM[0] && room(p) <= CAMP.GEM.LOUD_ROOM[1]).sort((a, b) => fit(b) - fit(a) || (a.id < b.id ? -1 : 1))[0] || null;
+    const all = [...arrive, ...late];
+    const place = (id, keep) => {
+      if (all.includes(id)) return;
+      for (let i = arrive.length - 1; i >= 0; i--) if (!twin(all[i]) && !keep.includes(all[i])) { all[i] = id; return; }
+    };
+    if (loud) place(loud.id, []);
+    const med = GameState.median(free.map(p => p.overall)), near = (a, b) => Math.abs(a.overall - med) - Math.abs(b.overall - med) || (a.id < b.id ? -1 : 1);
+    const age13 = p => p && p !== loud && !p.twinId && p.bio.age === CAMP.GEM.QUIET_AGE;
+    let quiet = free.filter(p => age13(p) && room(p) >= CAMP.GEM.QUIET_ROOM[0]).sort(near)[0] || null, raised = null;
+    if (!quiet) {   // nobody like that in the world: one 13-year-old of the 18 (else of the free agents) gets the room
+      quiet = all.map(byId).filter(age13).sort(near)[0] || free.filter(age13).sort(near)[0] || null;
+      if (quiet) raised = quiet.id;
+    }
+    if (quiet) place(quiet.id, loud ? [loud.id] : []);
+    return { arrive: all.slice(0, arrive.length), late: all.slice(arrive.length), gems: { loud: loud?.id || null, quiet: quiet?.id || null }, raised };
+  },
+  /** The wait is over / ?nointro: phase 'arrival', the plan is drawn once and saved with the draft (a reload shows the same kids). */
+  enterArrival() {
+    this.phase = 'arrival';
+    if (!this.draft) return;
+    if (!this.draft.camp) {
+      this.draft.camp = this.campPlan();
+      const q = this.draft.camp.raised && this.globalPlayers.find(p => p.id === this.draft.camp.raised);
+      if (q) q.psych.potential = Math.max(q.psych.potential, CAMP.GEM.QUIET_RAISE);
+    }
+  },
+  /** The arrival kids in desk order (Player objects). */
+  campArrivals() { const c = this.draft?.camp; return c ? c.arrive.map(id => this.globalPlayers.find(p => p.id === id)).filter(Boolean) : []; },
+  /** [ ON THE PITCH ]: everyone who came joins the squad (shirts in arrival order, no tags, the tallest in goal), the yard notes
+      become clues, the bonds start; the internal match of the trial day (event fr0) starts at once (everyone is here). */
+  finishArrival() {
+    if (this.phase !== 'arrival' || !this.draft?.camp) return false;
+    const plan = this.draft.camp, date = this.calendar.date, byId = id => this.globalPlayers.find(p => p.id === id);
+    this.squad = plan.arrive.map((id, i) => { const p = byId(id); p.teamId = 'player_team'; p.number = i + 1; p.tag = null; p.refreshPortrait(); return p; });
+    const keeper = [...this.squad].sort((a, b) => b.bio.height - a.bio.height)[0];
+    this.lineup = [keeper.id, ...this.squad.filter(p => p !== keeper).slice(0, 10).map(p => p.id)];
+    for (const p of this.squad) { p.energy = 100; this.addYardClues(p, date); }
+    this.initBonds(date);
+    this.draftBondNotes(date);
+    this.camp = { open: true, arrived: Object.fromEntries(plan.arrive.map(id => [id, date])), order: [...plan.arrive, ...plan.late], late: [...plan.late],
+      lateDone: null, cut: [], registered: null, deadline: isoAdd(this.leagueStartDate(), -1), games: [], news: [], gems: { ...plan.gems } };
+    this.draft = null;
+    if (!this.calendar.events.some(e => e.id === 'fr0')) {   // the trial day's internal match (the calendar stays sorted by date)
+      this.calendar.events.push({ id: 'fr0', type: 'friendly', fr: 0, opp: null, date, done: false, intra: true });
+      this.calendar.events.sort((a, b) => a.date.localeCompare(b.date));
+    }
+    this.phase = 'matchday';
+    const d = this.dayState();
+    d.briefed = true;
+    d.locker = { done: true, revealed: true, absent: {}, checked: [], request: null, posRequest: null, capRequest: null };
+    this.addDiary({ date, key: 'camp.diary.arrive', vars: { n: this.squad.length }, cls: 'ev' });
+    this.save();
+    return true;
+  },
+  /** Half-time of the first internal match: the latecomers join the camp (shirts 17, 18, …). Returns the new kids. */
+  campLateJoin(mode) {
+    const c = this.camp;
+    if (!c || c.lateDone) return [];
+    const date = this.calendar.date, taken = new Set(this.squad.map(p => p.number)), out = [];
+    let n = 1;
+    for (const id of c.late) {
+      const p = this.globalPlayers.find(x => x.id === id);
+      if (!p || p.teamId !== 'free_agent') continue;
+      while (taken.has(n)) n++;
+      p.teamId = 'player_team'; p.number = n; taken.add(n); p.tag = null; p.refreshPortrait(); p.energy = 100;
+      this.squad.push(p); c.arrived[id] = date; out.push(p);
+      this.addYardClues(p, date);
+    }
+    if (out.length) {   // their yard / school / twin links (the same seeded table; nothing else changed on the trial day)
+      const keep = this.bonds || {};
+      this.initBonds(date);
+      const fresh = this.bonds;
+      this.bonds = keep;
+      for (const [k, e] of Object.entries(fresh)) if (!keep[k] && k.split('|').some(id => c.late.includes(id))) keep[k] = e;
+    }
+    c.lateDone = { date, mode };
+    this.addDiary({ date, key: mode === 'play' ? 'camp.late.play' : 'camp.late.watch', vars: { s: { list: out.map(p => ({ pid: p.id })) } }, cls: 'ev' });
+    this.save();
+    return out;
+  },
+
+  /* ---------- internal matches ---------- */
+  /** A preseason Saturday is an internal match until the season registration (fr0 on the trial day always). */
+  campIntra(ev) { return !!ev && ev.type === 'friendly' && (!!ev.intra || (!!this.camp?.open && !this.camp.registered)); },
+  /** Keeper candidate: tag GK, the yard note "hands", or he stood in goal in an internal match. */
+  campKeeperCand(p) {
+    if (!p) return false;
+    const notes = p.yardNotes || (typeof DraftView !== 'undefined' ? DraftView.notes(p) : []);
+    return p.tag === 'GK' || notes.includes('hands') || (this.camp?.games || []).some(g => g.rows.some(r => r.id === p.id && r.gk));
+  },
+  /** Formation slots for a side of `list.length` kids (list[0] in goal): outfield slots are dropped from the biggest line first
+      (DEF, MID, ATT on a tie, one forward kept); kids go to the slots their "About me" points to. → 11 ids or null (empty shirt). */
+  campSlots(list) {
+    const slots = this.slots(), keep = slots.map(() => true);
+    let cnt = slots.length;
+    while (cnt > list.length) {
+      const lines = ['DEF', 'MID', 'ATT'].map(l => ({ l, n: slots.filter((s, i) => keep[i] && s.line === l).length })).filter(x => x.n > (x.l === 'ATT' ? 1 : 0)).sort((a, b) => b.n - a.n);
+      if (!lines.length) break;
+      const i = slots.map((s, j) => j).reverse().find(j => keep[j] && slots[j].line === lines[0].l);
+      keep[i] = false; cnt--;
+    }
+    const res = slots.map(() => null), rest = list.slice(1);
+    res[0] = list[0]?.id || null;
+    for (const pass of [true, false]) slots.forEach((s, i) => {
+      if (!i || !keep[i] || res[i]) return;
+      const k = rest.findIndex(p => !pass || GameState.noteLine(p) === s.line);
+      if (k >= 0) res[i] = rest.splice(k, 1)[0].id;
+    });
+    return res;
+  },
+  /** The split for today's internal match: the kids present (locker), keepers by "hands" (else the tallest), the rest by the line
+      their "About me" points to, snake-drafted A B B A … → equal sides; an odd kid out sits. Short of 22 → empty shirts. */
+  campSplit(present) {
+    const kids = [...present].sort((a, b) => a.number - b.number), n = Math.min(11, Math.floor(kids.length / 2));
+    const gkScore = p => (p.tag === 'GK' ? 4 : 0) + (GameState.noteLine(p) === 'GK' ? 2 : 0) + ((this.camp?.games || []).some(g => g.rows.some(r => r.id === p.id && r.gk)) ? 1 : 0);
+    const gks = n ? [...kids].sort((a, b) => gkScore(b) - gkScore(a) || b.bio.height - a.bio.height || a.number - b.number).slice(0, 2) : [];
+    const li = { DEF: 0, MID: 1, ATT: 2, GK: 1 };
+    const out = kids.filter(p => !gks.includes(p)).sort((a, b) => li[GameState.noteLine(a)] - li[GameState.noteLine(b)] || b.bio.height - a.bio.height || a.number - b.number);
+    const A = gks[0] ? [gks[0]] : [], B = gks[1] ? [gks[1]] : [];
+    out.forEach((p, i) => ((i % 4 === 0 || i % 4 === 3) ? A : B).push(p));
+    const extra = [];
+    while (A.length > n) extra.push(A.pop());
+    while (B.length > n) extra.push(B.pop());
+    return { sides: [this.campSlots(A), this.campSlots(B)], extra: extra.map(p => p.id), n };
+  },
+  /** Today's internal match prep (dayState().camp): the split of the kids present, swaps used, pencil per half. Drawn (and kept for
+      the day) only after the locker roll call — before it a preview that is not stored (yesterday's absences may still stand).
+      Fewer than CAMP.MIN_SIDE a side → `cancelled`: no internal match today. */
+  campPrep() {
+    const d = this.dayState();
+    if (d.camp) return d.camp;
+    const lk = d.locker, present = this.squad.filter(p => p.available && !(lk?.absent || {})[p.id]);
+    const sp = this.campSplit(present);
+    const cp = { sides: sp.sides, extra: sp.extra, n: sp.n, swaps: 0, half: 1, pencil: { 1: [], 2: [] }, gk: sp.sides.map(x => x[0]).filter(Boolean), ...(sp.n < CAMP.MIN_SIDE ? { cancelled: true } : {}) };
+    if (!lk?.done) return cp;
+    d.camp = cp;
+    this.save();
+    return d.camp;
+  },
+  /** Too few kids for an internal match: the day closes without one (a diary line), nothing else happens. */
+  campCancelMatch() {
+    const ev = this.nextMatchEvent();
+    this.lastReport = { intra: true, cancelled: true, friendly: true, md: null, fr: ev?.fr ?? 0, opponent: CAMP.SIDES[1], venue: 'home', gf: 0, ga: 0, result: null, coh: null, events: [], ht: null, instant: true, talk: 'none', totals: [], poss: 50, motm: null, players: [] };
+    if (ev) ev.intra = true;
+    this.phase = 'post';
+    this.notebookUnlocked = false;
+    this.save();
+  },
+  /** Where a kid stands in the prep: { side, slot } (side 2 = sitting out) or null. */
+  campWhere(id, cp = this.dayState().camp) {
+    if (!cp) return null;
+    for (const s of [0, 1]) { const i = cp.sides[s].indexOf(id); if (i >= 0) return { side: s, slot: i }; }
+    return cp.extra.includes(id) ? { side: 2, slot: cp.extra.indexOf(id) } : null;
+  },
+  /** Swap two kids between the sides / positions (or with the kid sitting out). ≤ CAMP.SWAPS before kick-off and again at half-time. */
+  campSwap(a, b) {
+    const cp = this.dayState().camp;
+    if (!cp || a === b) return 'camp.swap.none';
+    if (cp.swaps >= CAMP.SWAPS) return 'camp.swap.limit';
+    const wa = this.campWhere(a, cp), wb = this.campWhere(b, cp);
+    if (!wa || !wb) return 'camp.swap.none';
+    const at = w => (w.side === 2 ? cp.extra : cp.sides[w.side]);
+    at(wa)[wa.slot] = b; at(wb)[wb.slot] = a;
+    cp.swaps++;
+    for (const s of [0, 1]) if (cp.sides[s][0] && !cp.gk.includes(cp.sides[s][0])) cp.gk.push(cp.sides[s][0]);
+    this.save();
+    return null;
+  },
+  /** Pencil: ≤ CAMP.PENCIL kids per half (Quick Sim: the pre-match pick covers the whole match). true = marked now. */
+  campPencil(id, half = this.dayState().camp?.half || 1) {
+    const cp = this.dayState().camp;
+    if (!cp || !this.player(id)) return false;
+    const l = cp.pencil[half] ||= [], i = l.indexOf(id);
+    if (i >= 0) { l.splice(i, 1); this.save(); return false; }
+    if (l.length >= CAMP.PENCIL) return false;
+    l.push(id); this.save();
+    return true;
+  },
+  /** The internal match is over: counters for everyone who played (camp.games), clues for the pencilled kids only, energy and
+      sharpness as after a match, morale unchanged, knocks ≤ CAMP.KNOCK_DAYS, bonds +1 for neighbours inside a side. */
+  campMatchEnd(eng, { instant = false } = {}) {
+    const c = this.camp, date = this.calendar.date, cp = this.dayState().camp || { pencil: { 1: [], 2: [] }, gk: [] }, ev = this.nextMatchEvent();
+    const [A, B] = eng.sides, real = id => !String(id).startsWith('ghost') && this.player(id);
+    const subIn = new Map(eng.subs.map(x => [x.in, x.minute])), subOut = new Map(eng.subs.map(x => [x.out, x.minute]));
+    const sideOf = id => (A.players.some(p => p.id === id) ? 0 : B.players.some(p => p.id === id) ? 1 : A.all.some(p => p.id === id) ? 0 : 1);
+    const ids = [...eng.everPlayed].filter(real);
+    const rows = ids.map(id => {
+      const st = { ...eng.stats.get(id) };
+      return { id, side: sideOf(id), min: (subOut.get(id) ?? 90) - (subIn.get(id) ?? 0), gk: cp.gk.includes(id) || eng.lineOf.get(id) === 'GK', ...st, rating: +matchRating(st).toFixed(1) };
+    });
+    const pen = instant ? [...new Set([...(cp.pencil[1] || []), ...(cp.pencil[2] || [])])] : null;
+    const p1 = instant ? pen : (cp.pencil[1] || []), p2 = instant ? pen : (cp.pencil[2] || []);
+    const used = new Set(), marked = [...new Set([...p1, ...p2])].filter(id => ids.includes(id));
+    for (const id of marked) {
+      const p = this.player(id), full = eng.stats.get(id), h1 = eng.htStats?.get(id) || MatchEngine.blankStats();
+      const st = p1.includes(id) && p2.includes(id) ? full : p1.includes(id) ? h1 : GameState.statDiff(full, h1);
+      this.addClue(p, rollClue(p, { date, source: 'camp', ref: date, stats: st, used }));
+    }
+    c.games.push({ date, score: [A.score, B.score], rows, pencil: marked, late: c.lateDone?.date === date ? c.lateDone.mode : null });
+    this.applyLiveFatigue(eng);
+    for (const p of this.squad) {
+      const played = eng.everPlayed.has(p.id);
+      const sh = !played ? SHARPNESS.UNUSED : subIn.has(p.id) || eng.subbedOff.has(p.id) ? SHARPNESS.SUB : SHARPNESS.PLAYED;
+      p.dyn.sharpness = clamp(p.dyn.sharpness + sh, 0, 100);
+    }
+    for (const side of eng.sides) for (const p of side.all) {
+      const own = real(p.id) && this.player(p.id); if (!own) continue;
+      if (eng.st(p).red) this.addDiary({ date, key: 'sus.redFr', vars: { k: { pid: own.id } }, cls: 'ev' });
+      if (eng.injured.has(p.id) && Math.random() < EVENTS_CFG.KNOCK_TO_INJURY) {
+        own.injuryDays = Math.max(own.injuryDays, Math.min(CAMP.KNOCK_DAYS, this.capInjury(rnd(...EVENTS_CFG.KNOCK_DAYS), date)));
+        this.addDiary({ date, key: 'inj.match', vars: { k: { pid: own.id }, d: own.injuryDays }, cls: 'ev' });
+      }
+    }
+    if (this.bonds) for (const side of eng.sides) {   // neighbours inside a side, like a training
+      const lineup = side.entries.map(e => e.p.id);
+      for (const [i, j] of bondNeighbours(side.formation)) { const a = lineup[i], b = lineup[j];
+        if (real(a) && real(b) && eng.everPlayed.has(a) && eng.everPlayed.has(b)) this.addBond(a, b, BOND.TRAIN, null, date); }
+    }
+    this.lastReport = { intra: true, friendly: true, md: null, fr: ev?.fr ?? 0, opponent: CAMP.SIDES[1], home: CAMP.SIDES[0], venue: 'home', gf: A.score, ga: B.score, result: null,
+      coh: null, events: eng.matchEvents.map(e => ({ ...e })), ht: eng.htScore || null, instant: !!eng.instant, talk: 'none',
+      totals: [eng.teamTotals(0), eng.teamTotals(1)].map(t => ({ shots: t.shots, onTarget: t.onTarget, passOk: t.passOk, passFail: t.passFail, yellow: t.yellow, red: t.red })),
+      poss: Math.round(eng.possTicks[0] / ((eng.possTicks[0] + eng.possTicks[1]) || 1) * 100), motm: null, players: [] };
+    if (ev) ev.intra = true;
+    this.phase = 'post';
+    this.notebookUnlocked = false;
+    this.save();
+    return c.games[c.games.length - 1];
+  },
+  /** "In camp: N matches, average rating". */
+  campAvg(id) {
+    const rows = (this.camp?.games || []).flatMap(g => g.rows.filter(r => r.id === id));
+    return { n: rows.length, avg: rows.length ? +(rows.reduce((a, r) => a + r.rating, 0) / rows.length).toFixed(1) : null };
+  },
+
+  /* ---------- the cut: "Don't come any more" ---------- */
+  /** Is he here today: in today's locker room (training / match) or he played today's internal match. */
+  campHere(id, date = this.calendar.date) {
+    if (!this.camp?.open || !this.player(id)) return false;
+    const lk = this.today?.date === date ? this.today.locker : null;
+    if (lk && !lk.absent[id] && this.player(id).available) return true;
+    return this.camp.games.some(g => g.date === date && g.rows.some(r => r.id === id));
+  },
+  /** Why he can't be cut (i18n key) or null: not in the camp, fewer than CAMP.MIN would remain, no keeper candidate would remain;
+      in person only if he is here today. */
+  campCutBlock(id, how = null) {
+    const p = this.player(id);
+    if (!this.camp?.open || !p) return 'camp.cutNo.gone';
+    if (this.squad.length - 1 < CAMP.MIN) return 'camp.cutNo.size';
+    if (!this.squad.some(q => q !== p && this.campKeeperCand(q))) return 'camp.cutNo.gk';
+    if (how === 'person' && !this.campHere(id)) return 'camp.cutNo.away';
+    return null;
+  },
+  campReaction(p) { const R = CAMP.REACT; return p.psych.composure >= R.ACCEPT_COMPOSURE ? 'accept' : p.psych.passion >= R.ARGUE_PASSION && p.psych.discipline <= R.ARGUE_DISC ? 'argue' : 'upset'; },
+  campCaller(p, date = this.calendar.date) { const x = seeded(date + '#call#' + p.id)(); return x < CAMP.CALL.kid ? 'kid' : x < CAMP.CALL.kid + CAMP.CALL.mum ? 'mum' : 'dad'; },
+  campFriends(p) { return this.squad.filter(q => q !== p && this.bondV(p.id, q.id) >= CAMP.FRIEND); },
+  /** The cut itself (0 AP). how = 'person' | 'phone'. Returns what the UI shows: { id, how, name, react, other | who, line, twin, twinStays }. */
+  campCut(id, how) {
+    if (this.campCutBlock(id, how)) return null;
+    const p = this.player(id), date = this.calendar.date, out = { id, how, name: p.name };
+    if (how === 'person') {
+      out.react = this.campReaction(p);
+      const others = this.squad.filter(q => q !== p).sort((a, b) => a.number - b.number);
+      out.other = others[Math.floor(seeded(date + '#cutother#' + id)() * others.length)]?.name || null;   // "I'm no worse than {b}!"
+      for (const q of this.campFriends(p)) if (this.campHere(q.id)) q.dyn.morale = clamp(q.dyn.morale + CAMP.HERE_MORALE, 0, 100);
+      this.addRep('squad', CAMP.SQUAD);
+    } else {
+      out.who = this.campCaller(p, date);
+      const poor = p.wealth === 'poor';
+      out.line = out.who === 'kid' ? 'kid' : poor ? 'market' : out.who === 'mum' ? 'waited' : 'section';
+      const d = out.who === 'kid' ? CAMP.PARENTS.kid : poor ? CAMP.PARENTS.poor : CAMP.PARENTS.parent;
+      if (d) this.addRep('parents', d);
+      const fr = this.campFriends(p).map(q => q.id);
+      if (fr.length) this.camp.news.push({ id, name: p.name, due: isoAdd(date, 1), friends: fr });
+    }
+    const tw = p.twinId && this.player(p.twinId);
+    this.campDrop(p, how, out.who || null);
+    this.addDiary({ date, key: how === 'person' ? 'camp.cutd.person' : 'camp.cutd.phone', vars: { k: { name: p.name } }, cls: 'ev' });
+    if (tw) {   // v3.25 shared fate: his brother goes with him (50 %), else takes it hard — never below CAMP.MIN or without a keeper
+      if (seeded('twinleave#' + id + '#' + date)() < (this.twinLeaveForce ?? TWINS.LEAVE_P) && !this.campCutBlock(tw.id)) {
+        this.campDrop(tw, 'twin', null); out.twin = tw.id;
+        this.addDiary({ date, key: 'camp.cutd.twin', vars: { k: { name: tw.name } }, cls: 'ev' });
+      } else { tw.dyn.morale = clamp(tw.dyn.morale + TWINS.LEAVE_MORALE, 0, 100); out.twinStays = tw.id; }
+    }
+    this.save();
+    return out;
+  },
+  /** Out of the camp → a free agent of the world (not the v2.9 expel: no Parents −10 / Squad −5, no expel list). */
+  campDrop(p, how, who) {
+    const avg = this.campAvg(p.id);
+    this.removeFromSquad(p, 'free_agent', { mates: false });
+    if (this.today?.camp && this.phase === 'matchday') delete this.today.camp;   // before kick-off: today's split is drawn again (never during a live match)
+    this.camp.cut.push({ id: p.id, name: p.name, number: p.number, date: this.calendar.date, how, who, avg });
+  },
+  /** The morning after a phone cut: his friends heard (morale −2, a line for the briefing). Called from the daily hook. */
+  campDaily(date) {
+    const c = this.camp;
+    if (!c?.news?.length) return;
+    const due = isoAdd(date, 1);
+    for (const n of c.news.filter(x => x.due <= due)) {
+      const fr = n.friends.map(id => this.player(id)).filter(Boolean);
+      for (const q of fr) q.dyn.morale = clamp(q.dyn.morale + CAMP.NEWS_MORALE, 0, 100);
+      if (fr[0]) this.addDiary({ date: n.due, key: 'camp.news', vars: { a: { pid: fr[0].id }, b: { name: n.name } }, cls: 'ev' });
+    }
+    c.news = c.news.filter(x => x.due > due);
+  },
+
+  /* ---------- the season registration ---------- */
+  campRegisterBlock(ids) {
+    if (!this.camp?.open) return 'camp.reg.no.closed';
+    const set = [...new Set(ids)].filter(id => this.player(id));
+    if (set.length < CAMP.MIN || set.length > CAMP.MAX) return 'camp.reg.no.size';
+    if (!set.some(id => this.campKeeperCand(this.player(id)))) return 'camp.reg.no.gk';
+    return null;
+  },
+  /** Final: the others leave as free agents (no Parents penalty; their friends who stay: morale −2), the remaining Saturdays are
+      friendlies, the league and the table open. */
+  campRegister(ids) {
+    if (this.campRegisterBlock(ids)) return false;
+    const date = this.calendar.date, keep = new Set(ids.filter(id => this.player(id))), leave = this.squad.filter(p => !keep.has(p.id));
+    const sad = new Set();
+    for (const p of leave) for (const q of this.campFriends(p)) if (keep.has(q.id)) sad.add(q);
+    for (const p of leave) this.campDrop(p, 'reg', null);
+    for (const q of sad) q.dyn.morale = clamp(q.dyn.morale + CAMP.REG_MORALE, 0, 100);
+    this.camp.registered = { date, ids: [...keep] };
+    this.camp.open = false;
+    this.camp.news = [];
+    if (this.today?.camp) delete this.today.camp;
+    const gone = this.lineup.some(id => !this.player(id));
+    if (gone || new Set(this.lineup).size !== this.lineup.length) this.lineup = this.squad.slice(0, 11).map(p => p.id);
+    this.addDiary({ date, key: 'camp.reg.diary', vars: { n: keep.size, m: leave.length }, cls: 'hl' });
+    this.save();
+    return true;
+  },
+  /** Fri before matchday 1: the registration is a blocker of the day (it can't be skipped). */
+  campDeadlineDue(date = this.calendar?.date) { return !!this.camp?.open && !!date && date >= this.camp.deadline; },
+  /** Cut kids who can come back (still free agents), the best average rating first. */
+  campReturnable() {
+    return (this.camp?.cut || []).filter(x => x.how !== 'reg' && this.globalPlayers.some(p => p.id === x.id && p.teamId === 'free_agent'))
+      .sort((a, b) => (b.avg?.avg ?? 0) - (a.avg?.avg ?? 0) || a.number - b.number);
+  },
+  /** At the deadline with fewer than CAMP.MIN in the camp: bring a cut kid back, no penalty. */
+  campReturn(id) {
+    if (!this.campDeadlineDue() || this.squad.length >= CAMP.MIN) return false;
+    const x = this.campReturnable().find(r => r.id === id), p = x && this.globalPlayers.find(q => q.id === id);
+    if (!p) return false;
+    const taken = new Set(this.squad.map(q => q.number));
+    let n = p.number || 1; while (taken.has(n)) n++;
+    p.teamId = 'player_team'; p.number = n; p.energy = 100;
+    this.squad.push(p);
+    this.camp.cut = this.camp.cut.filter(r => r !== x);
+    this.addDiary({ date: this.calendar.date, key: 'camp.back', vars: { k: { pid: p.id } }, cls: 'ev' });
+    this.save();
+    return true;
+  },
+};
+for (const k of Object.keys(CampMixin)) GameState.prototype[k] = CampMixin[k];
 /* =========================================================
    MATCH ENGINE
    Zones are relative to the team in possession:
@@ -9219,11 +9969,12 @@ class MatchEngine {
     this.lineOf = new Map();
     for (const s of this.sides) for (const e of s.entries) { this.stats.set(e.p.id, MatchEngine.blankStats()); this.lineOf.set(e.p.id, e.line); }
     // v3.3: `tired` is only a report flag now (started under 50%); the maths uses fatigueMult(live energy) in eff()
-    this.tired = new Set(home.players.filter(p => (p.energy ?? 100) < ENERGY.TIRED).map(p => p.id));
+    this.intra = !!opts.intra;   // v3.31: the camp's internal match — both sides are our kids (Bibs vs Shirts); no RNG added or moved otherwise
+    this.tired = new Set((this.intra ? [...home.players, ...away.players] : home.players).filter(p => (p.energy ?? 100) < ENERGY.TIRED).map(p => p.id));
     // LIVE energy (v1.1): every player drains 30–40% over 90 minutes; subs come on with their own energy
     this.energy = new Map(); this.drain = new Map();
     for (const s of this.sides) for (const e of s.entries) { this.energy.set(e.p.id, e.p.energy ?? 100); this.drain.set(e.p.id, MatchEngine.drainOf(e.p)); }
-    this.everPlayed = new Set(home.players.map(p => p.id));
+    this.everPlayed = new Set((this.intra ? [...home.players, ...away.players] : home.players).map(p => p.id));
     this.sentOff = new Set();   // v3.4: created BEFORE the empty shirts are added (it used to crash short-handed kick-offs)
     this.shouts = [{ min: 0, side: 0, shout: opts.mentality || 'balanced' }, { min: 0, side: 1, shout: opts.oppMentality || 'balanced' }];
     this.trace = [];            // v3.4 match log: every headline duel with all its terms (see rs() / tr())
@@ -9574,13 +10325,13 @@ class MatchEngine {
     this.notify();
   }
   /** Instant simulation: from kick-off (or from the current minute, mid-match) to full time in one call. */
-  runInstant() {
+  runInstant({ untilHT = false } = {}) {   // v3.31: untilHT — stop at half-time (the camp's latecomers question), call again to finish
     if (this.finished) return this;
     this.instant = true;
     this.stop();
     this.begin();
     this.paused = false;
-    for (let guard = 0; !this.finished && guard < 1000; guard++) this.tick();   // 90 minutes + shot beats ≈ 110 ticks
+    for (let guard = 0; !this.finished && guard < 1000; guard++) { this.tick(); if (untilHT && this.htLogged) break; }   // 90 minutes + shot beats ≈ 110 ticks
     return this;
   }
   /** Render hook: every beat in visual mode, never in instant mode (onEnd still fires). */
@@ -9649,6 +10400,7 @@ class MatchEngine {
     }
     this.log('flavor', 'ht.rest', { n: ENERGY.HT_REST }, -1);
     this.htScore = this.sides.map(x => x.score);   // v2.1: for the summary timeline
+    if (this.intra) this.htStats = new Map([...this.stats].map(([k, v]) => [k, { ...v }]));   // v3.31: the pencil's first-half counters
     this.setEv({ kind: 'halftime' });
     if (this.instant) return;   // instant sim: same +4% rest, no pause
     this.pause();
@@ -9671,9 +10423,9 @@ class MatchEngine {
     for (const p of this.sides[0].all) if (p && this.everPlayed.has(p.id)) out.set(p.id, LINE_POS[this.lineOf.get(p.id)] || null);
     return out;
   }
-  substitute(outId, inP) {
+  substitute(outId, inP, sideIdx = 0) {   // v3.31: sideIdx 1 — the camp's latecomers come on for the Shirts too
     if (this.finished) return 'over';
-    const side = this.sides[0];
+    const side = this.sides[sideIdx];
     const idx = side.entries.findIndex(e => e.p.id === outId);
     if (idx < 0 || !inP) return 'pick';
     if (this.sentOff.has(outId)) return 'sentOff';
@@ -9699,8 +10451,27 @@ class MatchEngine {
     this.subs.push({ minute: this.minute, in: inP.id, out: outId });
     if (this.carrier === out) this.carrier = inP;
     if (this.pendingShot && this.pendingShot.shooter === out) this.pendingShot.shooter = inP;
-    this.log('coach', 'eng.sub', { a: inP, b: out }, 0);
+    this.log('coach', 'eng.sub', { a: inP, b: out }, sideIdx);
     this.hooks.onSub?.(out, inP);
+    this.notify();
+    return null;
+  }
+  /** v3.31 internal match, half-time: two kids on the pitch change places (between the sides or inside one) — not a substitution. */
+  intraSwap(idA, idB) {
+    if (!this.intra || this.finished || idA === idB) return 'pick';
+    const at = id => { for (const s of [0, 1]) { const i = this.sides[s].entries.findIndex(e => e.p.id === id); if (i >= 0) return { s, i }; } return null; };
+    const a = at(idA), b = at(idB);
+    if (!a || !b || this.sentOff.has(idA) || this.sentOff.has(idB)) return 'pick';
+    const pa = this.sides[a.s].entries[a.i].p, pb = this.sides[b.s].entries[b.i].p;
+    this.sides[a.s].entries[a.i] = { ...this.sides[a.s].entries[a.i], p: pb };
+    this.sides[b.s].entries[b.i] = { ...this.sides[b.s].entries[b.i], p: pa };
+    for (const [w, to] of [[a, pb], [b, pa]]) {
+      const side = this.sides[w.s];
+      side.players = side.entries.map(e => e.p);   // players keep the slot order (as after a substitution)
+      if (!side.all.includes(to)) side.all.push(to);
+      this.lineOf.set(to.id, side.entries[w.i].line);
+    }
+    if (this.carrier === pa) this.carrier = pb; else if (this.carrier === pb) this.carrier = pa;
     this.notify();
     return null;
   }
@@ -10063,8 +10834,24 @@ class RadarView {
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.30';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.31';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.31', name: { en: 'Camp', ru: 'Лагерь' },
+    en: [
+      'Trial day is now a preseason camp instead of a draft. On 21 August the kids come to the desk one by one (face, age, height, weight, "About me"), and everyone who came joins the camp. Two latecomers turn up at half-time of the first game.',
+      'Until you register the team, every preseason Saturday is an internal match: Bibs vs Shirts, our kids on both sides. Swap up to three kids before kick-off and at half-time. The pencil marks up to three kids per half, and each of them gets a clue from that match. Everyone gets the counters in the results table.',
+      '"Don\'t come any more" (no AP) in a kid\'s profile. Say it to his face if he is here today, or phone his home any day: he, his mum or his dad may pick up, and it goes differently. You can\'t go below 12 or lose your last keeper.',
+      'Season registration: put 12–15 names on the board (Dashboard or Team). It is final: the others leave, the remaining Saturdays become friendlies, and the League opens. On Friday 17 September the window opens by itself.',
+      'The locker room fits 18 kids. Old in-season saves play as before; a v3.30 save still on the trial day keeps the old draft.',
+    ],
+    ru: [
+      'Просмотр теперь не драфт, а лагерь предсезонки. 21 августа дети подходят к столу по одному (лицо, возраст, рост, вес, «О себе»), и все пришедшие сразу в лагере. Ещё двое опаздывают к перерыву первого матча.',
+      'Пока заявка не подана, каждая суббота предсезонки — внутренний матч «Манишки против Футболок», с обеих сторон наши. До свистка и в перерыве можно сделать до трёх перестановок. Карандашом отмечаешь до трёх детей за тайм, и каждый из них получает зацепку по этому матчу. Таблица итогов со счётчиками — у всех.',
+      '«Больше не приходи» (0 ОД) в профиле ребёнка. Можно сказать в лицо, если он сегодня здесь, или в любой день позвонить домой: трубку возьмёт он сам, мама или папа, и разговор пойдёт по-разному. Меньше 12 детей или без последнего вратаря отсеять нельзя.',
+      'Заявка на сезон: впиши на доску 12–15 имён (Штаб или Команда). Это окончательно: остальные уйдут, оставшиеся субботы станут товарищескими, откроется Лига. В пятницу, 17 сентября, окно откроется само.',
+      'Раздевалка вмещает 18 детей. Старые сохранения в сезоне играют как раньше; сейв v3.30, оставшийся на дне просмотра, открывает старый драфт.',
+    ],
+  },
   { v: '3.30', name: { en: 'Inheritance', ru: 'Наследство' },
     en: [
       'A new game now starts with the story: NEW_COACH.EXE (your name, and whether you know football managers), a five-frame intro, your father\'s notebook and a map of the district.',
@@ -11461,13 +12248,14 @@ class Modal {
       el.type = 'button';
       el.className = 'btn' + (b.primary ? ' go' : '');
       el.innerHTML = b.label;
+      if (b.disabled) { el.disabled = true; if (b.title) el.title = b.title; }   // v3.31: a greyed option with its reason
       el.addEventListener('click', () => { this.close(); b.onClick?.(); });
       this.btnsEl.appendChild(el);
       if (b.primary) primary = el;
     }
     this.lastFocus = document.activeElement;
     this.layer.hidden = false;
-    (primary || this.btnsEl.firstChild).focus();
+    (primary && !primary.disabled ? primary : this.btnsEl.querySelector('button:not([disabled])') || this.btnsEl.firstChild).focus();
   }
   close() {
     if (!this.isOpen) return;
@@ -11643,6 +12431,7 @@ class ProfileCard {
     document.getElementById('pinfo-ok').addEventListener('click', () => this.close());
     document.getElementById('pinfo-office').addEventListener('click', () => this.ui.callIntoOffice(this.id));   // v2.5
     document.getElementById('pinfo-talk').addEventListener('click', () => this.ui.haveWord(this.id));   // v3.25: [ Have a word ] (1 AP)
+    document.getElementById('pinfo-cut').addEventListener('click', () => this.ui.campCutAsk(this.id));   // v3.31: "Don't come any more"
     this.body.addEventListener('click', e => {   // v3.0: coach's assignment (visual tag + exclusive duties)
       const t = e.target.closest('[data-postag]'), d = e.target.closest('[data-duty]');
       if (!t && !d) return;
@@ -11684,6 +12473,7 @@ class ProfileCard {
     if (!this.isOpen) return;
     this.layer.hidden = true;
     this.id = null;
+    this.ui.tutorial?.refresh('profile');   // v3.31
     if (this.lastFocus && document.contains(this.lastFocus)) this.lastFocus.focus();
   }
   /** Called on every engine update: cheap signature check, re-render only when something visible changed. */
@@ -11695,7 +12485,8 @@ class ProfileCard {
     const { p, own } = r, ui = this.ui, s = ui.state, eng = ui.engine;
     const live = eng?.stats.get(p.id) && !eng.finished ? eng.stats.get(p.id) : null;
     const energy = Math.round(eng?.energy?.get(p.id) ?? p.energy ?? 100);
-    const sig = [L.code, energy, JSON.stringify(live), own && JSON.stringify(s.seasonOf(p.id)), own && JSON.stringify(p.roles), own && p.flags.join(), s.budget, own && p.injuryDays, own && p.suspensionMatches, own && p.awayDays, s.ap, own && p.tag, own && JSON.stringify(s.duties), own && Math.round(p.dyn.morale), own && ui.officeBlock(p.id), own && JSON.stringify(p.bondNotes || []), own && ui.talkBlock(p.id), own && s.twinsKnown(p)].join('|');
+    const sig = [L.code, s.camp ? [s.squad.length, s.camp.games.length, s.camp.open, s.phase, s.today?.date].join() : '', energy,   // v3.31: + the camp
+       JSON.stringify(live), own && JSON.stringify(s.seasonOf(p.id)), own && JSON.stringify(p.roles), own && p.flags.join(), s.budget, own && p.injuryDays, own && p.suspensionMatches, own && p.awayDays, s.ap, own && p.tag, own && JSON.stringify(s.duties), own && Math.round(p.dyn.morale), own && ui.officeBlock(p.id), own && JSON.stringify(p.bondNotes || []), own && ui.talkBlock(p.id), own && s.twinsKnown(p)].join('|');
     if (sig === this.lastSig) return;
     this.lastSig = sig;
 
@@ -11748,6 +12539,7 @@ class ProfileCard {
           <dt>${L.t('pi.weight')}</dt><dd>${L.t('pi.kg', { n: p.bio.weight })}</dd>
 ${own ? '' : `          <dt>${L.t('pi.pos')}</dt><dd><span class="pos ${p.position}">${L.pos(p.position)}</span></dd>`}
           <dt>${L.t('pi.status')}</dt><dd>${where}</dd>
+          ${own && s.camp?.open ? (() => { const a = s.campAvg(p.id); return `<dt>${L.t('camp.pi.lbl')}</dt><dd><span class="camp-chip">${L.t('camp.chip')}</span> <small>${a.n ? L.t('camp.pi.games', { n: a.n, a: a.avg.toFixed(1) }) : L.t('camp.pi.none')}</small></dd>`; })() : ''}
           ${own && !p.available ? `<dt>${L.t('pi.avail')}</dt><dd class="pi-out">${ui.statusBadge(p)} ${esc(L.t('st.' + p.unavailableReason, { n: { inj: p.injuryDays, sus: p.suspensionMatches, home: p.awayDays }[p.unavailableReason] ?? '' }))}</dd>` : ''}
         </dl>
       </div>
@@ -11781,6 +12573,15 @@ ${own ? '' : `          <dt>${L.t('pi.pos')}</dt><dd><span class="pos ${p.positi
     tb.disabled = !!tblk;
     tb.innerHTML = tblk === 'btalk.cooldown' ? L.t('btalk.btnCd') : L.t('btalk.btn', { n: TALK.AP });
     tb.title = L.t(tblk || 'btalk.btnTip');
+    const cb = document.getElementById('pinfo-cut'), camp = own && !!s.camp?.open;   // v3.31: the camp cut (0 AP)
+    cb.hidden = !camp;
+    if (camp) {
+      const live = eng && !eng.finished, cblk = live ? 'camp.cutNo.live' : s.campCutBlock(p.id);
+      cb.disabled = !!cblk;
+      cb.innerHTML = L.t('camp.cut.btn');
+      cb.title = cblk ? L.t(cblk, { m: CAMP.MIN }) : L.t('camp.cut.btnTip');
+    }
+    this.ui.tutorial?.refresh('profile');
   }
 }
 /* =========================================================
@@ -11875,6 +12676,8 @@ class DebugConsole {
     for (const g of ['physical', 'technical', 'tactical', 'psych'])
       for (const k of ATTR_GROUPS[g]) add(g.toUpperCase(), short[k], p => p[g][k], 20, k);
     add('PSYCH', 'ROOM', p => p.psych.potential, 10, 'v3.12 growth room 1-10: points every skill can gain above its start (max 20)');
+    add('PSYCH', 'GEM', p => { const g = (typeof YAM !== 'undefined' && (YAM.game?.camp?.gems || YAM.game?.draft?.camp?.gems)) || {}; return g.loud === p.id ? 'loud' : g.quiet === p.id ? 'quiet' : '—'; }, null,
+      'v3.31 camp gems: loud (best current fit, growth room 4–6) / quiet (13, room 9–10, average skills) — seeded, never shown in the game');
     add('PSYCH', 'GAIN', p => Object.values(p.gains || {}).reduce((a, b) => a + b, 0), null, 'v3.12 total points gained in training');
     add('PSYCH', 'CAPT', p => L.t('dbg.cap.' + (p.captainTrait || 'normal')), null, 'v3.7 hidden captain trait: leader (rally +morale) / anxious (stress, may break down) / normal');
     add('PSYCH', 'LDR', p => p.leadership, 20, 'v3.8 hidden leadership 1-20 (≥14 leader, ≤7 anxious): armband reactions, captain initiatives, resignation');
@@ -13320,6 +14123,7 @@ class LockerRoom {
     const match = s.phase === 'matchday', ctx = match ? s.matchContext() : null;
     const squad = [...s.squad].sort((a, b) => a.number - b.number);
     const present = squad.filter(p => !lk.absent[p.id]).length;
+    this.grid.classList.toggle('many', squad.length >= CAMP.COMPACT_FROM);   // v3.31: the camp — compact lockers, 18 without scrolling
     this.grid.innerHTML = squad.map((p, i) => {
       const why = lk.absent[p.id], checked = lk.checked.includes(p.id), delay = reveal ? `style="animation-delay:${i * 70}ms"` : '';
       const plate = `<div class="lk-plate"><span class="lk-no">${p.number}</span>${this.ui.infoBtn(p)}<span class="pos ${p.position || 'none'}">${L.pos(p.position)}</span></div>`;   // v2.7: [i] / right-click → profile
@@ -13341,7 +14145,7 @@ class LockerRoom {
     }).join('');
     document.getElementById('lr-title').textContent = 'LOCKER_ROOM.EXE — ' + fmtDate(s.calendar.date, { weekday: 'long', day: 'numeric', month: 'short' });
     document.getElementById('lr-head').innerHTML = `
-      <span class="lr-kind ${match ? 'k-match' : 'k-training'}">${match ? L.t('lr.kindMatch', { o: esc(L.team(ctx?.opp.name || '')) }) : L.t('lr.kindTraining')}</span>
+      <span class="lr-kind ${match ? 'k-match' : 'k-training'}">${match ? (ctx?.intra ? L.t('lr.kindIntra') : L.t('lr.kindMatch', { o: esc(L.team(ctx?.opp.name || '')) })) : L.t('lr.kindTraining')}</span>
       <span class="lr-count${present < 11 ? ' low' : ''}">${L.t('lr.arrived', { n: present, t: squad.length })}</span>
       <span class="lr-ap" title="${esc(L.t('ap.tip'))}">${L.t('ap.left')} <b>${s.ap}/${this.ui.apTotal()}</b></span>`;   // v3.13: weekly wallet
     const came = !match && lk.came && s.player(lk.came.a) && s.player(lk.came.b) ? lk.came : null, warn = match ? s.lockerBondWarning() : null;   // v3.25
@@ -13399,6 +14203,7 @@ class LockerRoom {
     this.ui.prepareMatch();
     this.ui.renderAll();
     this.ui.show(s.phase === 'matchday' ? 'match' : 'dash');
+    if (s.phase === 'matchday' && s.matchContext()?.intra) this.ui.campMatch.open();   // v3.31: Bibs vs Shirts — the split first
   }
 }
 /* =========================================================
@@ -13488,7 +14293,7 @@ class MorningBriefing {
     if (this.report) return;   // v3.17: the training report is drawn once by openReport()
     const s = this.state, date = s.calendar.date, wx = MorningBriefing.weather(date), info = this.ui.dayInfo(date);
     const w = s.weekState(), plan = s.phase === 'calendar' && !w.confirmed;   // v3.13: Monday — PLANNER.EXE comes next
-    const kind = s.phase === 'matchday' ? (s.matchContext()?.friendly ? 'friendly' : 'match') : plan ? 'plan' : info.kind;   // v3.29: + a friendly
+    const kind = s.phase === 'matchday' ? (s.matchContext()?.intra ? 'intra' : s.matchContext()?.friendly ? 'friendly' : 'match') : plan ? 'plan' : info.kind === 'intra' ? 'intra' : info.kind;   // v3.29: + a friendly; v3.31: + the camp's internal match
     this.layer.dataset.wx = wx;
     document.getElementById('mb-date').textContent = fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     document.getElementById('mb-weather').innerHTML = `<span class="wx-ico wx-${wx}"></span>${L.t('wx.' + wx)}`;
@@ -13787,7 +14592,7 @@ class WeekPlanner {
       const cls = `pl-col${past ? ' past' : ''}${isToday ? ' now' : ''}${we ? ' we' : ''}`;
       if (s.matchOn(date) || !WEEK.PLAN_KEYS.includes(k)) {   // fixed days: the match / Sunday rest
         const ev = s.calendar.events.find(e => GameState.isGameEvent(e) && e.date === date), ctx = s.matchContext();
-        const label = ev ? L.t(ev.type === 'friendly' ? 'pl.friendly' : 'pl.match') + (ctx && ctx.ev.id === ev.id ? `<small>${esc(L.team(ctx.opp.name))}</small>` : '') : L.t('pl.rest');
+        const label = ev ? (s.campIntra(ev) ? L.t('pl.intra') : L.t(ev.type === 'friendly' ? 'pl.friendly' : 'pl.match') + (ctx && ctx.ev.id === ev.id ? `<small>${esc(L.team(ctx.opp.name))}</small>` : '')) : L.t('pl.rest');   // v3.31
         return `<div class="${cls} fixed${ev ? ' m' : ''}">${head}<div class="pl-fixed">${label}</div></div>`;
       }
       const cur = w.plan[k], editable = s.dayEditable(date), todayRegime = isToday && w.confirmed && cur;
@@ -14635,7 +15440,8 @@ class StoryFlow {
       else this.map.open(() => this.toWait());
       return;
     }
-    if (s.phase === 'draft') { ui.draft.open(); return; }
+    if (s.phase === 'draft') { ui.draft.open(); return; }   // a v3.30 save on the trial day: the old draft
+    if (s.phase === 'arrival') { ui.arrival.open(); return; }   // v3.31: the camp's trial-day desk
     if (s.phase === 'wait') { ui.renderAll(); ui.show('dash'); }
   }
   toWait() { const ui = this.ui; ui.calMonth = null; ui.renderAll(); ui.show('dash'); }
@@ -14648,7 +15454,8 @@ class StoryFlow {
    veteran sees only mode 'all'; legacy (old saves, ?nointro test games) sees none. UNLOCKS is declared, empty until v3.33.
    ========================================================= */
 class Tutorial {
-  static SCREENS = { dashboard: '#win-dash > .statusbar', map: '#dm-view .statusbar', draft: '.dr-status' };
+  static SCREENS = { dashboard: '#win-dash > .statusbar', map: '#dm-view .statusbar', draft: '.dr-status',
+    arrival: '.arr-status', campmatch: '#campm-layer .statusbar', profile: '#pinfo-layer .statusbar' };   // v3.31: the camp screens
   constructor(ui) {
     this.ui = ui; this.cur = {}; this.timers = {};
     for (const screen of Object.keys(Tutorial.SCREENS)) {
@@ -14711,7 +15518,309 @@ class Tutorial {
     const ui = this.ui, story = ui.story;
     if (screen === 'map') return !!story?.map.isOpen;
     if (screen === 'draft') return !!ui.draft?.isOpen;
-    return ui.view === 'dash' && !story?.isOpen && !ui.draft?.isOpen;
+    if (screen === 'arrival') return !!ui.arrival?.isOpen;   // v3.31
+    if (screen === 'campmatch') return !!ui.campMatch?.isOpen;
+    if (screen === 'profile') return !!ui.profile?.isOpen && !!ui.state.camp?.open && !!ui.state.player(ui.profile.id);
+    return ui.view === 'dash' && !story?.isOpen && !ui.draft?.isOpen && !ui.arrival?.isOpen;
+  }
+}
+/* =========================================================
+   v3.31 CAMP — the UI: TRIAL day arrival (trial-desk.webp), BIBS_VS_SHIRTS.EXE (the split, swaps, pencil, half-time,
+   the latecomers), the internal match results, "Don't come any more" (in person / by phone), the season registration
+   (roster-board.webp). The state lives in 05d-camp.js; the live match itself is the normal MATCHDAY screen (ctx.intra).
+   ========================================================= */
+/** One kid card at the trial desk: portrait, name, age, height, weight, "About me" (the v3.12 yard notes, 20 % untrue). */
+function campKidCard(ui, p, pool, cls = '') {
+  const s = ui.state, notes = DraftView.notes(p);
+  const mate = notes.length < YARD.MAX || notes[0] === 'quiet' ? s.draftYardMate(p, pool) : null;
+  const poolP = pool.map(id => s.globalPlayers.find(q => q.id === id)).filter(Boolean);
+  return `<div class="arr-card ${cls}" data-pid="${p.id}">
+    <span class="portrait arr-face">${p.portraitSvg}</span>
+    <div class="arr-name">${esc(L.name(p.name))}</div>
+    <dl class="arr-bio"><dt>${L.t('pi.age')}</dt><dd>${p.bio.age}</dd><dt>${L.t('pi.height')}</dt><dd>${L.t('pi.cm', { n: p.bio.height })}</dd>
+      <dt>${L.t('pi.weight')}</dt><dd>${L.t('pi.kg', { n: p.bio.weight })}</dd></dl>
+    <div class="arr-about">${L.t('camp.arr.about')}</div>
+    <ul class="arr-notes" title="${esc(L.t('draft.notesTip'))}">${notes.filter(k => !(mate && k === 'quiet')).map(k => `<li class="${k === 'quiet' ? 'quiet' : ''}">${esc(L.t('yard.' + k))}</li>`).join('')}${mate ? `<li class="yardmate">${esc(L.t('draft.yardMate', { y: L.t('yard.street.' + kidRoots(p).yard), k: squadName(mate, poolP) }))}</li>` : ''}</ul>
+  </div>`;
+}
+
+/* ---------- the trial-day desk ---------- */
+class ArrivalView {
+  constructor(ui) {
+    this.ui = ui;
+    this.layer = document.getElementById('arrival-view');
+    this.grid = document.getElementById('arr-grid');
+    this.shown = 0;
+    const art = document.getElementById('arr-art');
+    art.addEventListener('error', () => this.layer.classList.add('no-art'));   // a picture that fails → a plain desk
+    art.src = CAMP.IMG.DESK;
+    this.grid.addEventListener('click', () => this.revealAll());
+    document.getElementById('arr-go').addEventListener('click', () => this.go());
+  }
+  get isOpen() { return !this.layer.hidden; }
+  open() {
+    if (this.ui.state.phase !== 'arrival') return;
+    this.layer.hidden = false;
+    this.shown = 0;
+    this.render();
+    clearInterval(this.t);
+    const step = REDUCED_MOTION || this.ui.waitMs === 0 ? 0 : CAMP.CARD_MS;
+    if (!step) this.revealAll();
+    else this.t = setInterval(() => { this.shown++; this.render(); if (this.shown >= this.kids().length) clearInterval(this.t); }, step);
+    this.ui.tutorial.refresh('arrival');
+  }
+  close() { clearInterval(this.t); this.layer.hidden = true; this.ui.tutorial.refresh('arrival'); }
+  kids() { return this.ui.state.campArrivals(); }
+  revealAll() { clearInterval(this.t); this.shown = this.kids().length; this.render(); }
+  render() {
+    const s = this.ui.state, kids = this.kids(), n = Math.min(this.shown, kids.length), pool = s.draft?.pool || [];
+    this.layer.classList.toggle('compact', kids.length > CAMP.COMPACT_FROM - 1);
+    this.grid.innerHTML = kids.slice(0, n).map((p, i) => campKidCard(this.ui, p, pool, i === n - 1 && n < kids.length ? 'desk' : '')).join('')
+      + kids.slice(n).map(() => '<div class="arr-card empty"></div>').join('');
+    document.getElementById('arr-count').textContent = L.t('camp.arr.count', { n, t: kids.length });
+    const go = document.getElementById('arr-go'), all = n >= kids.length;
+    go.disabled = !all;
+    go.innerHTML = L.t('camp.arr.go');
+    document.getElementById('arr-status').textContent = L.t(all ? 'camp.arr.ready' : 'camp.arr.skip');
+  }
+  go() {
+    const ui = this.ui, s = ui.state;
+    if (this.shown < this.kids().length) { this.revealAll(); return; }
+    if (!s.finishArrival()) return;
+    this.close();
+    ui.cal.attach(s.calendar);
+    ui.calMonth = null;
+    ui.prepareMatch();
+    ui.renderAll();
+    ui.show('match');
+    ui.campMatch.open();
+  }
+}
+
+/* ---------- BIBS_VS_SHIRTS.EXE: the split before kick-off and at half-time ---------- */
+class CampMatchView {
+  constructor(ui) {
+    this.ui = ui;
+    this.layer = document.getElementById('campm-layer');
+    this.body = document.getElementById('campm-body');
+    this.sel = null;
+    this.body.addEventListener('click', e => {
+      const pen = e.target.closest('[data-pen]');
+      if (pen) { this.pencil(pen.dataset.pen); return; }
+      const row = e.target.closest('.cm-row[data-pid]');
+      if (row && !e.target.closest('[data-info]')) this.pick(row.dataset.pid);
+    });
+    document.getElementById('campm-go').addEventListener('click', () => this.go(false));
+    document.getElementById('campm-quick').addEventListener('click', () => this.go(true));
+  }
+  get isOpen() { return !this.layer.hidden; }
+  get ht() { const e = this.ui.engine; return !!(e && e.paused && !e.finished); }
+  open() {
+    const ui = this.ui, s = ui.state, ctx = s.matchContext();
+    if (!ctx?.intra || s.phase !== 'matchday') return;
+    if (!ui.engine && !s.dayState().locker?.done) { ui.locker.open(); return; }
+    if (ui.engine && !this.ht) return;
+    if (s.campPrep().cancelled) { ui.campCancelDay(); return; }
+    this.sel = null;
+    this.layer.hidden = false;
+    this.render();
+    ui.tutorial.refresh('campmatch');
+  }
+  close() { this.layer.hidden = true; this.sel = null; this.ui.tutorial.refresh('campmatch'); }
+  /** The ids on the pitch for a side (live engine at half-time, else today's split). */
+  sideIds(si) {
+    const e = this.ui.engine;
+    return e ? e.sides[si].entries.map(x => (GameState.isGhost(x.p) || e.sentOff.has(x.p.id) && !e.everPlayed.has(x.p.id) ? null : x.p.id)) : this.ui.state.dayState().camp.sides[si];
+  }
+  render() {
+    const ui = this.ui, s = ui.state, cp = s.dayState().camp || s.campPrep(), e = ui.engine, half = this.ht ? 2 : 1, slots = s.slots();
+    if (!cp) return;
+    const pen = cp.pencil[half] || [], energy = p => Math.round(e?.energy.get(p.id) ?? p.energy);
+    const row = (id, i, si) => {
+      const line = slots[i].line;
+      if (!id) return `<div class="cm-row empty"><span class="cm-line">${L.line(line)}</span><span class="cm-name">${L.t('camp.m.empty')}</span></div>`;
+      const p = s.player(id); if (!p) return '';
+      const on = pen.includes(id), en = energy(p);
+      return `<div class="cm-row${this.sel === id ? ' sel' : ''}${on ? ' pen' : ''}" data-pid="${id}" role="button" tabindex="0">
+        <span class="cm-line">${L.line(line)}</span><span class="num">${p.number}</span><span class="portrait sm">${p.portraitSvg}</span>
+        <span class="cm-name">${esc(squadName(p, s.squad))}${ui.infoBtn(p)}</span>
+        <span class="energy ${ui.energyClass(en)}"><i style="width:${en}%"></i><span>${en}%</span></span>
+        <button type="button" class="cm-pen${on ? ' on' : ''}" data-pen="${id}" aria-pressed="${on}" title="${esc(L.t('camp.m.penTip'))}">✎</button></div>`;
+    };
+    const col = si => `<div class="cm-side s${si}"><h3>${esc(L.team(CAMP.SIDES[si]))}</h3>${this.sideIds(si).map((id, i) => row(id, i, si)).join('')}</div>`;
+    const sitting = e ? s.squad.filter(p => !e.everPlayed.has(p.id) || e.subbedOff.has(p.id)) : (cp.extra || []).map(id => s.player(id)).filter(Boolean);
+    const watch = sitting.length ? `<div class="cm-out"><b>${L.t(e ? 'camp.m.watching' : 'camp.m.sitting')}</b> ${sitting.map(p => `<span class="cm-row mini${this.sel === p.id ? ' sel' : ''}" data-pid="${p.id}">${p.number}. ${esc(squadName(p, s.squad))}</span>`).join(' ')}</div>` : '';
+    this.body.innerHTML = `<div class="cm-bar"><span>${L.t(half === 2 ? 'camp.m.half2' : 'camp.m.half1')}</span>
+        <span class="cm-swaps">${L.t('camp.m.swaps', { n: CAMP.SWAPS - cp.swaps, m: CAMP.SWAPS })}</span>
+        <span class="cm-pens">✎ ${L.t('camp.m.pens', { n: pen.length, m: CAMP.PENCIL })}</span></div>
+      <div class="cm-cols">${col(0)}<div class="cm-vs">${e ? `${e.sides[0].score} : ${e.sides[1].score}` : 'vs'}</div>${col(1)}</div>${watch}
+      <p class="cm-help">${L.t(this.sel ? 'camp.m.helpSel' : 'camp.m.help')}</p>`;
+    document.getElementById('campm-title').textContent = 'BIBS_VS_SHIRTS.EXE — ' + fmtDate(s.calendar.date, { weekday: 'long', day: 'numeric', month: 'short' });
+    const go = document.getElementById('campm-go'), q = document.getElementById('campm-quick');
+    go.innerHTML = L.t(half === 2 ? 'camp.m.second' : 'camp.m.kick');
+    q.hidden = half === 2;
+    q.innerHTML = L.t('camp.m.quick');
+    document.getElementById('campm-status').textContent = L.t(half === 2 ? 'camp.m.statusHt' : 'camp.m.status');
+  }
+  pick(id) {
+    const s = this.ui.state, cp = s.dayState().camp, e = this.ui.engine;
+    if (!this.sel) { this.sel = id; this.render(); return; }
+    if (this.sel === id) { this.sel = null; this.render(); return; }
+    const a = this.sel; this.sel = null;
+    if (cp.swaps >= CAMP.SWAPS) { this.ui.alert(L.t('camp.swap.limit', { m: CAMP.SWAPS }), L.t('camp.m.title'), 'warn'); this.render(); return; }
+    if (e) {   // half-time: both on the pitch → they change places; a kid sitting out can't come in (no substitutions here)
+      const err = e.intraSwap(a, id);
+      if (err) { this.render(); return; }
+      cp.swaps++;
+      for (const si of [0, 1]) { const g = e.sides[si].entries[0].p.id; if (!cp.gk.includes(g)) cp.gk.push(g); }
+      s.save();
+    } else {
+      const err = s.campSwap(a, id);
+      if (err) this.ui.alert(L.t(err, { m: CAMP.SWAPS }), L.t('camp.m.title'), 'warn');
+    }
+    this.ui.prepareRadar();
+    this.render();
+  }
+  pencil(id) {
+    const s = this.ui.state, half = this.ht ? 2 : 1;
+    if (!s.campPencil(id, half) && !(s.dayState().camp.pencil[half] || []).includes(id) && (s.dayState().camp.pencil[half] || []).length >= CAMP.PENCIL)
+      this.ui.alert(L.t('camp.pen.full', { m: CAMP.PENCIL }), L.t('camp.m.title'), 'warn');
+    this.render();
+    this.ui.renderLiveRoster();
+  }
+  go(quick) {
+    const ui = this.ui, s = ui.state, cp = s.dayState().camp;
+    this.close();
+    if (this.ui.engine) { ui.resumeMatch(); return; }
+    cp.ready = true; cp.quick = !!quick;
+    s.save();
+    if (quick) { ui.onInstantSim(); return; }
+    if (!ui.createEngine()) return;
+    ui.engine.start();
+    ui.renderAll();
+  }
+}
+
+/* ---------- the internal match results: counters for everyone who played (no hidden skills) ---------- */
+class CampResultsView {
+  static COLS = ['num', 'name', 'side', 'min', 'pass', 'tackles', 'intercepts', 'drib', 'shots', 'goals', 'assists', 'saves', 'rating'];
+  constructor(ui) {
+    this.ui = ui;
+    this.layer = document.getElementById('campr-layer');
+    this.body = document.getElementById('campr-body');
+    this.sort = { k: 'rating', dir: -1 };
+    this.body.addEventListener('click', e => {
+      const th = e.target.closest('th[data-sort]');
+      if (!th) return;
+      const k = th.dataset.sort;
+      this.sort = { k, dir: this.sort.k === k ? -this.sort.dir : (k === 'name' || k === 'num' || k === 'side' ? 1 : -1) };
+      this.render();
+    });
+    document.getElementById('campr-go').addEventListener('click', () => { this.close(); this.ui.closeMatchday(); });
+  }
+  get isOpen() { return !this.layer.hidden; }
+  open(game = this.ui.state.camp?.games.at(-1)) { if (!game) return; this.game = game; this.layer.hidden = false; this.render(); }
+  close() { this.layer.hidden = true; }
+  val(r, k) {
+    const s = this.ui.state, p = s.player(r.id) || s.globalPlayers.find(x => x.id === r.id);
+    return { num: p?.number ?? 0, name: p ? squadName(p, s.squad.length ? s.squad : [p]) : '?',   // as shown in the row side: r.side, min: r.min, pass: r.passOk, tackles: r.tackles, intercepts: r.intercepts,
+      drib: r.dribbleOk, shots: r.shots, goals: r.goals, assists: r.assists, saves: r.saves, rating: r.rating }[k];
+  }
+  render() {
+    const s = this.ui.state, g = this.game, { k, dir } = this.sort;
+    const rows = [...g.rows].sort((a, b) => { const x = this.val(a, k), y = this.val(b, k); return (typeof x === 'string' ? x.localeCompare(y) : x - y) * dir || this.val(a, 'num') - this.val(b, 'num'); });
+    const head = CampResultsView.COLS.map(c => `<th data-sort="${c}" class="${c === k ? 'on ' + (dir > 0 ? 'up' : 'down') : ''}" title="${esc(L.t('camp.r.tip.' + c))}">${L.t('camp.r.' + c)}</th>`).join('');
+    const body = rows.map(r => {
+      const p = s.player(r.id) || s.globalPlayers.find(x => x.id === r.id), gone = !s.player(r.id);
+      return `<tr data-pid="${gone ? '' : r.id}" class="${gone ? 'gone' : ''}"><td class="c">${p?.number ?? ''}</td><td class="nm">${esc(p ? squadName(p, s.squad.length ? s.squad : [p]) : '?')}${g.pencil.includes(r.id) ? ' <span class="cr-pen" title="' + esc(L.t('camp.r.penTip')) + '">\u{1F3BD}</span>' : ''}${r.gk ? ' <small class="cr-gk">' + L.t('camp.r.gk') + '</small>' : ''}</td>
+        <td class="c side s${r.side}">${L.t('camp.r.side' + r.side)}</td><td class="c">${r.min}'</td><td class="c">${r.passOk}/${r.passFail}</td><td class="c">${r.tackles}</td><td class="c">${r.intercepts}</td>
+        <td class="c">${r.dribbleOk}/${r.dribbleFail}</td><td class="c">${r.shots} <small>(${r.onTarget})</small></td><td class="c">${r.goals}</td><td class="c">${r.assists}</td><td class="c">${r.saves}</td>
+        <td class="c rt">${r.rating.toFixed(1)}</td></tr>`;
+    }).join('');
+    this.body.innerHTML = `<div class="cr-score"><b>${esc(L.team(CAMP.SIDES[0]))}</b> ${g.score[0]} : ${g.score[1]} <b>${esc(L.team(CAMP.SIDES[1]))}</b></div>
+      <div class="cr-wrap sunken"><table class="grid cr-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+      <p class="cr-help">${L.t('camp.r.help')}</p>`;
+    document.getElementById('campr-title').textContent = L.t('camp.r.title') + ' — ' + fmtDate(g.date, { day: 'numeric', month: 'short' });
+  }
+}
+
+/* ---------- the season registration (roster-board.webp) ---------- */
+class CampRegisterView {
+  constructor(ui) {
+    this.ui = ui;
+    this.layer = document.getElementById('creg-layer');
+    this.picks = [];
+    const art = document.getElementById('creg-art');
+    art.addEventListener('error', () => this.layer.classList.add('no-art'));
+    art.src = CAMP.IMG.BOARD;
+    this.layer.addEventListener('click', e => {
+      const add = e.target.closest('[data-add]'), rm = e.target.closest('[data-rm]'), back = e.target.closest('[data-back]');
+      if (e.target.closest('[data-info]')) return;
+      if (add) this.toggle(add.dataset.add);
+      else if (rm) this.toggle(rm.dataset.rm);
+      else if (back) { if (this.ui.state.campReturn(back.dataset.back)) { this.ui.renderAll(); this.render(); } }
+    });
+    document.getElementById('creg-go').addEventListener('click', () => this.submit());
+    document.getElementById('creg-x').addEventListener('click', () => this.close());
+    document.addEventListener('keydown', e => {
+      if (!this.isOpen || e.key !== 'Escape' || this.ui.modal.isOpen) return;
+      e.preventDefault(); e.stopImmediatePropagation(); this.close();
+    }, true);
+  }
+  get isOpen() { return !this.layer.hidden; }
+  get forced() { return this.ui.state.campDeadlineDue(); }
+  open() {
+    const s = this.ui.state;
+    if (!s.camp?.open || this.ui.engine && !this.ui.engine.finished) return;
+    this.picks = this.picks.filter(id => s.player(id));
+    this.layer.hidden = false;
+    this.render();
+  }
+  close() { if (this.forced && this.ui.state.camp?.open) return; this.layer.hidden = true; }
+  toggle(id) {
+    const i = this.picks.indexOf(id);
+    if (i >= 0) this.picks.splice(i, 1); else if (this.picks.length < CAMP.MAX) this.picks.push(id);
+    this.render();
+  }
+  render() {
+    const ui = this.ui, s = ui.state, kids = [...s.squad].sort((a, b) => a.number - b.number);
+    const cl = p => (p.clues || []).filter(c => c.source === 'camp').length;
+    const left = kids.map(p => { const a = s.campAvg(p.id), on = this.picks.includes(p.id);
+      return `<div class="cg-row${on ? ' on' : ''}${s.campKeeperCand(p) ? ' gk' : ''}" data-add="${p.id}" role="button" tabindex="0"><span class="num">${p.number}</span><span class="portrait sm">${p.portraitSvg}</span>
+        <span class="cg-name">${esc(squadName(p, s.squad))}${ui.infoBtn(p)}</span><span class="cg-tag">${p.tag ? L.t('tag.pos.' + p.tag) : '—'}</span>
+        <span class="cg-n" title="${esc(L.t('camp.g.nTip'))}">${a.n}</span><span class="cg-avg" title="${esc(L.t('camp.g.avgTip'))}">${a.avg == null ? '—' : a.avg.toFixed(1)}</span>
+        <span class="cg-cl" title="${esc(L.t('camp.g.clTip'))}">${cl(p) ? '\u{1F3BD}' + cl(p) : ''}</span></div>`; }).join('');
+    const board = Array.from({ length: CAMP.MAX }, (_, i) => { const p = s.player(this.picks[i]);
+      return `<div class="cg-line${p ? ' set' : ''}"${p ? ` data-rm="${p.id}" role="button" tabindex="0"` : ''}><i>${i + 1}</i>${p ? `<b>${esc(L.name(p.name))}</b>` : ''}</div>`; }).join('');
+    const n = this.picks.length, blk = s.campRegisterBlock(this.picks), forced = this.forced;
+    const back = forced && s.squad.length < CAMP.MIN ? s.campReturnable() : [];
+    document.getElementById('creg-left').innerHTML = `<div class="cg-head"><span>#</span><span></span><span>${L.t('team.colName')}</span><span>${L.t('team.colRole')}</span><span>${L.t('camp.g.n')}</span><span>${L.t('camp.g.avg')}</span><span>\u{1F3BD}</span></div>${left}`
+      + (back.length ? `<div class="cg-back"><b>${L.t('camp.g.back')}</b>${back.map(x => `<button type="button" class="btn small" data-back="${x.id}">${esc(L.name(x.name))} · ${x.avg?.avg == null ? '—' : x.avg.avg.toFixed(1)}</button>`).join('')}</div>` : '');
+    document.getElementById('creg-board').innerHTML = board;
+    document.getElementById('creg-count').textContent = L.t('camp.g.count', { n, a: CAMP.MIN, b: CAMP.MAX });
+    document.getElementById('creg-count').classList.toggle('ok', !blk);
+    document.getElementById('creg-dead').hidden = !forced;
+    document.getElementById('creg-x').hidden = forced;
+    const go = document.getElementById('creg-go');
+    go.disabled = !!blk; go.innerHTML = L.t('camp.g.go');
+    document.getElementById('creg-status').textContent = blk ? L.t(blk + '.why', { a: CAMP.MIN, b: CAMP.MAX }) : L.t('camp.g.ready', { n });
+  }
+  submit() {
+    const ui = this.ui, s = ui.state;
+    if (s.campRegisterBlock(this.picks)) return;
+    ui.modal.show({ title: L.t('camp.g.title'), icon: 'warn', html: `<p>${esc(L.t('camp.g.confirm'))}</p>`, buttons: [
+      { label: L.t('camp.g.yes'), primary: true, onClick: () => this.commit() },
+      { label: L.t('squad.cancel') },
+    ] });
+  }
+  commit() {
+    const ui = this.ui, s = ui.state;
+    if (!s.campRegister(this.picks)) return;
+    this.picks = [];
+    this.layer.hidden = true;
+    ui.prepareMatch();
+    ui.renderAll();
+    ui.show('dash');
   }
 }
 /* =========================================================
@@ -14754,6 +15863,10 @@ class UIController {
     this.afterView = new AfterGameView(this);    // v3.20: AFTER_GAME.EXE (remarks after a loss, praise / listen after a draw)
     this.tutorial = new Tutorial(this);          // v3.30: margin notes (TUTORIAL_HINTS)
     this.story = new StoryFlow(this);            // v3.30: NEW_COACH.EXE → intro → father's notebook → district map → wait
+    this.arrival = new ArrivalView(this);        // v3.31 camp: the trial-day desk
+    this.campMatch = new CampMatchView(this);    // v3.31: BIBS_VS_SHIRTS.EXE (split, swaps, pencil, half-time)
+    this.campResults = new CampResultsView(this);   // v3.31: the internal match counters
+    this.campReg = new CampRegisterView(this);   // v3.31: the season registration
     this.state.onBudget = d => this.renderBudget(d);
     this.setupCalendar();
     this.bind();
@@ -14783,7 +15896,7 @@ class UIController {
     });
     cal.registerType('friendly', {   // v3.29: a preseason friendly — the same day flow as a league match, nothing in the table
       blocking: true,
-      label: ev => L.t('ev.friendly.label', { o: esc(L.team(this.state.league.team(ev.opp)?.name || '')) }),
+      label: ev => this.state.campIntra(ev) ? L.t('ev.intra.label') : L.t('ev.friendly.label', { o: esc(L.team(this.state.league.team(ev.opp)?.name || '')) }),   // v3.31: the camp's internal match
       onArrive: ev => this.onMatchdayArrived(ev),
     });
     // Future event types plug in here, e.g.:
@@ -14794,6 +15907,7 @@ class UIController {
       s.repDaily(date);   // v2.8: faction reputation (board grant on the 1st, parents on Sundays, squad drift)
       s.weekReview(date);   // v3.13: Sunday — empty gym / overloaded week
       s.worldDaily(date);   // v3.14: who was away at the school / city event
+      s.campDaily(date);   // v3.31: the morning after a phone cut his friends heard
       if (!r.training) return { key: 'cal.rest', vars: { n: ENERGY.DAILY_REST } };
       const ids = list => ({ list: list.map(p => ({ pid: p.id })) });
       if (r.improved.length) s.addDiary({ date, key: 'tr.improved', vars: { s: ids(r.improved) }, cls: 'tr' });
@@ -14824,10 +15938,13 @@ class UIController {
     this.renderCoach();
     if (this.state.noSquad) {   // v3.1: no squad yet (v3.30: the story, the wait, the trial-day draft)
       if (this.state.phase === 'draft') this.draft?.render();
+      if (this.state.phase === 'arrival' && this.arrival?.isOpen) this.arrival.render();   // v3.31
       if (this.state.phase === 'wait') this.renderWait();
+      this.renderCampButtons?.();
       this.renderReadme(); this.renderBudget?.(); this.syncLocks();
       return;
     }
+    this.renderCampButtons();   // v3.31: [ SEASON REGISTRATION ], body.camp-open (the League waits for the registration)
     this.renderLiveRoster(); this.renderAssistant(this.engine);
     this.renderDash();
     this.renderTeam();
@@ -14962,6 +16079,11 @@ class UIController {
     this.$('btn-instant').addEventListener('click', () => this.onInstantSim());   // v2.0
     this.$('btn-ver').addEventListener('click', () => this.show('readme'));
     this.$('btn-resume').addEventListener('click', () => this.resumeMatch());
+    this.$('radar').addEventListener('click', e => {   // v3.31: a token of an internal match → the pencil
+      const d = e.target.closest('.pl[data-pid]');
+      if (d && this.engine?.intra && !this.engine.finished) this.campPencilClick(d.dataset.pid);
+    });
+    for (const id of ['btn-camp-reg', 'btn-camp-reg2']) this.$(id)?.addEventListener('click', () => this.campReg.open());   // v3.31
     const lr = this.$('live-roster');
     lr.addEventListener('click', e => { const row = e.target.closest('.r-row'); if (row) this.onLiveRosterClick(row.dataset.id); });
     lr.addEventListener('keydown', e => {
@@ -15041,6 +16163,7 @@ class UIController {
     });
 
     document.querySelectorAll('[data-shout]').forEach(b => b.addEventListener('click', () => {
+      if (this.engine?.intra) return;   // v3.31: no shouts in an internal match
       this.mentality = b.dataset.shout;
       if (this.live) this.engine.setMentality(this.mentality);
       this.renderShouts();
@@ -15178,6 +16301,7 @@ class UIController {
   /* ---------- MATCH: live roster & substitutions (left column, v1.1) ---------- */
   renderLiveRoster() {
     const eng = this.engine, s = this.state;
+    if (s.matchContext()?.intra && (eng?.intra || s.phase === 'matchday')) { this.renderIntraRoster(); return; }   // v3.31: Bibs vs Shirts
     const onPitch = eng ? eng.sides[0].entries.map(e => e.p) : s.starters();
     const lines = eng ? eng.sides[0].entries.map(e => e.line) : s.slots().map(x => x.line);
     const onIds = onPitch.map(p => p.id);
@@ -15229,6 +16353,7 @@ class UIController {
 
   onLiveRosterClick(id) {
     const eng = this.engine, s = this.state;
+    if (eng?.intra || (!eng && s.matchContext()?.intra)) { this.campPencilClick(id); return; }   // v3.31: the pencil, no substitutions
     const row = this.$('live-roster').querySelector(`.r-row[data-id="${id}"]`);
     if (!row || row.classList.contains('disabled')) return;
     const isOn = x => eng ? eng.sides[0].entries.some(e => e.p.id === x) : s.isStarter(x);
@@ -15257,6 +16382,12 @@ class UIController {
   }
 
   onHalfTime(eng) {
+    if (eng.intra) {   // v3.31: the split window again (3 more swaps, a new pencil); the trial day: the latecomers first
+      const cp = this.state.dayState().camp; if (cp) { cp.half = 2; cp.swaps = 0; this.state.save(); }
+      this.renderMatchChrome(); this.renderLiveRoster();
+      if (this.campLatePending()) this.campLateAsk(() => this.campMatch.open()); else this.campMatch.open();
+      return;
+    }
     const [a, b] = eng.sides;
     this.$('ht-score').textContent = `${L.team(a.name).replace(' U-14', '')}  ${a.score} - ${b.score}  ${L.team(b.name)}`;
     this.$('ht-banner').hidden = false;
@@ -15272,6 +16403,7 @@ class UIController {
 
   /* ---------- MATCH: assistant coach (right column, v1.1) ---------- */
   assistantMessages(eng) {
+    if (eng?.intra || (!eng && this.state.matchContext?.()?.intra)) return [{ key: eng?.finished ? 'asst.ft' : 'camp.asst', pr: 10 }];   // v3.31: nothing to manage — watch
     if (!eng) return this.state.phase === 'matchday' ? [{ key: 'asst.pre', pr: 10 }] : [];
     if (eng.finished) return [{ key: 'asst.ft', pr: 10 }];
     const [us, them] = eng.sides;
@@ -15320,6 +16452,7 @@ class UIController {
     if (view === 'notes' && !this.notesAvail) { this.alert(L.t('dlg.nbLocked'), L.t('dlg.nbTitle'), 'warn'); return; }
     if (view === 'notes' && !this.notesOpen) this.nbTab = 'locker';   // v3.25: between matches the Notebook opens on "Locker room"
     if (view === 'match' && !this.matchOpen) { this.alert(L.t('dlg.noMatch'), L.t('nav.match'), 'warn'); return; }
+    if (view === 'table' && this.state.camp?.open) view = 'dash';   // v3.31: the League opens with the season registration
     this.view = view;
     const scenes = { dash: 'scene-office', team: 'scene-squad', match: 'scene-match', table: 'scene-table', notes: 'scene-notes', readme: 'scene-office' };
     // several views can share one backdrop (readme uses the office): compare by scene id, not by view name
@@ -15415,7 +16548,9 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
       const n = daysBetween(date, ev.date);
       const when = n <= 0 ? `<span class="today">${L.t('dash.today')}</span>` : n === 1 ? L.t('dash.tomorrow') : L.t('dash.inDays', { n });
       let sub = '', badge = emblemHTML(lg.team(0), 'lg');
-      if (ev.type === 'friendly' && ctx?.friendly && ctx.ev.id === ev.id) {   // v3.29
+      if (ev.type === 'friendly' && s.campIntra(ev)) {   // v3.31: the camp's internal match
+        sub = `<span class="tag t-intra">${L.t('camp.tag')}</span> ` + L.t('ev.intra.sub', { date: fmtDate(ev.date, { weekday: 'short', day: 'numeric', month: 'short' }) });
+      } else if (ev.type === 'friendly' && ctx?.friendly && ctx.ev.id === ev.id) {   // v3.29
         badge = emblemHTML(ctx.opp, 'lg');
         sub = `<span class="tag t-friendly">${L.t('fr.tag')}</span> ` + L.t('ev.friendly.sub', { date: fmtDate(ev.date, { weekday: 'short', day: 'numeric', month: 'short' }), f: ctx.opp.formation });
       } else if (ev.type === 'match' && ctx) {
@@ -15432,7 +16567,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     } else {
       this.$('next-event').innerHTML = `<div class="ne-row">${emblemHTML(lg.team(0), 'lg')}</div><div class="ev-title">${L.t('dash.none')}</div>`;
     }
-    this.$('cal-legend').innerHTML = [...(s.calendar.trial ? ['trial'] : []), ...(s.calendar.events.some(e => e.type === 'friendly') ? ['friendly'] : []), 'match', 'W', 'D', 'L', 'training', 'rest', 'today']
+    this.$('cal-legend').innerHTML = [...(s.calendar.trial ? ['trial'] : []), ...(s.calendar.events.some(e => s.campIntra(e)) ? ['intra'] : []), ...(s.calendar.events.some(e => e.type === 'friendly' && !s.campIntra(e)) ? ['friendly'] : []), 'match', 'W', 'D', 'L', 'training', 'rest', 'today']
       .map(k => `<li><i class="sw sw-${k}"></i>${L.t('cal.lg.' + k)}</li>`).join('');
 
     // club panel
@@ -15495,6 +16630,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
       if (lg.played(f)) { const gf = home ? f.hg : f.ag, ga = home ? f.ag : f.hg; res = { r: gf > ga ? 'W' : gf < ga ? 'L' : 'D', gf, ga }; }
       return { kind: 'match', ev, f, opp, venue: home ? 'home' : 'away', res };
     }
+    if (ev?.type === 'friendly' && s.campIntra(ev)) return { kind: 'intra', ev, trial: iso === s.calendar.trial };   // v3.31: Bibs vs Shirts (no result chip)
     if (ev?.type === 'friendly') return { kind: 'friendly', ev, opp: lg.team(ev.opp), venue: 'home', res: ev.res || null };   // v3.29 (the score only in the diary)
     if (iso === s.calendar.trial) return { kind: 'trial' };   // v3.30: the trial Saturday (circled in marker)
     if (s.noSquad) return { kind: 'off' };
@@ -15525,7 +16661,10 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
       const iso = `${ym}-${String(n).padStart(2, '0')}`, d = this.dayInfo(iso);
       const cls = ['cal-day', d.kind, iso === today ? 'today' : '', iso < today ? 'past' : '', d.res ? 'r-' + d.res.r : ''].filter(Boolean).join(' ');
       let body = '';
-      if (d.kind === 'friendly') {   // v3.29
+      if (d.kind === 'intra') {   // v3.31
+        body = `${d.trial ? '<svg class="cd-ring" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M10 55 C 6 22, 42 5, 64 10 S 98 38, 90 62 S 55 96, 32 90 S 2 68, 14 36"/></svg>' : ''}<div class="cd-ev"><span class="cd-tag t-intra">${L.t('cal.intra')}</span></div>
+          <div class="cd-opp">${esc(L.t('cal.intraSub'))}</div>`;
+      } else if (d.kind === 'friendly') {   // v3.29
         body = `<div class="cd-ev">${emblemHTML(d.opp, 'xs')}<span class="cd-tag t-friendly">${L.t('cal.fr')}</span></div>
           <div class="cd-opp">${esc(L.team(d.opp.name))}</div>`;
       } else if (d.kind === 'match') {
@@ -15546,6 +16685,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
 
   dayText(iso, d = this.dayInfo(iso)) {
     const when = fmtDate(iso, { weekday: 'short', day: 'numeric', month: 'short' });
+    if (d.kind === 'intra') return `${when}: ` + L.t('cal.info.intra');   // v3.31
     if (d.kind === 'friendly') return `${when}: ` + L.t('cal.info.friendly', { o: L.team(d.opp.name) });   // v3.29
     if (d.kind === 'trial') return `${when}: ` + L.t('cal.info.trial');   // v3.30
     if (d.kind === 'match') return `${when}: ` + L.t(d.res ? 'cal.info.played' : 'cal.info.match',
@@ -15601,6 +16741,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     }
     if (this.events.active) { this.events.open(); return; }   // a dilemma is still waiting for an answer
     const blk = this.dayBlockers()[0];
+    if (blk === 'register') { this.campReg.open(); return; }    // v3.31: the deadline — the season registration can't be skipped
     if (blk === 'kassa') { this.kassa.open(); return; }         // v3.15: KASSA.EXE at the month's first stop
     if (blk === 'briefing') { this.briefing.open(); return; }   // v2.8: START DAY → morning briefing
     if (blk === 'week') { this.planner.open(); return; }        // v3.13: PLANNER.EXE until the week is confirmed
@@ -15613,12 +16754,13 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   /** Is today a day the coach has to look at? (calendar phase only; match days stop through the calendar itself) */
   isStopDay() {
     const s = this.state;
-    return s.phase === 'calendar' && (!s.weekState().confirmed || s.isOurTraining(s.calendar.date));
+    return s.phase === 'calendar' && (!s.weekState().confirmed || s.isOurTraining(s.calendar.date) || s.campDeadlineDue());   // v3.31: the registration deadline
   }
   /** Mandatory tasks that block [ CONTINUE ] on a stop day: briefing → weekly plan → locker room. */
   dayBlockers() {
     const s = this.state, out = [];
     if (!this.isStopDay()) return out;
+    if (s.campDeadlineDue()) { out.push('register'); return out; }   // v3.31: Fri before matchday 1 — first of all
     if (!s.weekState().confirmed) { out.push('week'); return out; }   // v3.17: Monday — briefing + cash desk live inside PLANNER.EXE
     if (s.kassaDue()) { out.push('kassa'); return out; }   // v3.15: the month's first stop opens with the cash desk
     if (!s.dayState().briefed) { out.push('briefing'); return out; }   // v2.8: START DAY → morning briefing
@@ -15653,6 +16795,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   contAfter(date) {
     if (this.cal.nextEvent() && this.events.roll(date, { resume: false, cont: true })) { this.renderAll(); return false; }   // stop: an event
     if (!this.nextMorning()) return false;                                                 // stop: match day / season over
+    if (this.state.campDeadlineDue() && !this.autoPolicy) { this.renderAll(); this.campReg.open(); return false; }   // v3.31: the registration deadline
     if (this.isStopDay()) { this.renderAll(); this.briefing.open(); return false; }        // stop: plan / training
     return true;
   }
@@ -15719,11 +16862,19 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     if (s.phase === 'matchday') {
       this.modal.close();
       if (!s.dayState().locker?.done) { const lk = s.runLocker(false); lk.done = true; lk.revealed = true; }   // who turned up (no locker window)
+      if (s.matchContext()?.intra) {   // v3.31: the internal match — today's split as drawn, the pencil, Quick Sim
+        const cp = s.campPrep(); cp.ready = true; cp.quick = true;
+        this.policyPencil();
+        this.onInstantSim();
+        if (s.phase === 'post') this.policyPost();
+        return;
+      }
       if (['reference', 'greedy', 'overload', 'empty'].includes(this.autoPolicy)) s.oblKeepXI();   // v3.27: the coach keeps his word ("next to him" / "both start")
       this.onInstantSim();
       if (s.phase === 'post') this.policyPost();
       return;
     }
+    if (s.phase === 'calendar' && this.policyCampDue()) this.policyRegister();   // v3.31: the season registration
     if (s.phase === 'calendar') { this.policyTalk(); this.runCalendar(); }
   }
   /** v3.25: every policy but `first` has one talk a week (1 AP): "How do you get on with X?" about the pair with the worst known
@@ -15915,6 +17066,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
         for (const info of infos) this.state.addDiary({ date, ...info });
         this.autoPlan();   // v3.13: a new week on the way (Monday) gets the default plan before its routine runs
         if (this.cal.nextEvent() && this.events.roll(date)) this.cal.stop();
+        if (this.state.campDeadlineDue() || (this.autoPolicy && this.policyCampDue())) this.cal.stop();   // v3.31: the registration (deadline / a policy's Monday)
         if (this.autoPolicy) return;   // v3.21: policy runs draw and save at the stop only (test/policy.js speed)
         this.state.save();
         this.renderDash();
@@ -16074,7 +17226,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     s.phase = 'matchday';
     const ctx = s.matchContext();
     const vars = { md: ev.md, o: { team: ctx.opp.name }, v: L.t('venue.' + ctx.venue) };
-    s.addDiary({ date: ev.date, key: ctx.friendly ? 'cal.arriveFr' : 'cal.arrive', vars: { ...vars, v: { venue: ctx.venue } }, cls: 'hl' });   // v3.29: a friendly
+    s.addDiary({ date: ev.date, key: ctx.intra ? 'cal.arriveIntra' : ctx.friendly ? 'cal.arriveFr' : 'cal.arrive', vars: { ...vars, v: { venue: ctx.venue } }, cls: 'hl' });   // v3.29: a friendly; v3.31: an internal match
     s.xiAutoDiary(s.ensureAvailableXI(), ev.date);
     s.save();
     this.engine = null;
@@ -16113,7 +17265,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   showMatchdayDialog() {
     const s = this.state, ctx = s.matchContext(), ev = s.nextMatchEvent();
     if (!ctx || s.phase !== 'matchday') return;
-    this.alert(L.t(ctx.friendly ? 'dlg.friendly' : 'dlg.matchday', { md: ev.md, o: esc(L.team(ctx.opp.name)), v: L.t('venue.' + ctx.venue) }), L.t(ctx.friendly ? 'dlg.friendlyTitle' : 'dlg.matchdayTitle'), 'match', [
+    this.alert(L.t(ctx.intra ? 'dlg.intra' : ctx.friendly ? 'dlg.friendly' : 'dlg.matchday', { md: ev.md, o: esc(L.team(ctx.opp.name)), v: L.t('venue.' + ctx.venue) }), L.t(ctx.intra ? 'dlg.intraTitle' : ctx.friendly ? 'dlg.friendlyTitle' : 'dlg.matchdayTitle'), 'match', [
       { label: L.t('modal.toLocker'), primary: true, onClick: () => this.locker.open() },   // v2.6: who turned up?
       { label: L.t('modal.toTeam'), onClick: () => this.show('team') },
       { label: L.t('modal.later') },
@@ -16147,7 +17299,8 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     s.tickInjuries();   // v2.2: the match day counts as a day of healing too
     s.clearDayStatus();   // v2.6
     this.cal.advanceDay();
-    if (ev.type === 'friendly') { ev.res = { gf: rep.gf, ga: rep.ga }; s.addDiary({ date: ev.date, key: 'cal.closedFr', vars: { x: rep.gf, y: rep.ga, o: { team: rep.opponent } } }); }   // v3.29: the score lives in the diary
+    if (ev.intra || rep?.intra) { ev.intra = true; if (!rep?.cancelled) ev.res = { gf: rep.gf, ga: rep.ga }; s.addDiary({ date: ev.date, key: rep?.cancelled ? 'camp.cancelled' : 'camp.closed', vars: { x: rep.gf, y: rep.ga } }); }   // v3.31: Bibs vs Shirts (or too few came)
+    else if (ev.type === 'friendly') { ev.res = { gf: rep.gf, ga: rep.ga }; s.addDiary({ date: ev.date, key: 'cal.closedFr', vars: { x: rep.gf, y: rep.ga, o: { team: rep.opponent } } }); }   // v3.29: the score lives in the diary
     else s.addDiary({ date: ev.date, key: 'cal.closed', vars: { md: ev.md, x: rep.gf, y: rep.ga, o: { team: rep.opponent }, pos: s.league.position(0) } });
     s.phase = this.cal.nextEvent() ? 'calendar' : 'seasonEnd';
     s.notebookUnlocked = false;   // POST-MATCH only exists until the matchday is closed
@@ -16385,6 +17538,13 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
 
   prepareRadar() {
     const ctx = this.state.matchContext();
+    if (ctx?.intra) {   // v3.31: today's split (empty shirts drawn as ghosts are left out)
+      const cp = this.state.phase === 'matchday' ? this.state.campPrep() : null;
+      if (!cp || cp.cancelled) { this.radar.setup([]); return; }
+      const t = this.campTeams(cp);
+      this.radar.setup([MatchEngine.buildSide(t.home, true), MatchEngine.buildSide(t.away, false)].map(sd => ({ ...sd, entries: sd.entries.filter(e => !GameState.isGhost(e.p)) })));
+      return;
+    }
     const home = MatchEngine.buildSide(this.homeTeam(), true);
     const sides = ctx ? [home, MatchEngine.buildSide(ctx.team, false)] : [home];
     this.radar.setup(sides);   // pre-match: both teams warm up in formation
@@ -16402,7 +17562,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     this.$('log-jump').hidden = true;
     const s = this.state, ctx = s.matchContext();
     if (ctx) {
-      this.appendLog({ minute: 0, type: 'flavor', key: 'match.intro', vars: { a: { team: s.clubName }, b: { team: ctx.opp.name } }, side: -1, r: 0 });
+      this.appendLog({ minute: 0, type: 'flavor', key: 'match.intro', vars: { a: { team: ctx.intra ? CAMP.SIDES[0] : s.clubName }, b: { team: ctx.opp.name } }, side: -1, r: 0 });
       this.appendLog({ minute: 0, type: 'coach', key: 'match.hintShouts', vars: {}, side: -1, r: 0 });
       const tired = s.starters().filter(p => p.energy < ENERGY.TIRED);
       if (tired.length) this.appendLog({ minute: 0, type: 'turn', key: 'match.tiredWarn', vars: { n: { list: tired } }, side: 0, r: 0 });
@@ -16424,11 +17584,12 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   renderMatchChrome() {
     const s = this.state, e = this.engine, ctx = s.matchContext();
     const btn = this.$('btn-start'), sp = this.$('speed'), st = this.$('match-status');
-    this.$('sb-home').textContent = L.team(s.clubName).replace(' U-14', '');
+    this.$('sb-home').textContent = ctx?.intra ? L.team(CAMP.SIDES[0]) : L.team(s.clubName).replace(' U-14', '');   // v3.31
+    this.$('win-match').classList.toggle('intra', !!ctx?.intra);
     if (ctx) {
       const v = L.t('venue.' + ctx.venue);
-      this.$('match-title').textContent = ctx.friendly ? L.t('match.titleFr', { o: L.team(ctx.opp.name) }) : L.t('match.title', { n: ctx.md, v });   // v3.29
-      this.$('match-fixture').textContent = L.t('match.venue', { c: L.team(s.clubName), v });
+      this.$('match-title').textContent = ctx.intra ? L.t('match.titleIntra') : ctx.friendly ? L.t('match.titleFr', { o: L.team(ctx.opp.name) }) : L.t('match.title', { n: ctx.md, v });   // v3.29; v3.31
+      this.$('match-fixture').textContent = ctx.intra ? L.t('ev.intra.label') : L.t('match.venue', { c: L.team(s.clubName), v });   // v3.31
       this.$('sb-away').textContent = L.team(ctx.opp.name);
       this.$('forms').textContent = `${e ? e.sides[0].formation : s.formation} vs ${ctx.opp.formation}`;
     }
@@ -16442,7 +17603,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     } else if (e.paused) {
       btn.disabled = false; btn.innerHTML = L.t('match.resume');
       sp.textContent = L.t('match.paused');
-      st.textContent = L.t('ht.tip');
+      st.textContent = L.t(e.intra ? 'camp.m.statusHt' : 'ht.tip');
     } else if (!e.finished) {
       slow = e.highlight;
       btn.disabled = true; btn.innerHTML = L.t('match.inProgress');
@@ -16472,6 +17633,15 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
       instead of the timer. Works from the pre-match screen, at half-time or mid-match (sims the rest). */
   onInstantSim() {
     if (this.engine?.finished) return;
+    if (this.state.matchContext()?.intra && this.state.phase === 'matchday') {   // v3.31: the internal match (the trial day stops at half-time)
+      const cp = this.state.campPrep();
+      if (cp.cancelled && !this.engine) { this.campCancelDay(); return; }
+      if (!this.engine && !cp.ready && !this.autoPolicy) { this.campMatch.open(); return; }
+      if (!this.engine) { cp.ready = true; if (cp.quick == null) cp.quick = true; }
+      if (!this.engine && !this.createEngine()) return;
+      this.campInstant();
+      return;
+    }
     if (!this.engine && !this.createEngine()) return;
     this.$('ht-banner').hidden = true;
     const t0 = performance.now();
@@ -16484,6 +17654,11 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     if (this.state.phase !== 'matchday') { this.alert(L.t('dlg.noMatch'), L.t('nav.match'), 'warn'); return null; }
     if (this.events.active) { this.events.open(); return null; }   // v2.2: answer the match-day dilemma first
     if (!this.state.dayState().locker?.done) { this.locker.open(); return null; }   // v2.6: roll call before kick-off
+    if (this.state.matchContext()?.intra) {   // v3.31: Bibs vs Shirts — the split window comes first
+      if (this.state.campPrep().cancelled) { this.campCancelDay(); return null; }
+      if (!this.state.campPrep().ready) { this.campMatch.open(); return null; }
+      return this.campCreateEngine();
+    }
     const fr = !!this.state.matchContext()?.friendly;               // v3.29: promises and the showcase belong to league matches
     const pk = fr ? null : this.state.promiseCardKid();             // v3.22: the promise card must be answered (visual + Quick Sim)
     if (pk) { this.events.fire('promise', this.state.calendar.date, { cast: { kid: pk.id } }); return null; }
@@ -16576,6 +17751,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   /** Our match is over: record it, resolve the 4 AI fixtures instantly, update table, open the notebook. */
   onMatchEnd(eng) {
     const s = this.state, ctx = s.matchContext();
+    if (ctx?.intra || eng.intra) { this.onIntraEnd(eng); return; }   // v3.31
     const [a, b] = eng.sides;
     // v3.4 match log (memory only): every duel + per-team summary, exported from the Match Summary
     const fr = !!ctx.friendly;   // v3.29: a preseason friendly — no table, no season stats, no REVIEW / AFTER_GAME, no bans
@@ -16777,7 +17953,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     const s = this.state;
     if (this.waitT || s.phase !== 'wait') return;
     const ms = this.autoPolicy ? 0 : this.waitMs ?? 260;
-    const done = () => { clearInterval(this.waitT); this.waitT = null; this.calMonth = null; this.renderAll(); if (s.phase === 'draft') this.draft.open(); };
+    const done = () => { clearInterval(this.waitT); this.waitT = null; this.calMonth = null; this.renderAll(); if (s.phase === 'draft') this.draft.open(); if (s.phase === 'arrival') this.arrival.open(); };   // v3.31
     if (!ms) { while (s.waitDay()); done(); return; }
     this.waitT = setInterval(() => { this.calMonth = null; if (s.waitDay()) this.renderWait(); else done(); }, ms);
     this.renderWait();
@@ -16855,6 +18031,216 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   }
 }
 
+/* =========================================================
+   v3.31 CAMP — UIController methods (after 12-ui.js: the class must exist). Views: 11p-camp.js; state: 05d-camp.js.
+   ========================================================= */
+Object.assign(UIController.prototype, {
+  /** The empty shirt of a short-handed side (v2.6 `missing`): a clone of a squad kid under a ghost id, never on the pitch. */
+  campGhost(si, i) {
+    const g = new Player(JSON.parse(JSON.stringify(this.state.squad[0])));
+    Object.assign(g, { id: `ghost${si}_${i}`, name: '—', number: 0, energy: 100, clues: [], flags: [] });
+    return g;
+  },
+  campTeams(cp) {
+    const s = this.state, ghosts = [];
+    const make = (ids, si) => ids.map((id, i) => { const p = id && s.player(id); if (p) return p; const g = this.campGhost(si, i); ghosts.push(g.id); return g; });
+    return { home: { name: CAMP.SIDES[0], players: make(cp.sides[0], 0), formation: s.formation }, away: { name: CAMP.SIDES[1], players: make(cp.sides[1], 1), formation: s.formation }, ghosts };
+  },
+  /** MatchEngine(home = Bibs, away = Shirts): no cohesion / bond terms, neutral rep, no captain, no shouts, no Force Win. */
+  campCreateEngine() {
+    const s = this.state, cp = s.campPrep(), t = this.campTeams(cp);
+    s.notebookUnlocked = false;
+    this.syncLocks();
+    this.engine = new MatchEngine(t.home, t.away, {
+      onLog: e => this.appendLog(e),
+      onUpdate: eng => this.renderLive(eng),
+      onSpeed: d => { this.radar.setTempo(d); this.renderMatchChrome(); },
+      onGoal: () => { const el = this.$('sb-score'); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); },
+      onEnd: eng => this.onMatchEnd(eng),
+      onHalfTime: eng => this.onHalfTime(eng),
+      onSub: (out, inP) => this.onSub(out, inP),
+    }, { intra: true, mentality: 'balanced', oppMentality: 'balanced', speed: this.speed, forceWin: false, missing: t.ghosts, squadRep: 50,
+      duties: () => ({}), md: s.calendar.date + '#intra', cohesion: [null, null], bonds: null });
+    if (t.ghosts.length) this.engine.log('turn', 'camp.short', { n: cp.n }, -1);
+    this.liveSel = null;
+    this.radar.setup(this.engine.sides.map(sd => ({ ...sd, entries: sd.entries.filter(e => !GameState.isGhost(e.p)) })));   // empty shirts: no token
+    this.campMarkTokens();
+    return this.engine;
+  },
+  /** The live roster of an internal match: both sides, the pencil marks; a click pencils the kid for this half. */
+  renderIntraRoster() {
+    const s = this.state, eng = this.engine, cp = s.dayState().camp, slots = s.slots();
+    const half = eng && (eng.htLogged || eng.minute > 45) ? 2 : 1, pen = cp?.pencil?.[half] || [];
+    const sideIds = si => eng ? eng.sides[si].entries.map(e => e.p).filter(p => !GameState.isGhost(p)) : (cp?.sides[si] || []).map(id => id && s.player(id)).filter(Boolean);
+    const lineOf = (p, si) => eng ? eng.lineOf.get(p.id) : slots[(cp?.sides[si] || []).indexOf(p.id)]?.line;
+    const over = !!eng?.finished;
+    const row = (p, si) => {
+      const st = eng?.sentOff.has(p.id) ? 'sent' : eng?.subbedOff.has(p.id) ? 'off' : '', on = pen.includes(p.id);
+      return `<div class="r-row lr starter intra s${si}${on ? ' pen' : ''}${over || st ? ' disabled' : ''}" data-id="${p.id}" role="option" tabindex="${over ? -1 : 0}" aria-selected="${on}">
+        <span class="portrait sm">${p.portraitSvg}</span><span class="num">${p.number}</span><span class="pos ${p.position || 'none'}">${L.pos(p.position)}</span>
+        <span class="lr-name"><b>${esc(squadName(p, s.squad))}${on ? ' <span class="lr-pen">\u270E</span>' : ''}</b><span class="lr-sub">${this.infoBtn(p)}<small>${st ? L.t('lr.' + st) : L.line(lineOf(p, si) || 'MID')}</small></span></span>
+        <div class="energy"><i></i><span></span></div><span class="lr-cards"></span></div>`;
+    };
+    const box = this.$('live-roster'), keep = box.scrollTop;
+    const out = s.squad.filter(p => ![0, 1].some(si => sideIds(si).includes(p)));
+    box.innerHTML = [0, 1].map(si => `<div class="r-grp s${si}">${esc(L.team(CAMP.SIDES[si]))}</div>` + sideIds(si).map(p => row(p, si)).join('')).join('')
+      + (out.length ? `<div class="r-grp">${L.t('camp.m.sitting')}</div>` + out.map(p => `<div class="r-row lr bench disabled" data-id="${p.id}"><span class="portrait sm">${p.portraitSvg}</span><span class="num">${p.number}</span><span class="pos none"></span><span class="lr-name"><b>${esc(squadName(p, s.squad))}</b><span class="lr-sub">${this.infoBtn(p)}</span></span><div class="energy"><i></i><span></span></div><span class="lr-cards"></span></div>`).join('') : '');
+    box.scrollTop = keep;
+    this.lrRefs = [...box.querySelectorAll('.r-row')].map(el => ({ id: el.dataset.id, bar: el.querySelector('.energy'), fill: el.querySelector('.energy i'), txt: el.querySelector('.energy span'), cards: el.querySelector('.lr-cards') }));
+    this.$('lr-subs').textContent = L.t('camp.m.pens', { n: pen.length, m: CAMP.PENCIL }) + ' · ' + L.t(half === 2 ? 'camp.m.half2' : 'camp.m.half1');
+    this.$('lr-help').textContent = L.t(over ? 'lr.help.over' : 'camp.lr.help', { m: CAMP.PENCIL });
+    this.updateLiveRoster();
+    this.campMarkTokens();
+  },
+  /** Pencil from the live roster or a token on the pitch (this half; before kick-off = the first half). */
+  campPencilClick(id) {
+    const s = this.state, eng = this.engine;
+    if (eng?.finished || !s.player(id) || s.phase !== 'matchday') return;
+    const half = eng && (eng.htLogged || eng.minute > 45) ? 2 : 1, cp = s.campPrep(), l = cp.pencil[half] || [];
+    if (!s.campPencil(id, half) && !l.includes(id) && l.length >= CAMP.PENCIL) this.alert(L.t('camp.pen.full', { m: CAMP.PENCIL }), L.t('camp.m.title'), 'warn');
+    this.renderLiveRoster();
+    if (this.campMatch.isOpen) this.campMatch.render();
+  },
+  campMarkTokens() {
+    const cp = this.state.dayState?.().camp, eng = this.engine, half = eng && (eng.htLogged || eng.minute > 45) ? 2 : 1, pen = cp?.pencil?.[half] || [];
+    this.$('radar-view').classList.toggle('intra', !!this.state.matchContext?.()?.intra);
+    for (const d of this.$('radar').querySelectorAll('.pl[data-pid]')) d.classList.toggle('pen', pen.includes(d.dataset.pid));
+  },
+  /** 21 Aug half-time: "Two latecomers" → [ Let them play ] (each replaces the most tired kid of a side) / [ Let them watch ]. */
+  campLatePending() { const c = this.state.camp; return !!c && !c.lateDone && c.late.length && this.state.calendar.date === Object.values(c.arrived)[0]; },
+  campLateAsk(done) {
+    const s = this.state, kids = s.camp.late.map(id => s.globalPlayers.find(p => p.id === id)).filter(Boolean);
+    const answer = mode => {
+      const eng = this.engine, joined = s.campLateJoin(mode);
+      if (mode === 'play' && eng) joined.forEach((p, i) => {
+        const si = i % 2, on = eng.sides[si].entries.map(x => x.p).filter(q => !GameState.isGhost(q) && !eng.sentOff.has(q.id));
+        const tired = on.filter(q => !eng.isGK(q)).sort((a, b) => eng.energy.get(a.id) - eng.energy.get(b.id) || a.number - b.number)[0];
+        if (tired) eng.substitute(tired.id, p, si);
+      });
+      this.renderLiveRoster();
+      done?.();
+    };
+    if (this.autoPolicy) { const i = this.policyPick('camp.late', [{ key: 'play' }, { key: 'watch' }]); answer(i === 1 ? 'watch' : 'play'); return; }
+    this.modal.show({ title: L.t('camp.late.title'), icon: 'info',
+      html: `<p>${esc(L.t('camp.late.text', { a: L.name(kids[0]?.name || ''), b: L.name(kids[1]?.name || '') }))}</p><div class="late-faces">${kids.map(p => `<span class="portrait">${p.portraitSvg}</span>`).join('')}</div>`,
+      buttons: [{ label: L.t('camp.late.btnPlay'), primary: true, onClick: () => answer('play') }, { label: L.t('camp.late.btnWatch'), onClick: () => answer('watch') }] });
+  },
+  /** Too few kids came for two sides of CAMP.MIN_SIDE: no internal match today (a message, the day closes). */
+  campCancelDay() {
+    const s = this.state;
+    if (s.phase !== 'matchday') return;
+    this.campMatch.close?.();
+    s.campCancelMatch();
+    if (this.autoPolicy) return;
+    this.alert(L.t('camp.cancel.text', { n: CAMP.MIN_SIDE * 2 }), L.t('camp.cancel.title'), 'warn', [{ label: L.t('ui.ok'), primary: true, onClick: () => this.closeMatchday() }]);
+  },
+  /** Quick Sim of an internal match: the trial day stops at half-time for the latecomers, then finishes. */
+  campInstant() {
+    const eng = this.engine, t0 = performance.now();
+    this.$('ht-banner').hidden = true;
+    const late = this.campLatePending();
+    eng.runInstant({ untilHT: late });
+    if (eng.finished) { this.lastSimMs = performance.now() - t0; return; }
+    this.campLateAsk(() => { const t1 = performance.now(); eng.runInstant(); this.lastSimMs = performance.now() - t1; });
+  },
+  /** Full time of an internal match: the counters, the pencil clues, the results window (no Coach's Word / REVIEW / AFTER / table). */
+  onIntraEnd(eng) {
+    const s = this.state, cp = s.dayState().camp;
+    this.lastMatchLog = eng.logData({ md: 'intra', friendly: true, intra: true, date: s.calendar.date, opponent: CAMP.SIDES[1], venue: 'home', oppStrength: null, squadRep: 50, captain: null });
+    const g = s.campMatchEnd(eng, { instant: !!cp?.quick && !(cp.pencil[2] || []).length });
+    this.debug?.render();
+    this.renderAll();
+    if (eng.instant) this.renderLive(eng);
+    if (this.autoPolicy) return;
+    this.campResults.open(g);
+  },
+  /** "Don't come any more" from the profile: in person (only if he is here today) / by phone (not during a live match). */
+  campCutAsk(id) {
+    const s = this.state, p = s.player(id);
+    if (!p || !s.camp?.open) return;
+    const live = this.engine && !this.engine.finished, blk = live ? 'camp.cutNo.live' : s.campCutBlock(id);
+    if (blk) { this.alert(L.t(blk, { m: CAMP.MIN }), L.t('camp.cut.title'), 'warn'); return; }
+    const away = s.campCutBlock(id, 'person');
+    this.profile.close();
+    this.modal.show({ title: L.t('camp.cut.title'), icon: 'warn', html: `<p>${esc(L.t('camp.cut.ask', { k: L.name(p.name) }))}</p>${away ? `<p class="cut-why">${esc(L.t(away))}</p>` : ''}`,
+      buttons: [
+        { label: L.t('camp.cut.person'), primary: !away, disabled: !!away, title: away ? L.t(away) : '', onClick: () => this.campCutDo(id, 'person') },
+        { label: L.t('camp.cut.phone'), primary: !!away, onClick: () => this.campCutDo(id, 'phone') },
+        { label: L.t('squad.cancel') },
+      ] });
+  },
+  campCutDo(id, how) {
+    const s = this.state, p = s.player(id), face = p?.portraitSvg, r = s.campCut(id, how);
+    if (!r) return;
+    const after = () => {
+      const tw = r.twin ? s.globalPlayers.find(q => q.id === r.twin) : null;
+      if (tw) this.alert(L.t('camp.cut.twinGone', { k: L.name(tw.name) }), L.t('camp.cut.title'), 'info');
+      this.prepareMatch(); this.renderAll();
+    };
+    if (how === 'person') {
+      this.campTalk({ face, name: L.name(r.name), role: L.t('camp.chip'), text: L.t('camp.react.' + r.react, { b: L.name(r.other || '') }),
+        choices: [{ key: 'camp.react.ok', tone: 'neutral' }] }, after);
+      return;
+    }
+    const who = L.t('camp.call.who.' + r.who, { k: L.name(r.name) });
+    this.modal.show({ title: L.t('camp.call.title'), icon: 'info', html: `<p class="call-who">${esc(who)}</p><p class="call-line">— ${esc(L.t('camp.call.' + r.line))}</p>`, buttons: [{ label: L.t('camp.call.hang'), primary: true, onClick: after }] });
+  },
+  /** A one-line dialogue in the v3.17 talk box (the event engine is not involved). */
+  campTalk(d, done) {
+    const view = this.events.view, eng = view.engine;
+    view.engine = { choose: () => { view.engine = eng; view.close(); done?.(); } };
+    view.show(d);
+  },
+  /** The registration button on the Dashboard / Team (≥ CAMP.MIN in the camp). */
+  renderCampButtons() {
+    const s = this.state, open = !!s.camp?.open && !s.noSquad;
+    document.body.classList.toggle('camp-open', open);
+    for (const id of ['btn-camp-reg', 'btn-camp-reg2']) {
+      const b = this.$(id); if (!b) continue;
+      b.hidden = !open;
+      if (!open) continue;
+      b.disabled = s.squad.length < CAMP.MIN || (this.engine && !this.engine.finished) || s.phase === 'matchday' && !!this.engine;
+      b.innerHTML = L.t('camp.g.btn', { n: s.squad.length });
+      b.title = L.t('camp.g.btnTip', { a: CAMP.MIN, b: CAMP.MAX });
+    }
+  },
+  /* ----- the scripted coaches (test/policy.js) ----- */
+  /** reference / greedy / overload / random: on the Monday after CAMP.POLICY_AFTER internal matches; first / empty: at the deadline. */
+  policyCampDue() {
+    const s = this.state, c = s.camp;
+    if (!c?.open || s.phase !== 'calendar') return false;
+    if (s.campDeadlineDue()) return true;
+    if (['first', 'empty'].includes(this.autoPolicy)) return false;
+    return c.games.length >= CAMP.POLICY_AFTER && new Date(s.calendar.date + 'T00:00:00Z').getUTCDay() === 1;
+  },
+  /** The registration of a scripted coach: 15 by the average rating in the camp (+1 per ✓ confirmed clue), or the first 15 by arrival. */
+  policyRegister() {
+    const s = this.state, pol = this.autoPolicy, kids = [...s.squad];
+    let order;
+    if (['first', 'empty'].includes(pol)) order = (s.camp.order || []).map(id => s.player(id)).filter(Boolean).concat(kids.filter(p => !s.camp.order.includes(p.id)));
+    else {
+      const score = p => (s.campAvg(p.id).avg ?? 0) + (p.clues || []).filter(c => clueConfirmed(p.clues, c)).length;
+      order = kids.sort((a, b) => score(b) - score(a) || a.number - b.number);
+    }
+    const pick = order.slice(0, CAMP.MAX);
+    // the keeper is mandatory: reference & co. take the kid who did best in goal in the internal matches (saves − goals against per
+    // game, what everyone saw), first / empty the first keeper candidate by arrival; he replaces the last pick if he isn't in
+    const inGoal = p => { const r = s.camp.games.flatMap(g => g.rows.filter(x => x.id === p.id && x.gk)); return r.length ? r.reduce((a, x) => a + (x.saves || 0) - (x.conceded || 0), 0) / r.length : null; };
+    const cands = order.filter(p => s.campKeeperCand(p));
+    const gk = ['first', 'empty'].includes(pol) ? cands[0] : [...cands].sort((a, b) => (inGoal(b) ?? -99) - (inGoal(a) ?? -99) || order.indexOf(a) - order.indexOf(b))[0];
+    if (gk && !pick.includes(gk)) pick[pick.length - 1] = gk;
+    this.noteChoice('register', 0, [{}], null, pol === 'first');
+    return s.campRegister(pick.map(p => p.id));
+  },
+  /** The pencil of a scripted coach: the CAMP.PENCIL kids with the fewest camp clues (not `first` / `empty`). */
+  policyPencil() {
+    const s = this.state, cp = s.campPrep();
+    if (['first', 'empty'].includes(this.autoPolicy)) return;
+    const on = [...cp.sides[0], ...cp.sides[1]].filter(Boolean).map(id => s.player(id)).filter(Boolean);
+    const n = p => (p.clues || []).filter(c => c.source === 'camp').length;
+    cp.pencil[1] = on.sort((a, b) => n(a) - n(b) || a.number - b.number).slice(0, CAMP.PENCIL).map(p => p.id);
+  },
+});
 /* =========================================================
    BOOT
    ========================================================= */

@@ -104,6 +104,7 @@ class GameState {
     for (const p of this.squad) { p.energy = 100; p.banned = []; }   // summer break; v3.19: banished REVIEW roles come back
     this.review = null; this.lossStreak = 0;   // v3.19
     this.after = null; this.parentComplaints = [];   // v3.20
+    this.camp = null;   // v3.31: the camp belongs to the first preseason of a new academy only
     this.save();
   }
 
@@ -131,6 +132,10 @@ class GameState {
   matchContext() {
     const ev = this.nextMatchEvent();
     if (!ev) return null;
+    if (this.campIntra?.(ev)) {   // v3.31: the camp's internal match — Bibs vs Shirts, both sides our kids (sides: dayState().camp)
+      return { ev, md: null, friendly: true, intra: true, fr: ev.fr, seedKey: ev.id, fixture: null, venue: 'home', team: null,
+        opp: { id: null, name: CAMP.SIDES[1], formation: this.formation, strength: null, intra: true } };
+    }
     if (ev.type === 'friendly') {   // v3.29: no fixture, no table — a home game against one AI club; md = null (seeds use ev.id)
       const opp = this.league.team(ev.opp);
       const players = this.league.matchXI(opp, new Set(this.squad.map(p => p.surname)));
@@ -1106,26 +1111,7 @@ class GameState {
   expel(id, { to = 'free_agent' } = {}) {   // v3.22: to = 'big_club' when the scout takes him (no rep penalties live here)
     const p = this.player(id);
     if (!p || this.expelBlock(id)) return false;
-    const slot = this.lineup.indexOf(id);
-    this.squad = this.squad.filter(x => x !== p);
-    if (slot >= 0) {
-      const bench = this.squad.filter(x => !this.lineup.includes(x.id));
-      const want = slot === 0 ? 'GK' : LINE_POS[this.slots()[slot].line];
-      const score = b => (b.available ? 1000 : 0) + (b.position === want ? 100 : 0) + b.overall - (b.hasFlag('Promised_Start') ? 5000 : 0);   // v3.0: by the coach's tags; v3.22: a promised kid only by the card
-      const best = bench.sort((a, b) => score(b) - score(a))[0];
-      this.lineup[slot] = best.id;
-    }
-    delete this.coachNotes[id];
-    for (const d in this.duties) if (this.duties[d] === id) this.duties[d] = null;   // v3.0
-    this.eventQueue = this.eventQueue.filter(q => !q.cast || ![].concat(...Object.values(q.cast)).includes(id));
-    if (this.lastReport) this.lastReport.players = this.lastReport.players.filter(r => r.id !== id);
-    const lk = this.today?.locker;
-    if (lk) { delete lk.absent[id]; lk.checked = lk.checked.filter(x => x !== id); if (lk.request?.pid === id) lk.request = null; if (lk.posRequest?.pid === id) lk.posRequest = null;
-      if ([lk.capRequest?.pid, lk.capRequest?.mate, lk.capRequest?.hint].includes(id)) lk.capRequest = null; }   // v3.8
-    if (this.worldEvent) this.worldEvent.playerIds = this.worldEvent.playerIds.filter(x => x !== id);   // v3.14
-    this.bondLeave(p);   // v3.25: best mates are upset; his pairs go
-    p.teamId = to;   // v3.1: he stays in the world database (future transfers)
-    p.flags = p.flags.filter(f => f !== 'Promised_Start'); p.promiseBy = null; p.promiseChoice = null;
+    this.removeFromSquad(p, to);
     (this.expelled = this.expelled || []).push({ id, name: p.name, number: p.number, date: this.calendar.date });
     const tw = p.twinId && this.player(p.twinId);   // v3.25 shared fate: his brother leaves with him (50 %) or takes it hard
     if (tw && !this.twinFollowing) {
@@ -1136,6 +1122,30 @@ class GameState {
     }
     this.save();
     return true;
+  }
+  /** v3.31: what every departure shares (v2.9 expel, the scout, the camp cut / registration): squad, XI (best bench replacement),
+      notes, queued events, today's locker, last report, bonds (mates = false: his best mates are not upset here — the camp has its own rule). */
+  removeFromSquad(p, to = 'free_agent', { mates = true } = {}) {
+    const id = p.id, slot = this.lineup.indexOf(id);
+    this.squad = this.squad.filter(x => x !== p);
+    if (slot >= 0) {
+      const bench = this.squad.filter(x => !this.lineup.includes(x.id));
+      const want = slot === 0 ? 'GK' : LINE_POS[this.slots()[slot].line];
+      const score = b => (b.available ? 1000 : 0) + (b.position === want ? 100 : 0) + b.overall - (b.hasFlag('Promised_Start') ? 5000 : 0);   // v3.0: by the coach's tags; v3.22: a promised kid only by the card
+      const best = bench.sort((a, b) => score(b) - score(a))[0];
+      if (best) this.lineup[slot] = best.id;
+    }
+    delete this.coachNotes[id];
+    for (const d in this.duties) if (this.duties[d] === id) this.duties[d] = null;   // v3.0
+    this.eventQueue = this.eventQueue.filter(q => !q.cast || ![].concat(...Object.values(q.cast)).includes(id));
+    if (this.lastReport) this.lastReport.players = this.lastReport.players.filter(r => r.id !== id);
+    const lk = this.today?.locker;
+    if (lk) { delete lk.absent[id]; lk.checked = lk.checked.filter(x => x !== id); if (lk.request?.pid === id) lk.request = null; if (lk.posRequest?.pid === id) lk.posRequest = null;
+      if ([lk.capRequest?.pid, lk.capRequest?.mate, lk.capRequest?.hint].includes(id)) lk.capRequest = null; }   // v3.8
+    if (this.worldEvent) this.worldEvent.playerIds = this.worldEvent.playerIds.filter(x => x !== id);   // v3.14
+    this.bondLeave(p, this.calendar?.date, mates);   // v3.25: best mates are upset; his pairs go
+    p.teamId = to;   // v3.1: he stays in the world database (future transfers)
+    p.flags = p.flags.filter(f => f !== 'Promised_Start'); p.promiseBy = null; p.promiseChoice = null;
   }
 
   /** v2.8: "Immediate request" — maybe one present kid asks to go home (low discipline asks more). Rolled with the arrivals. */
@@ -1563,6 +1573,7 @@ class GameState {
         lastReport: this.lastReport, review: this.review || null, lossStreak: this.lossStreak || 0, after: this.after || null, parentComplaints: this.parentComplaints || [], notebookUnlocked: this.notebookUnlocked, diary: this.diary, seasonStats: this.seasonStats, coachNotes: this.coachNotes, cheats: this.cheats,
         budget: this.budget, rep: this.rep, duties: this.duties, captaincy: this.captaincy, today: this.today, week: this.week || null, away: this.away || null, worldEvent: this.worldEvent || null, worldLast: this.worldLast || null, worldSalt: this.worldSalt || null, ledger: this.ledger || {}, fees: this.fees || null, cohesion: this.cohesion ?? COH.START, stats: this.stats || {}, newsSeen: this.newsSeen || {}, excuseLog: this.excuseLog || [], fines: this.fines || [], gkByHand: this.gkByHand || null, expelled: this.expelled || [], bonds: this.bonds || null, bondMeta: this.bondMeta || null,
         coach: this.coach || null, tut: this.tut || null, poster: this.poster || null, intro: this.intro || null,   // v3.30
+        camp: this.camp || null,   // v3.31
         pendingEvent: this.pendingEvent, eventLog: this.eventLog, eventQueue: this.eventQueue,
       }));
     } catch (e) { /* storage unavailable: play in memory */ }
@@ -1575,7 +1586,8 @@ class GameState {
       if (GameState.PRE_SQUAD.includes(d.phase) && Array.isArray(d.pool) && d.draft) {   // v3.1: reload in the middle of the Yard Match (v3.30: or the story / the wait)
         this.newAcademy();
         this.globalPlayers = d.pool.map(p => new Player({ ...p, tags: [] }));
-        this.draft = { pool: d.draft.pool.filter(id => this.globalPlayers.some(p => p.id === id)), signed: (d.draft.signed || []).filter(id => d.draft.pool.includes(id)), twins: d.draft.twins || {} };
+        this.draft = { pool: d.draft.pool.filter(id => this.globalPlayers.some(p => p.id === id)), signed: (d.draft.signed || []).filter(id => d.draft.pool.includes(id)), twins: d.draft.twins || {},
+          ...(d.draft.camp && Array.isArray(d.draft.camp.arrive) ? { camp: d.draft.camp } : {}) };   // v3.31: the arrival plan (the same kids after a reload)
         if (d.v >= 4 && d.league && d.calendar) {   // v3.30: the saved league and calendar (the trial day, 3 friendlies; a v3.29 draft keeps its 4)
           this.league = new League(d.league, new Set());
           this.calendar = d.calendar;
@@ -1583,6 +1595,7 @@ class GameState {
           this.away = Array.isArray(d.away) ? d.away : null;
         }
         this.phase = d.phase;
+        if (this.phase === 'arrival') this.enterArrival();   // v3.31 (draws the plan if an older save had none)
         this.intro = d.phase === 'intro' ? (d.intro && typeof d.intro === 'object' ? d.intro : { step: 'coach' }) : null;
         this.coach = d.coach && d.coach.first ? d.coach : null;
         this.tut = GameState.validTut(d.tut) || (d.phase === 'intro' ? null : GameState.legacyTut());   // a v3.29 draft save: no hints
@@ -1665,6 +1678,7 @@ class GameState {
       this.tut = GameState.validTut(d.tut) || GameState.legacyTut();
       this.poster = d.poster && Array.isArray(d.poster.places) ? d.poster : null;
       this.intro = null;
+      this.camp = d.camp && typeof d.camp === 'object' && Array.isArray(d.camp.games) && d.calendar?.start ? { news: [], cut: [], late: [], order: [], arrived: {}, gems: {}, ...d.camp } : null;   // v3.31 (in-season saves: none)
       this.save();
       return true;
     } catch (e) { return false; }

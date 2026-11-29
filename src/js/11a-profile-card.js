@@ -15,6 +15,7 @@ class ProfileCard {
     document.getElementById('pinfo-ok').addEventListener('click', () => this.close());
     document.getElementById('pinfo-office').addEventListener('click', () => this.ui.callIntoOffice(this.id));   // v2.5
     document.getElementById('pinfo-talk').addEventListener('click', () => this.ui.haveWord(this.id));   // v3.25: [ Have a word ] (1 AP)
+    document.getElementById('pinfo-cut').addEventListener('click', () => this.ui.campCutAsk(this.id));   // v3.31: "Don't come any more"
     this.body.addEventListener('click', e => {   // v3.0: coach's assignment (visual tag + exclusive duties)
       const t = e.target.closest('[data-postag]'), d = e.target.closest('[data-duty]');
       if (!t && !d) return;
@@ -56,6 +57,7 @@ class ProfileCard {
     if (!this.isOpen) return;
     this.layer.hidden = true;
     this.id = null;
+    this.ui.tutorial?.refresh('profile');   // v3.31
     if (this.lastFocus && document.contains(this.lastFocus)) this.lastFocus.focus();
   }
   /** Called on every engine update: cheap signature check, re-render only when something visible changed. */
@@ -67,7 +69,8 @@ class ProfileCard {
     const { p, own } = r, ui = this.ui, s = ui.state, eng = ui.engine;
     const live = eng?.stats.get(p.id) && !eng.finished ? eng.stats.get(p.id) : null;
     const energy = Math.round(eng?.energy?.get(p.id) ?? p.energy ?? 100);
-    const sig = [L.code, energy, JSON.stringify(live), own && JSON.stringify(s.seasonOf(p.id)), own && JSON.stringify(p.roles), own && p.flags.join(), s.budget, own && p.injuryDays, own && p.suspensionMatches, own && p.awayDays, s.ap, own && p.tag, own && JSON.stringify(s.duties), own && Math.round(p.dyn.morale), own && ui.officeBlock(p.id), own && JSON.stringify(p.bondNotes || []), own && ui.talkBlock(p.id), own && s.twinsKnown(p)].join('|');
+    const sig = [L.code, s.camp ? [s.squad.length, s.camp.games.length, s.camp.open, s.phase, s.today?.date].join() : '', energy,   // v3.31: + the camp
+       JSON.stringify(live), own && JSON.stringify(s.seasonOf(p.id)), own && JSON.stringify(p.roles), own && p.flags.join(), s.budget, own && p.injuryDays, own && p.suspensionMatches, own && p.awayDays, s.ap, own && p.tag, own && JSON.stringify(s.duties), own && Math.round(p.dyn.morale), own && ui.officeBlock(p.id), own && JSON.stringify(p.bondNotes || []), own && ui.talkBlock(p.id), own && s.twinsKnown(p)].join('|');
     if (sig === this.lastSig) return;
     this.lastSig = sig;
 
@@ -120,6 +123,7 @@ class ProfileCard {
           <dt>${L.t('pi.weight')}</dt><dd>${L.t('pi.kg', { n: p.bio.weight })}</dd>
 ${own ? '' : `          <dt>${L.t('pi.pos')}</dt><dd><span class="pos ${p.position}">${L.pos(p.position)}</span></dd>`}
           <dt>${L.t('pi.status')}</dt><dd>${where}</dd>
+          ${own && s.camp?.open ? (() => { const a = s.campAvg(p.id); return `<dt>${L.t('camp.pi.lbl')}</dt><dd><span class="camp-chip">${L.t('camp.chip')}</span> <small>${a.n ? L.t('camp.pi.games', { n: a.n, a: a.avg.toFixed(1) }) : L.t('camp.pi.none')}</small></dd>`; })() : ''}
           ${own && !p.available ? `<dt>${L.t('pi.avail')}</dt><dd class="pi-out">${ui.statusBadge(p)} ${esc(L.t('st.' + p.unavailableReason, { n: { inj: p.injuryDays, sus: p.suspensionMatches, home: p.awayDays }[p.unavailableReason] ?? '' }))}</dd>` : ''}
         </dl>
       </div>
@@ -153,5 +157,14 @@ ${own ? '' : `          <dt>${L.t('pi.pos')}</dt><dd><span class="pos ${p.positi
     tb.disabled = !!tblk;
     tb.innerHTML = tblk === 'btalk.cooldown' ? L.t('btalk.btnCd') : L.t('btalk.btn', { n: TALK.AP });
     tb.title = L.t(tblk || 'btalk.btnTip');
+    const cb = document.getElementById('pinfo-cut'), camp = own && !!s.camp?.open;   // v3.31: the camp cut (0 AP)
+    cb.hidden = !camp;
+    if (camp) {
+      const live = eng && !eng.finished, cblk = live ? 'camp.cutNo.live' : s.campCutBlock(p.id);
+      cb.disabled = !!cblk;
+      cb.innerHTML = L.t('camp.cut.btn');
+      cb.title = cblk ? L.t(cblk, { m: CAMP.MIN }) : L.t('camp.cut.btnTip');
+    }
+    this.ui.tutorial?.refresh('profile');
   }
 }

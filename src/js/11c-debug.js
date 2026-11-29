@@ -18,6 +18,8 @@ class DebugConsole {
     for (const g of ['physical', 'technical', 'tactical', 'psych'])
       for (const k of ATTR_GROUPS[g]) add(g.toUpperCase(), short[k], p => p[g][k], 20, k);
     add('PSYCH', 'ROOM', p => p.psych.potential, 10, 'v3.12 growth room 1-10: points every skill can gain above its start (max 20)');
+    add('PSYCH', 'GEM', p => { const g = (typeof YAM !== 'undefined' && (YAM.game?.camp?.gems || YAM.game?.draft?.camp?.gems)) || {}; return g.loud === p.id ? 'loud' : g.quiet === p.id ? 'quiet' : '—'; }, null,
+      'v3.31 camp gems: loud (best current fit, growth room 4–6) / quiet (13, room 9–10, average skills) — seeded, never shown in the game');
     add('PSYCH', 'GAIN', p => Object.values(p.gains || {}).reduce((a, b) => a + b, 0), null, 'v3.12 total points gained in training');
     add('PSYCH', 'CAPT', p => L.t('dbg.cap.' + (p.captainTrait || 'normal')), null, 'v3.7 hidden captain trait: leader (rally +morale) / anxious (stress, may break down) / normal');
     add('PSYCH', 'LDR', p => p.leadership, 20, 'v3.8 hidden leadership 1-20 (≥14 leader, ≤7 anxious): armband reactions, captain initiatives, resignation');

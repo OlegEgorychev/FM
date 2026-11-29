@@ -216,8 +216,8 @@ const BondsMixin = {
   /** No bond ≥ 20 and at least one ≤ −20. */
   isLoner(p) { const l = this.bondsOf(p.id); return !l.some(x => x.v >= 20) && l.some(x => x.v <= -20); },
   /** A kid leaves (expel / the scout / "misses his brother"): best mates are upset, the twin may follow. */
-  bondLeave(p, date = this.calendar?.date) {
-    for (const x of this.bondsOf(p.id)) if (x.v >= 60 && !areTwins(p, this.player(x.id))) { const q = this.player(x.id); q.dyn.morale = clamp(q.dyn.morale + BOND.FRIEND_LEAVES, 0, 100); }
+  bondLeave(p, date = this.calendar?.date, mates = true) {   // v3.31: mates = false — the camp cut / registration (own rules)
+    if (mates) for (const x of this.bondsOf(p.id)) if (x.v >= 60 && !areTwins(p, this.player(x.id))) { const q = this.player(x.id); q.dyn.morale = clamp(q.dyn.morale + BOND.FRIEND_LEAVES, 0, 100); }
     for (const k of Object.keys(this.bonds || {})) if (k.split('|').includes(p.id)) delete this.bonds[k];
   },
 

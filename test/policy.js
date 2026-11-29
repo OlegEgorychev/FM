@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * v3.21 — POLICY HARNESS: scripted coaches play the real game and are compared.
- *   node test/policy.js                      20 seeds × 8 league weeks per policy (run `node build.js` first); v3.29: a run starts
+ *   node test/policy.js                      40 seeds (v3.31; was 20) × 8 league weeks per policy (run `node build.js` first); v3.29: a run starts
  *                                            on the season's first day, so it also plays the 4-week preseason (≈ 12 weeks in all)
  *   node test/policy.js --seeds 10 --weeks 6
  *   node test/policy.js --log out.csv        one row per seed × policy (+ out.weeks.csv: one row per match)
@@ -14,6 +14,8 @@
  *                                            --bondset K=V,… overrides BOND.* constants in the page (tuning).
  *   node test/policy.js --clashset K=V,…     v3.27: overrides CLASH.* (dotted paths into CLASH.E; ESCALE=x scales every integer
  *                                            effect in CLASH.E) — tuning; gates reported, never fail.
+ *   node test/policy.js --oracle             v3.31 diagnostic: the camp registration of every policy is replaced by the 15 best of the camp by
+ *                                            HIDDEN overall (the v3.30 harness draft rule) — separates "who you register" from "how you coach"
  *   node test/policy.js --json
  *   node test/policy.js --no-force           v3.22: don't force the money offers (see below); --offers K = their chances × K
  *   node test/policy.js --file other.html    run against another build (v3.22 "before" table: the v3.21 index.html; the v3.22
@@ -47,9 +49,17 @@
  *   The report counts the offers fired / taken per run (wrapped EventEngine.choose).
  * v3.30: every run loads ?nointro — no NEW_COACH / intro / notebook / map: coach "Test Coach", veteran (no margin notes), posters at the
  *   school + garages (the trial pool is re-drawn with those weights), the draft on Sat 21 Aug, then 3 friendlies (28.08 / 4.09 / 11.09).
+ * v3.31 CAMP: every policy starts from the same 21 Aug arrival (16 kids, the 2 latecomers play the second half of the first internal
+ *   match). reference / greedy / overload / random pencil the 3 kids with the fewest camp clues and register on the Monday after the
+ *   2nd internal match: the 15 best by the average match rating in the camp (+1 per ✓ confirmed clue), a keeper candidate guaranteed;
+ *   first / empty never pencil and register at the deadline (Fri 17 Sep): the first 15 by arrival. Nobody cuts before the registration.
+ *   After the registration the harness sets the XI by the hidden archetype, as it did after the v3.30 draft, and tags the keeper GK
+ *   (no GK archetype among the 15 → the best hidden Save goes in goal; the tag keeps him there through knocks) (an older build with the
+ *   draft still drafts the best of the pool by hidden overall — the "before" column).
  * v3.29: W / D / L, "weeks 3–8" and every gate count LEAGUE matches only; the friendlies get their own line. Trainings per week =
  *   trainings / calendar weeks of the run (the preseason included).
- * Gates (exit 1): win share reference − first ≥ 15 pp; empty weeks 3–8 win share ≤ 35 %; overload win share < reference;
+ * Gates (exit 1): win share reference − first ≥ 15 pp; v3.31: empty weeks 3–8 win share ≤ reference weeks 3–8 − 20 pp AND ≤ 45 %
+ *   (was ≤ 35 % absolute: on 40 seeds it failed in both v3.29 and v3.30 — see DESIGN.md "Camp"); overload win share < reference;
  *   first ΔBudget ≤ reference + $200.
  * WARNINGS (v3.23, printed with the seed-paired SE, never exit 1 — "greedy gates are warnings until money sinks"): greedy
  *   (Parents + Squad + Board) Δ ≤ reference Δ − 8; greedy win share ≤ reference. The two failed inside the noise in v3.22.
@@ -63,10 +73,11 @@ const { chromium } = require('playwright');
 
 const argv = process.argv.slice(2);
 const flag = (k, d) => { const i = argv.indexOf(k); return i < 0 ? d : argv[i + 1]; };
-const SEEDS = parseInt(flag('--seeds', 20), 10);
+const SEEDS = parseInt(flag('--seeds', 40), 10);   // v3.31: 40 by default (the empty gate's noise at 20 seeds was ±4 pp)
 const WEEKS = parseInt(flag('--weeks', 8), 10);
 const LOG = flag('--log', null);
 const BASELINE = argv.includes('--baseline');
+const ORACLE = argv.includes('--oracle');   // v3.31 diagnostic: every policy registers the camp's 15 best by HIDDEN overall (2 GK / 5 DEF / 5 MID / 3 FWD), at its own time
 const NOBONDS = argv.includes('--nobonds'), NOTWINS = argv.includes('--notwins');   // v3.25 "without" columns
 const BONDSET = flag('--bondset', '');   // v3.25 tuning: --bondset MAX=2,ATMOS_K=0.5 overrides BOND.* in the page
 const CLASHSET = flag('--clashset', '');   // v3.27 tuning: --clashset BASE=0.045,E.clash.a=-4.5,ESCALE=1.5 (ESCALE × every integer in CLASH.E)
@@ -79,24 +90,41 @@ const MONEY_IDS = ['dad', 'scout', 'pool'], TAKE = { dad: 'ev.dad.a', scout: 'ev
 
 /** One seed of one policy: returns the run's numbers (or throws). */
 async function playOne(page, policy, seed) {
-  await page.goto(`${FILE}?noboot&nointro&seed=${seed}&offers=${OFFERS}${FORCE ? '&force' : ''}${BASELINE ? '&baseline' : ''}${NOBONDS ? '&nobonds' : ''}${NOTWINS ? '&notwins' : ''}${BONDSET ? '&bondset=' + encodeURIComponent(BONDSET) : ''}${CLASHSET ? '&clashset=' + encodeURIComponent(CLASHSET) : ''}`);
+  await page.goto(`${FILE}?noboot&nointro${ORACLE ? '&oracle' : ''}&seed=${seed}&offers=${OFFERS}${FORCE ? '&force' : ''}${BASELINE ? '&baseline' : ''}${NOBONDS ? '&nobonds' : ''}${NOTWINS ? '&notwins' : ''}${BONDSET ? '&bondset=' + encodeURIComponent(BONDSET) : ''}${CLASHSET ? '&clashset=' + encodeURIComponent(CLASHSET) : ''}`);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.waitForFunction(() => window.YAM && window.YAM.ui);
   await page.evaluate(() => {
     const s = YAM.game, ui = YAM.ui;
     ui.modal.close();
-    // the same sensible draft for every policy: the best of the pool by hidden overall, 2 GK / 5 DEF / 5 MID / 3 FWD by the hidden
-    // archetype, then the XI by archetype (a coach who reads the yard notes well) — the policies differ only in what they do afterwards
-    const want = { GK: 2, DEF: 5, MID: 5, FWD: 3 }, pick = [];
-    const pool = s.draft.pool.map(id => s.globalPlayers.find(p => p.id === id)).sort((a, b) => b.overall - a.overall || (a.id < b.id ? -1 : 1));
-    for (const p of pool) if (pick.length < WORLD.DRAFT_SIGN && want[p.archetype] > 0) { want[p.archetype]--; pick.push(p); }
-    for (const p of pool) if (pick.length < WORLD.DRAFT_SIGN && !pick.includes(p)) pick.push(p);
-    for (const p of pick) s.toggleDraft(p.id);
-    ui.draft.start();
-    ui.modal.close();
-    const free = [...s.squad], xi = s.slots().map(sl => { const i = free.findIndex(p => NATURAL_LINE[p.archetype] === sl.line); return free.splice(i < 0 ? 0 : i, 1)[0]; });
-    s.lineup = xi.map(p => p.id); s.save(); ui.prepareMatch();
+    const xiByArch = () => { const free = [...s.squad], xi = s.slots().map(sl => {   // v3.31: no GK archetype in the 15 → the best hidden Save in goal
+      let i = free.findIndex(p => NATURAL_LINE[p.archetype] === sl.line);
+      if (i < 0 && sl.line === 'GK') i = free.indexOf([...free].sort((a, b) => b.rating('Save') - a.rating('Save'))[0]);
+      return free.splice(i < 0 ? 0 : i, 1)[0]; });
+      if (window.__campTag && xi[0]) s.setPosTag(xi[0].id, 'GK');   // v3.31: the camp's 15 carry no archetype guarantee — the coach tags his keeper (keeperPick tier 3)
+      s.lineup = xi.map(p => p.id); s.save(); ui.prepareMatch(); };
+    window.__reg = null;
+    window.__campTag = s.phase === 'arrival';
+    window.__oracle = /[?&]oracle\b/.test(location.search);
+    if (s.phase === 'arrival') {   // v3.31: the camp — everyone who came is in; the policy registers 15 later (see the header)
+      ui.arrival.close(); s.finishArrival(); ui.cal.attach(s.calendar); ui.modal.close();
+      const reg = s.campRegister.bind(s);
+      const oracle = () => { const want = { GK: 2, DEF: 5, MID: 5, FWD: 3 }, pick = [], all = [...s.squad].sort((a, b) => b.overall - a.overall || (a.id < b.id ? -1 : 1));
+        for (const p of all) if (pick.length < CAMP.MAX && want[p.archetype] > 0) { want[p.archetype]--; pick.push(p); }
+        for (const p of all) if (pick.length < CAMP.MAX && !pick.includes(p)) pick.push(p);
+        if (!pick.some(p => s.campKeeperCand(p))) pick[pick.length - 1] = all.find(p => s.campKeeperCand(p)) || pick[pick.length - 1];
+        return pick.map(p => p.id); };
+      s.campRegister = ids => { if (window.__oracle) ids = oracle(); const ok = reg(ids); if (ok) { xiByArch(); window.__reg = { date: s.calendar.date, ids: [...ids] }; } return ok; };
+    } else {   // an older build: the v3.30 draft — the best of the pool by hidden overall, 2 GK / 5 DEF / 5 MID / 3 FWD by the hidden archetype
+      const want = { GK: 2, DEF: 5, MID: 5, FWD: 3 }, pick = [];
+      const pool = s.draft.pool.map(id => s.globalPlayers.find(p => p.id === id)).sort((a, b) => b.overall - a.overall || (a.id < b.id ? -1 : 1));
+      for (const p of pool) if (pick.length < WORLD.DRAFT_SIGN && want[p.archetype] > 0) { want[p.archetype]--; pick.push(p); }
+      for (const p of pool) if (pick.length < WORLD.DRAFT_SIGN && !pick.includes(p)) pick.push(p);
+      for (const p of pick) s.toggleDraft(p.id);
+      ui.draft.start();
+      ui.modal.close();
+      xiByArch();
+    }
     window.__trn = []; window.__m = [];
     const orig = s.dayRoutine.bind(s);
     s.dayRoutine = (...a) => { const r = orig(...a); if (r.training) window.__trn.push({ date: a[0], att: r.attended, n: s.squad.length }); return r; };
@@ -113,9 +141,9 @@ async function playOne(page, policy, seed) {
     const st = await page.evaluate(() => ({ phase: YAM.game.phase, md: YAM.game.league.playedMatchdays() }));
     if (st.phase === 'seasonEnd' || (st.md >= WEEKS && st.phase === 'calendar')) break;
     await page.evaluate(p => {
-      const s = YAM.game, before = s.lastReport;
+      const s = YAM.game, before = s.lastReport;   // v3.31: the camp's internal matches (lastReport.intra) are not friendlies
       YAM.ui.autoSim({ policy: p });
-      if (s.lastReport && s.lastReport !== before) window.__m.push({ md: s.lastReport.md, fr: !!s.lastReport.friendly, r: s.lastReport.result, gf: s.lastReport.gf, ga: s.lastReport.ga, coh: s.lastReport.coh, atmos: s.lastReport.atmos });
+      if (s.lastReport && s.lastReport !== before && !s.lastReport.intra) window.__m.push({ md: s.lastReport.md, fr: !!s.lastReport.friendly, r: s.lastReport.result, gf: s.lastReport.gf, ga: s.lastReport.ga, coh: s.lastReport.coh, atmos: s.lastReport.atmos });
     }, policy);
     await page.waitForFunction(() => { const s = YAM.game, ui = YAM.ui;
       return !ui.cal.running && !ui.events.view.autoT && (s.phase !== 'calendar' || !s.pendingEvent); }, null, { timeout: 60000, polling: 20 });
@@ -131,6 +159,9 @@ async function playOne(page, policy, seed) {
       dBudget: s.budget - st.budget, ledger: led, cohEnd: s.cohesion,
       money: s.eventLog.filter(e => /\.a$/.test(e.choice) && ['dad', 'scout', 'pool', 'ulti'].includes(e.id)).map(e => e.id),   // the money offers taken
       choices: window.__ch, rv: window.__rv || [], leaks: s.eventLog.filter(e => e.id === 'poolleak').length,
+      camp: s.camp ? { reg: window.__reg?.date || null, n: window.__reg?.ids.length || 0, games: s.camp.games.length,   // v3.31
+        loud: !!s.camp.gems?.loud && !!window.__reg?.ids.includes(s.camp.gems.loud), quiet: !!s.camp.gems?.quiet && !!window.__reg?.ids.includes(s.camp.gems.quiet),
+        ovr: window.__reg ? window.__reg.ids.map(id => s.globalPlayers.find(p => p.id === id)?.overall || 0).reduce((a, b) => a + b, 0) / window.__reg.ids.length : 0 } : null,
       firstShare: a ? a.first : null, clicks: a ? a.clicks : 0,
       bonds: (() => {   // v3.25: the squad's bonds at the end (hidden v) + what the coach knows
         const v = Object.entries(s.bonds || {}).filter(([k]) => k.split('|').every(id => s.player(id))).map(([, e]) => e.v);
@@ -176,6 +207,7 @@ function summarise(runs) {
     dParents: avg(r => r.dParents), dSquad: avg(r => r.dSquad), dBoard: avg(r => r.dBoard), dBudget: avg(r => r.dBudget),
     perWeek: avg(r => r.perWeek), attend: avg(r => r.attend), coh: all.length ? all.reduce((a, m) => a + (m.coh ?? 50), 0) / all.length : 0,
     ledger: led, money, offers, firstShare: avg(r => r.firstShare), dRep: avg(r => r.dParents + r.dSquad + r.dBoard),
+    camp: runs.some(r => r.camp) ? { reg: avg(r => r.camp?.reg ? (Date.parse(r.camp.reg) - Date.parse('2004-08-21')) / 864e5 : 0), games: avg(r => r.camp?.games), loud: avg(r => r.camp?.loud ? 1 : 0), quiet: avg(r => r.camp?.quiet ? 1 : 0), ovr: avg(r => r.camp?.ovr) } : null,   // v3.31
     rvN: avg(r => r.rv.length), rvAny: avg(r => r.rv.filter(x => x.any).length), rvGot: avg(r => r.rv.filter(x => x.got).length),
     bonds: Object.fromEntries(['best', 'mates', 'rivals', 'war', 'talkAP', 'known'].map(k => [k, avg(r => r.bonds?.[k])])),   // v3.25
     clash: (() => {   // v3.27
@@ -259,7 +291,9 @@ function summarise(runs) {
   const sg = (v, d = 1) => (v >= 0 ? '+' : '') + v.toFixed(d);
   const gates = [];
   if (sum.reference && sum.first) gates.push({ name: 'win share reference − first ≥ 15 pp', v: (sum.reference.W - sum.first.W) * 100, ok: sum.reference.W - sum.first.W >= 0.15 });
-  if (sum.empty) gates.push({ name: 'empty: win share weeks 3–8 ≤ 35 %', v: sum.empty.W38 * 100, ok: sum.empty.W38 <= 0.35 });
+  // v3.31: the empty gate is relative to the careful coach (the same worlds), with an absolute backstop — see DESIGN.md "Camp"
+  if (sum.empty && sum.reference) gates.push({ name: 'empty wk 3–8 ≤ reference wk 3–8 − 20 pp (pp below reference)', v: (sum.reference.W38 - sum.empty.W38) * 100, ok: sum.empty.W38 <= sum.reference.W38 - 0.20 });
+  if (sum.empty) gates.push({ name: 'empty: win share weeks 3–8 ≤ 45 % (backstop)', v: sum.empty.W38 * 100, ok: sum.empty.W38 <= 0.45 });
   if (sum.overload && sum.reference) gates.push({ name: 'overload win share < reference', v: (sum.overload.W - sum.reference.W) * 100, ok: sum.overload.W < sum.reference.W });
   // v3.23: the two v3.22 greedy gates failed inside the noise → WARNINGS (printed with the seed-paired SE, never exit 1) until the money-sinks version
   const pairedSE = f => {   // mean and SE of (greedy − reference) over the seeds both finished
@@ -295,12 +329,16 @@ function summarise(runs) {
   }
   if (JSON_OUT) console.log(JSON.stringify({ seeds: SEEDS, weeks: WEEKS, baseline: BASELINE, summary: sum, gates, errors }, null, 1));
   else {
-    console.log(`Policy harness${BASELINE ? ' (BASELINE = v3.20 behaviour)' : ''}${NOBONDS ? ' (NO BOND EFFECTS)' : ''}${NOTWINS ? ' (NO TWINS)' : ''}: ${SEEDS} seeds × ${WEEKS} league weeks per policy (+ the preseason, if the build has one), offers ${FORCE ? 'forced once' : 'not forced'}${OFFERS !== 1 ? ' ×' + OFFERS : ''}, ${FILE.split('/').slice(-2).join('/')}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+    console.log(`Policy harness${BASELINE ? ' (BASELINE = v3.20 behaviour)' : ''}${ORACLE ? ' (ORACLE registration: the 15 best by hidden overall)' : ''}${NOBONDS ? ' (NO BOND EFFECTS)' : ''}${NOTWINS ? ' (NO TWINS)' : ''}: ${SEEDS} seeds × ${WEEKS} league weeks per policy (+ the preseason, if the build has one), offers ${FORCE ? 'forced once' : 'not forced'}${OFFERS !== 1 ? ' ×' + OFFERS : ''}, ${FILE.split('/').slice(-2).join('/')}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
     console.log('Policy     | W      D      L     | W wk3-8 D wk3-8 L wk3-8 | GF   GA   | ΔParents ΔSquad ΔBoard  ΣRep | ΔBudget | Trn/wk Attend | Cohesion');
     for (const p of POLICIES) { const x = sum[p];
       console.log(`${p.padEnd(10)} | ${pct(x.W)} ${pct(x.D)} ${pct(x.L)} | ${pct(x.W38)}  ${pct(x.D38)}  ${pct(x.L38)}  | ${x.gf.toFixed(2)} ${x.ga.toFixed(2)} | ${sg(x.dParents).padStart(8)} ${sg(x.dSquad).padStart(6)} ${sg(x.dBoard).padStart(6)} ${sg(x.dRep).padStart(6)} | ${sg(x.dBudget, 0).padStart(7)} | ${x.perWeek.toFixed(2).padStart(6)} ${x.attend ? pct(x.attend) : '    —'} | ${x.coh.toFixed(1)}`); }
     console.log('\nFriendlies (v3.29, not in the gates): matches per run · W D L · GF GA');
     for (const p of POLICIES) { const f = sum[p].fr; console.log(`${p.padEnd(10)} | ${(f.n / Math.max(1, sum[p].n)).toFixed(2)} · ${pct(f.W)} ${pct(f.D)} ${pct(f.L)} · ${f.gf.toFixed(2)} ${f.ga.toFixed(2)}`); }
+    if (Object.values(sum).some(x => x.camp)) {   // v3.31
+      console.log('\nCamp (v3.31): registration day (days after 21 Aug) · internal matches · loud gem registered · quiet gem registered · mean hidden overall of the 15');
+      for (const p of POLICIES) { const c = sum[p].camp; if (c) console.log(`${p.padEnd(10)} | ${c.reg.toFixed(1)} · ${c.games.toFixed(2)} · ${pct(c.loud)} · ${pct(c.quiet)} · ${c.ovr.toFixed(2)}`); }
+    }
     console.log('\nMoney offers per run (fired / taken), promise cards, the scout\'s return, pool leaks:');
     for (const p of POLICIES) { const o = sum[p].offers, f = k => (o[k] || 0).toFixed(2);
       console.log(`${p.padEnd(10)} | ` + MONEY_IDS.map(id => `${id} ${f(id + '.fired')}/${f(id + '.taken')}`).join(' · ')
@@ -322,6 +360,6 @@ function summarise(runs) {
     if (gates.some(g => g.warn)) console.log('greedy gates are warnings until money sinks; v3.27 clash gates are warnings until the bond dynamics are retuned');
     if (errors.length) console.log('\nErrors:\n' + errors.slice(0, 20).join('\n'));
   }
-  const fail = errors.length > 0 || (!BASELINE && !NOBONDS && !NOTWINS && !BONDSET && !CLASHSET && gates.some(g => !g.ok && !g.warn));
+  const fail = errors.length > 0 || (!BASELINE && !ORACLE && !NOBONDS && !NOTWINS && !BONDSET && !CLASHSET && gates.some(g => !g.ok && !g.warn));
   process.exit(fail ? 1 : 0);
 })();

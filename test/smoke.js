@@ -11,7 +11,9 @@ const fs = require('fs');
 const { chromium } = require('playwright');
 
 const BASE = 'file://' + path.resolve(__dirname, '..', 'index.html');
-const FILE = BASE + '?noboot&nointro';   // v2.1: the boot screen is tested once, separately; v3.30: ?nointro = straight to the trial-day draft (the story has its own checks)
+const FILE = BASE + '?noboot&nointro';   // v2.1: the boot screen is tested once, separately; v3.30: ?nointro = straight to the trial day (v3.31: the camp's arrival desk)
+let CAMP = null;   // v3.31: the page's CAMP constants, read once the first page has loaded (node-side checks)
+const MR_V330 = 43398;   // v3.31: Math.random calls up to the trial-day screen on ?nointro&seed=11 — measured on the v3.30 build (its draft); the arrival must match
 const SHOTS = process.argv.includes('--shots');
 const results = [];
 const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, info }); };
@@ -55,6 +57,17 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
   const finishTyping = () => page.evaluate(() => YAM.ui.events.view.finishTyping());
   const talkClick = async (sel, opts) => { await finishTyping(); await page.click(sel, opts); };
   const shot = async name => { if (SHOTS) { fs.mkdirSync(path.join(__dirname, 'shots'), { recursive: true }); await page.screenshot({ path: path.join(__dirname, 'shots', name + '.png') }); } };
+  /* v3.31: the trial day of a new academy — the desk, [ ON THE PITCH ], the internal match by Quick Sim (it stops at half-time:
+     [ Let them play ]), the results → closed; register = the first 15 by shirt number (a keeper candidate kept) → the v3.30 shape */
+  const campDay1 = async (pg, { register = false } = {}) => {
+    await pg.evaluate(() => { const ui = YAM.ui; ui.modal.close(); ui.arrival.revealAll(); ui.arrival.go(); });
+    await pg.evaluate(() => YAM.ui.campMatch.go(true));
+    await pg.evaluate(() => document.querySelector('#modal-btns .btn.go').click());
+    await pg.evaluate(() => { const ui = YAM.ui; ui.campResults.close(); ui.closeMatchday(); });
+    if (register) await pg.evaluate(() => { const s = YAM.game, ids = [...s.squad].sort((a, b) => a.number - b.number).slice(0, CAMP.MAX);
+      if (!ids.some(p => s.campKeeperCand(p))) ids[ids.length - 1] = s.squad.find(p => s.campKeeperCand(p));
+      YAM.ui.campReg.picks = ids.map(p => p.id); YAM.ui.campReg.commit(); YAM.ui.modal.close(); });
+  };
   const modalOpen = () => page.evaluate(() => !document.getElementById('modal-layer').hidden);
   const closeModal = async () => { if (await modalOpen()) await page.keyboard.press('Escape'); };
 
@@ -128,6 +141,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       const worldSig = () => sp.evaluate(() => JSON.stringify(YAM.game.globalPlayers.map(p => [p.id, p.name, p.teamId, p.twinId || '', p.archetype, JSON.stringify(p.physical), JSON.stringify(p.technical), JSON.stringify(p.psych)])));
       // (1) NEW_COACH.EXE
       await fresh('?noboot&seed=11');
+      CAMP = await sp.evaluate(() => JSON.parse(JSON.stringify(CAMP)));
       const nc0 = await sp.evaluate(() => ({ phase: YAM.game.phase, step: YAM.game.intro?.step, open: !document.getElementById('nc-view').hidden, dis: document.getElementById('nc-start').disabled,
         z: getComputedStyle(document.getElementById('nc-view')).zIndex, modal: YAM.ui.modal.isOpen, date: YAM.game.calendar.date, mr: window.__mr }));
       await sp.fill('#nc-first', 'Oleg');
@@ -206,34 +220,37 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       await sp.click('#tut-dashboard');   // read the note (else it waits for the next visit)
       await sp.evaluate(() => { YAM.ui.waitMs = 20; });
       await sp.click('#btn-sim');
-      await sp.waitForFunction(() => YAM.game.phase === 'draft' && YAM.ui.draft.isOpen, null, { timeout: 10000 });
+      await sp.waitForFunction(() => YAM.game.phase === 'arrival' && YAM.ui.arrival.isOpen, null, { timeout: 10000 });   // v3.31: the camp's desk (was the draft)
       const wt1 = await sp.evaluate(w0 => { const s = YAM.game, add = s.diary.slice(w0.diary), wl = add.filter(d => /^wait\.\d$/.test(d.key));
         return { date: s.calendar.date, days: wl.map(d => d.date).join(), keys: wl.every(d => I18N.en[d.key] && I18N.ru[d.key]), other: add.filter(d => !/^wait\.\d$/.test(d.key) && d.cls !== 'margin').map(d => d.key),
           away: (s.away || []).filter(d => /^wait\./.test(d.key)).length, rep: JSON.stringify(s.rep) === w0.rep, budget: s.budget === w0.budget, ev: s.eventLog.length === w0.ev, q: s.eventQueue.length === w0.q,
-          ledger: JSON.stringify(s.ledger) === w0.ledger, week: JSON.stringify(s.week) === w0.week, squad: s.squad.length, title: document.getElementById('dr-title').textContent,
-          fr: s.calendar.events.filter(e => e.type === 'friendly').map(e => e.date).join(), cardN: document.querySelectorAll('#dr-grid .dr-card').length, mr: window.__mr }; }, wt0);
-      check('v3.30 wait: the Dashboard on Mon 16 Aug, Sat 21 Aug circled in marker ("TRIAL"), next event "TRIAL 10:00", one button [ TO SATURDAY ], cal.wait in the status-bar slot, Team / League hidden; 16–20 Aug: one seeded "waiting" diary line a day (also in "While you were away"), no routine (rep, budget, ledger, week, events, queue untouched); Sat 21 Aug → the draft titled "Trial day", no friendly that day (3: 28.08 / 4.09 / 11.09)',
+          ledger: JSON.stringify(s.ledger) === w0.ledger, week: JSON.stringify(s.week) === w0.week, squad: s.squad.length, title: document.getElementById('arr-title').textContent,
+          fr: s.calendar.events.filter(e => e.type === 'friendly').map(e => e.date).join(), cardN: document.querySelectorAll('#arr-grid .arr-card').length, mr: window.__mr }; }, wt0);
+      check('v3.30 wait: the Dashboard on Mon 16 Aug, Sat 21 Aug circled in marker ("TRIAL"), next event "TRIAL 10:00", one button [ TO SATURDAY ], cal.wait in the status-bar slot, Team / League hidden; 16–20 Aug: one seeded "waiting" diary line a day (also in "While you were away"), no routine (rep, budget, ledger, week, events, queue untouched); Sat 21 Aug → v3.31: the camp desk titled "Trial day" (16 cards; was the draft), no friendly that day (3: 28.08 / 4.09 / 11.09)',
         wt0.date === '2004-08-16' && wt0.view === 'dash' && wt0.dash && wt0.btn === wt0.wantBtn && wt0.ring && wt0.trial && wt0.tag && wt0.next && wt0.hintOn && wt0.hint === wt0.wantHint && wt0.team === 'none' && !wt0.story
         && wt1.date === '2004-08-21' && wt1.days === '2004-08-16,2004-08-17,2004-08-18,2004-08-19,2004-08-20' && wt1.keys && !wt1.other.length && wt1.away === 5 && wt1.rep && wt1.budget && wt1.ev && wt1.q && wt1.ledger && wt1.week
-        && wt1.squad === 0 && /Просмотр|Trial day/.test(wt1.title) && wt1.fr === '2004-08-28,2004-09-04,2004-09-11' && wt1.cardN === 30, JSON.stringify({ wt0: { ...wt0, week: null, ledger: null }, wt1: { ...wt1, other: wt1.other.join() } }));
-      // (6) margin notes on the draft: one at a time (draft.notes, then the newbie draft.15), "?" lists the shown ones
-      const tn0 = await sp.evaluate(() => ({ w1: L.t('tut.draft.notes'), w2: L.t('tut.draft.15'), t: document.getElementById('tut-draft').textContent, on: !document.getElementById('tut-draft').hidden, n: document.querySelectorAll('#intro-draft-view .tut-line:not([hidden])').length }));
-      await sp.click('#tut-draft');
-      const tn1 = await sp.evaluate(() => ({ t: document.getElementById('tut-draft').textContent, seen: Object.keys(YAM.game.tut.seen).sort().join() }));
-      await sp.click('#help-draft');
-      const tn2 = await sp.evaluate(() => ({ open: !document.getElementById('tut-help-draft').hidden, txt: document.getElementById('tut-help-draft').textContent }));
-      await sp.click('#help-draft');
-      await sp.waitForFunction(() => YAM.game.tut.seen['draft.15'], null, { timeout: 9000 });   // the second one puts itself away after HINT.AUTO_HIDE_MS
-      const tn3 = await sp.evaluate(() => ({ hidden: document.getElementById('tut-draft').hidden, margin: YAM.game.diary.filter(d => d.type === 'margin').map(d => d.key).join(), log: YAM.game.tut.log.map(e => e.id).join(),
+        && wt1.squad === 0 && /Просмотр|Trial day/.test(wt1.title) && wt1.fr === '2004-08-28,2004-09-04,2004-09-11' && wt1.cardN === CAMP.ARRIVE, JSON.stringify({ wt0: { ...wt0, week: null, ledger: null }, wt1: { ...wt1, other: wt1.other.join() } }));
+      // (6) margin notes on the trial-day desk (v3.31: moved from the draft): one at a time (camp.all, draft.notes, then the newbie draft.15), "?" lists the shown ones
+      const tn0 = await sp.evaluate(() => ({ w0: L.t('tut.camp.all'), w1: L.t('tut.draft.notes'), w2: L.t('tut.draft.15'), t: document.getElementById('tut-arrival').textContent, on: !document.getElementById('tut-arrival').hidden, n: document.querySelectorAll('#arrival-view .tut-line:not([hidden])').length }));
+      await sp.click('#tut-arrival');
+      const tnA = await sp.evaluate(() => ({ t: document.getElementById('tut-arrival').textContent }));
+      await sp.click('#tut-arrival');
+      const tn1 = await sp.evaluate(() => ({ t: document.getElementById('tut-arrival').textContent, seen: Object.keys(YAM.game.tut.seen).sort().join() }));
+      await sp.click('#help-arrival');
+      const tn2 = await sp.evaluate(() => ({ open: !document.getElementById('tut-help-arrival').hidden, txt: document.getElementById('tut-help-arrival').textContent }));
+      await sp.click('#help-arrival');
+      await sp.waitForFunction(() => YAM.game.tut.seen['draft.15'], null, { timeout: 9000 });   // the last one puts itself away after HINT.AUTO_HIDE_MS
+      const tn3 = await sp.evaluate(() => ({ hidden: document.getElementById('tut-arrival').hidden, margin: YAM.game.diary.filter(d => d.type === 'margin').map(d => d.key).join(), log: YAM.game.tut.log.map(e => e.id).join(),
         texts: TUTORIAL_HINTS.every(h => ['en', 'ru'].every(l => { const t = I18N[l][h.text]; return t && t.length <= HINT.MAX_LEN && !/\d/.test(t); })),
         rows: TUTORIAL_HINTS.every(h => h.id && h.screen && typeof h.when === 'function' && Array.isArray(h.after) && ['all', 'newbie'].includes(h.mode) && Number.isFinite(h.prio)), unlocks: Array.isArray(UNLOCKS) && UNLOCKS.length === 0,
-        help: ['dashboard', 'map', 'draft'].every(k => !!document.getElementById('help-' + k)) }));
-      check('v3.30 margin notes: one per screen (draft.notes first, the newbie draft.15 only after it is seen), a click or HINT.AUTO_HIDE_MS → seen, copied to the diary (type margin); "?" lists the shown ones; every TUTORIAL_HINTS row EN + RU, ≤ 90 chars, no digits; UNLOCKS declared, empty',
-        tn0.on && tn0.n === 1 && tn0.t === tn0.w1 && tn1.t === tn0.w2 && tn1.seen === 'cal.wait,draft.notes,map.two' && tn2.open && tn2.txt.includes(tn0.w1)
-        && tn3.hidden && tn3.margin === 'tut.map.two,tut.cal.wait,tut.draft.notes,tut.draft.15' && tn3.log === 'map.two,cal.wait,draft.notes,draft.15' && tn3.texts && tn3.rows && tn3.unlocks && tn3.help, JSON.stringify({ tn0, tn1, tn2, tn3 }));
+        help: ['dashboard', 'map', 'draft', 'arrival'].every(k => !!document.getElementById('help-' + k)) }));
+      check('v3.30 margin notes (v3.31: on the trial-day desk): one per screen (camp.all, then draft.notes, the newbie draft.15 only after it is seen), a click or HINT.AUTO_HIDE_MS → seen, copied to the diary (type margin); "?" lists the shown ones; every TUTORIAL_HINTS row EN + RU, ≤ 90 chars, no digits; UNLOCKS declared, empty',
+        tn0.on && tn0.n === 1 && tn0.t === tn0.w0 && tnA.t === tn0.w1 && tn1.t === tn0.w2 && tn1.seen === 'cal.wait,camp.all,draft.notes,map.two' && tn2.open && tn2.txt.includes(tn0.w0) && tn2.txt.includes(tn0.w1)
+        && tn3.hidden && tn3.margin === 'tut.map.two,tut.cal.wait,tut.camp.all,tut.draft.notes,tut.draft.15' && tn3.log === 'map.two,cal.wait,camp.all,draft.notes,draft.15' && tn3.texts && tn3.rows && tn3.unlocks && tn3.help, JSON.stringify({ tn0, tnA, tn1, tn2, tn3 }));
       const introSig = await worldSig(), introMr = wt1.mr, introPool = dm3.pool;
       // (7) the father's notebook later: read-only from the Notebook header (Esc closes); DEBUG.EXE tutorial tools
-      await sp.evaluate(() => { const s = YAM.game; for (const id of s.draft.pool.slice(0, 15)) s.toggleDraft(id); YAM.ui.modal.close(); YAM.ui.draft.start(); YAM.ui.modal.close(); YAM.ui.show('notes'); });
+      await campDay1(sp);   // v3.31: the trial day's camp (was: 15 drafted)
+      const seenN = await sp.evaluate(() => { YAM.ui.modal.close(); YAM.ui.show('notes'); return Object.keys(YAM.game.tut.seen).length; });
       await sp.click('#btn-fnote');
       const ro = await sp.evaluate(() => ({ open: YAM.ui.story.notebook.isOpen, on: document.querySelectorAll('#fn-view .fn-line.on').length, btn: !document.getElementById('fn-close').hidden }));
       await sp.keyboard.press('Escape');
@@ -242,17 +259,17 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         const rows = document.querySelectorAll('#dbg-tut tbody tr').length, shown = [...document.querySelectorAll('#dbg-tut tbody tr')].filter(r => r.children[5].textContent !== '—').length;
         document.querySelector('[data-cheat="tutreset"]').click(); const reset = Object.keys(YAM.game.tut.seen).length;
         document.querySelector('[data-cheat="tutmode:veteran"]').click(); const mode = YAM.game.tut.mode;
-        ui.debug.close(); return { rows, shown, reset, mode, txt: document.getElementById('dbg-tut') ? true : false }; });
+        ui.debug.close(); return { rows, shown, reset, mode, all: TUTORIAL_HINTS.length, txt: document.getElementById('dbg-tut') ? true : false }; });
       check('v3.30 the father\'s notebook from the Notebook header (read-only: every line at once, Esc closes); DEBUG.EXE: the hint list (shown / not), [ Reset tutorial ], newbie / veteran',
-        ro.open && ro.on === 5 && ro.btn && !ro2.open && ro2.view === 'notes' && ro2.phase === 'calendar' && dbg.rows === 4 && dbg.shown === 4 && dbg.reset === 0 && dbg.mode === 'veteran', JSON.stringify({ ro, ro2, dbg }));
-      // (8) ?nointro (smoke / policy.js): Test Coach, veteran, school + garages, straight to the 21 Aug draft — the same world, the same pool, the same Math.random count
+        ro.open && ro.on === 5 && ro.btn && !ro2.open && ro2.view === 'notes' && ro2.phase === 'calendar' && dbg.rows === dbg.all && dbg.shown === seenN && seenN >= 5 && dbg.reset === 0 && dbg.mode === 'veteran', JSON.stringify({ ro, ro2, dbg, seenN }));
+      // (8) ?nointro (smoke / policy.js): Test Coach, veteran, school + garages, straight to the 21 Aug desk (v3.31; was the draft) — the same world, the same pool, the same Math.random count (= v3.30 on this seed)
       await fresh('?noboot&nointro&seed=11');
-      const ni = await sp.evaluate(() => { const s = YAM.game; return { phase: s.phase, date: s.calendar.date, coach: s.coachName(), tut: s.tut.legacy && s.tut.mode === 'veteran', places: s.poster.places.join(), draft: YAM.ui.draft.isOpen,
-        story: YAM.ui.story.isOpen, hint: document.getElementById('tut-draft').hidden, pool: s.draft.pool.join(), mr: window.__mr, fr: s.calendar.events.filter(e => e.type === 'friendly').length }; });
+      const ni = await sp.evaluate(() => { const s = YAM.game; return { phase: s.phase, date: s.calendar.date, coach: s.coachName(), tut: s.tut.legacy && s.tut.mode === 'veteran', places: s.poster.places.join(), draft: YAM.ui.arrival.isOpen && !YAM.ui.draft.isOpen,
+        story: YAM.ui.story.isOpen, hint: document.getElementById('tut-arrival').hidden, pool: s.draft.pool.join(), mr: window.__mr, fr: s.calendar.events.filter(e => e.type === 'friendly').length }; });
       const niSig = await worldSig();
-      check('v3.30 ?nointro: coach "Test Coach", veteran with every note seen, posters at school + garages, the trial-day draft on 21 Aug (3 friendlies); the world, the trial pool and the Math.random call count are identical to the full intro on the same seed (the story consumes none)',
-        ni.phase === 'draft' && ni.date === '2004-08-21' && ni.coach === 'Test Coach' && ni.tut && ni.places === 'school,garages' && ni.draft && !ni.story && ni.hint && ni.fr === 3
-        && niSig === introSig && ni.pool === introPool && ni.mr === introMr, JSON.stringify({ ...ni, pool: ni.pool === introPool, introMr, sig: niSig === introSig }));
+      check('v3.30 ?nointro: coach "Test Coach", veteran with every note seen, posters at school + garages, the trial day on 21 Aug (v3.31: the camp\'s desk, not the draft; 3 friendlies); the world, the trial pool and the Math.random call count are identical to the full intro on the same seed (the story consumes none) and to v3.30',
+        ni.phase === 'arrival' && ni.date === '2004-08-21' && ni.coach === 'Test Coach' && ni.tut && ni.places === 'school,garages' && ni.draft && !ni.story && ni.hint && ni.fr === 3
+        && niSig === introSig && ni.pool === introPool && ni.mr === introMr && ni.mr === MR_V330, JSON.stringify({ ...ni, pool: ni.pool === introPool, introMr, MR_V330, sig: niSig === introSig }));
       // (9) the poster weights on 500 seeds: school raises discipline + decisions, garages speed + dribbling, the market the share of poor kids; seeded, twins in, no Math.random
       const pw = await sp.evaluate(() => {
         const R = Math.random, mul = seed => { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -292,9 +309,9 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       await sp.click('.dm-spot[data-place="school"]'); await sp.click('.dm-spot[data-place="market"]'); await sp.click('#dm-go');
       const vt3 = await sp.evaluate(() => ({ dash: !document.getElementById('tut-dashboard').hidden }));
       await sp.evaluate(() => { YAM.ui.waitMs = 0; YAM.ui.toSaturday(); });
-      await sp.evaluate(() => YAM.ui.tutorial.markSeen('draft.notes', 'draft'));
-      const vt4 = await sp.evaluate(() => ({ draft: YAM.ui.draft.isOpen, hint: document.getElementById('tut-draft').hidden, pick: YAM.ui.tutorial.pick('draft'), mr: window.__mr }));
-      check('v3.30 veteran: the answer is saved (a reload mid-intro resumes the cutscene); Esc skips the cutscene; no newbie notes (map.two, draft.15), the "all" ones (cal.wait, draft.notes) still show',
+      await sp.evaluate(() => { YAM.ui.tutorial.markSeen('camp.all', 'arrival'); YAM.ui.tutorial.markSeen('draft.notes', 'arrival'); });   // v3.31: the desk's 'all' notes
+      const vt4 = await sp.evaluate(() => ({ draft: YAM.ui.arrival.isOpen, hint: document.getElementById('tut-arrival').hidden, pick: YAM.ui.tutorial.pick('arrival'), mr: window.__mr }));
+      check('v3.30 veteran: the answer is saved (a reload mid-intro resumes the cutscene); Esc skips the cutscene; no newbie notes (map.two, draft.15), the "all" ones (cal.wait, camp.all, draft.notes) still show',
         vt0.mode === 'veteran' && vt0.cs && vt0.step === 'cutscene' && !vt1.cs && vt1.nb && vt2.map && vt2.hint && !vt2.pick && vt3.dash && vt4.draft && vt4.hint && !vt4.pick, JSON.stringify({ vt0, vt1, vt2, vt3, vt4 }));
       // (11) reduced motion: no pan, lines appear at once; (12) a missing picture → the dark fallback with the text; Skip button
       await sp.emulateMedia({ reducedMotion: 'reduce' });
@@ -312,13 +329,322 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       check('v3.30 cutscene: prefers-reduced-motion → no pan, the line at once; "Skip ▸▸" ends the scene; a picture that fails to load → dark background + the text; Esc skips',
         /pan-none/.test(rm.pan) && rm.anim === 'none' && !rm.typing && rm.text && rm2.done === 1 && !rm2.open && fb.noArt && /gradient/.test(fb.bg) && fb.img === 'none' && fb2.done === 2 && !fb2.open, JSON.stringify({ rm, rm2, fb, fb2 }));
       // (13) an old save (v3.29: no coach / tut / poster) → no intro, no notes
-      const os = await sp.evaluate(() => { const s = YAM.game; for (const id of s.draft.pool.slice(0, 15)) s.toggleDraft(id); YAM.ui.draft.start(); s.save();
+      await campDay1(sp);   // v3.31 (was: the draft)
+      const os = await sp.evaluate(() => { const s = YAM.game; s.save();
         const d = JSON.parse(localStorage.getItem(GameState.KEY)); delete d.coach; delete d.tut; delete d.poster; delete d.intro; localStorage.setItem(GameState.KEY, JSON.stringify(d)); return true; });
       await sp.reload(); await sp.waitForFunction(() => window.YAM && window.YAM.ui);
-      const os2 = await sp.evaluate(() => ({ phase: YAM.game.phase, story: YAM.ui.story.isOpen, legacy: !!YAM.game.tut.legacy, pick: ['dashboard', 'map', 'draft'].map(k => YAM.ui.tutorial.pick(k)).filter(Boolean).length, coach: YAM.game.coach, sm: document.getElementById('sm-coach').hidden }));
+      const os2 = await sp.evaluate(() => ({ phase: YAM.game.phase, story: YAM.ui.story.isOpen, legacy: !!YAM.game.tut.legacy, pick: Object.keys(Tutorial.SCREENS).map(k => YAM.ui.tutorial.pick(k)).filter(Boolean).length, coach: YAM.game.coach, sm: document.getElementById('sm-coach').hidden }));
       check('v3.30 old save (no coach / tut / poster): no intro, every note counts as seen, no coach line in the Start menu', os && os2.phase === 'calendar' && !os2.story && os2.legacy && os2.pick === 0 && os2.coach === null && os2.sm, JSON.stringify(os2));
+      // (14) v3.31: a v3.30 save still on the trial-day draft opens the OLD draft (DraftView kept for it and for DEBUG) — the v3.1 / v3.23 draft checks moved here
+      await fresh('?noboot&nointro&seed=13');
+      await sp.evaluate(() => { const d = JSON.parse(localStorage.getItem(GameState.KEY)); d.phase = 'draft'; delete d.draft.camp; localStorage.setItem(GameState.KEY, JSON.stringify(d)); });
+      await sp.reload(); await sp.waitForFunction(() => window.YAM && window.YAM.ui);
+      const spModal = () => sp.evaluate(() => { if (!document.getElementById('modal-layer').hidden) YAM.ui.modal.close(); });
+      await spModal();
+      const dr0 = await sp.evaluate(() => {
+        const s = YAM.game, w = s.globalPlayers, g = document.getElementById('dr-grid'), card = g.querySelector('.dr-card');
+        return { open: !document.getElementById('intro-draft-view').hidden, arrival: YAM.ui.arrival.isOpen, phase: s.phase, world: w.length, free: w.filter(p => p.teamId === 'free_agent').length,
+          rivals: w.filter(p => /^rival_/.test(p.teamId)).length, squad: s.squad.length, cards: g.querySelectorAll('.dr-card').length,
+          allFree: s.draft.pool.every(id => w.find(p => p.id === id).teamId === 'free_agent'), notes: !!card.querySelector('.dr-notes li') && !card.querySelector('.dr-stars') && !/★/.test(g.textContent), face: !!card.querySelector('svg'),
+          noPos: !card.querySelector('.pos'), bio: (card.querySelector('.dr-bio').textContent.match(/\d+/g) || []).length === 3, start: document.getElementById('dr-start').disabled };
+      });
+      for (let i = 0; i < 16; i++) {   // (v3.29: each signing confirmed, one retry; v3.25: a twin's mum may ask — dismissed unanswered)
+        const sel = `#dr-grid .dr-card:nth-child(${i + 1}) [data-sign]`;
+        await spModal();
+        await sp.click(sel, { force: true });   // the 16th must be refused
+        if (i < 15 && !(await sp.waitForFunction(n => YAM.game.draftSigned().length >= n, i + 1, { timeout: 1500 }).catch(() => null))) { await spModal(); await sp.click(sel, { force: true }); }
+      }
+      await spModal();
+      await sp.evaluate(() => YAM.game.save());
+      await sp.reload();   // the draft survives a reload
+      await sp.waitForFunction(() => window.YAM && window.YAM.ui);
+      await spModal();
+      const dr1 = await sp.evaluate(() => ({ signed: YAM.game.draftSigned().length, open: !document.getElementById('intro-draft-view').hidden, start: !document.getElementById('dr-start').disabled,
+        off: document.querySelectorAll('#dr-grid .dr-card:not(.on) [data-sign]:disabled').length }));
+      const picked = await sp.evaluate(() => [...YAM.game.draftSigned()]);
+      await sp.click('#dr-start');
+      const dr2 = await sp.evaluate(ids => { const s = YAM.game; return { phase: s.phase, n: s.squad.length, same: s.squad.every(p => ids.includes(p.id)) && ids.length === 15,
+        team: s.squad.every(p => p.teamId === 'player_team'), free: s.globalPlayers.filter(p => p.teamId === 'free_agent').length, world: s.globalPlayers.length, camp: s.camp,
+        xi: s.lineup.length === 11 && s.lineup.every(id => ids.includes(id)), closed: document.getElementById('intro-draft-view').hidden, nums: s.squad.map(p => p.number).sort((a, b) => a - b).join() }; }, picked);
+      check('Yard Match draft (v3.31: a v3.30 save on the trial day): 100-kid world (40 at rivals, 60 free), 30 free agents shown with face/age/height/weight + yard notes only (no stars); exactly 15 signed (16th refused, survives reload); START SEASON → squad = those 15, no camp',
+        dr0.open && !dr0.arrival && dr0.phase === 'draft' && dr0.world === 100 && dr0.free === 60 && dr0.rivals === 40 && dr0.squad === 0 && dr0.cards === 30 && dr0.allFree && dr0.notes && dr0.face && dr0.noPos && dr0.bio && dr0.start
+        && dr1.signed === 15 && dr1.open && dr1.start && dr1.off === 15 && dr2.phase === 'calendar' && dr2.n === 15 && dr2.same && dr2.team && dr2.free === 45 && dr2.world === 100 && dr2.xi && dr2.closed && dr2.camp === null
+        && dr2.nums === Array.from({ length: 15 }, (_, i) => i + 1).join(), JSON.stringify({ dr0, dr1, dr2 }));
+      const yc0 = await sp.evaluate(() => { const s = YAM.game, out = { n: 0, exact: true, mapped: 0, none: 0, seen: true };
+        for (const p of s.squad) {
+          const want = DraftView.notes(p).filter(k => YARD.SIGNAL[k]), got = p.clues || [];
+          out.n++; out.mapped += want.length; if (!want.length) out.none++;
+          if (got.length !== want.length || want.some((k, i) => got[i].source !== 'yard' || got[i].ref !== 'draft' || got[i].date !== s.calendar.date || got[i].signal !== YARD.SIGNAL[k] || got[i].textKey !== 'clue.yard.' + k)) out.exact = false;
+          if (got.some(c => !c.seen)) out.seen = false;
+        }
+        out.flag = s.squad.every(p => p.yardDone); return out; });
+      check('v3.23 START SEASON (the old draft) writes every signed kid\'s yard notes as clues (only traits with a role signal, draft date, read), nothing for pace / strong / hands / quiet',
+        yc0.n === 15 && yc0.exact && yc0.seen && yc0.flag && yc0.mapped > 0, JSON.stringify(yc0));
       await sp.close();
     }
+    /* ---------- v3.31 CAMP: the plan + gems, the internal match (split, swaps, pencil, latecomers, consequences), the cut, the registration, the deadline ---------- */
+    {
+      const cp = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      cp.on('pageerror', e => errors.push('v3.31: ' + e.message));
+      cp.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) errors.push('v3.31: ' + m.text()); });
+      cp.on('dialog', d => { errors.push('native dialog: ' + d.message()); d.dismiss(); });
+      await cp.addInitScript(() => {
+        window.YAM_SKIP_REPORTS = true;
+        const q = new URLSearchParams(location.search), seed = parseInt(q.get('seed'), 10);
+        let a = ((Number.isFinite(seed) ? seed : 1) * 2654435761) >>> 0;
+        window.__mr = 0;
+        Math.random = () => { window.__mr++; a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      });
+      const cfresh = async q => { await cp.goto(BASE + q); await cp.evaluate(() => localStorage.clear()); await cp.reload(); await cp.waitForFunction(() => window.YAM && window.YAM.ui); await cp.evaluate(() => YAM.ui.modal.close()); };
+      await cfresh('?noboot&nointro&seed=21');
+      // (1) the plan: 16 at the desk (the poster pool's seeded order, twin pair 1 together), 2 latecomers from the rest (no twins), seeded and stable, 0 Math.random
+      const p0 = await cp.evaluate(() => {
+        const s = YAM.game, pl = s.draft.camp, pool = s.draft.pool, w = s.globalPlayers, by = id => w.find(p => p.id === id), gems = [pl.gems.loud, pl.gems.quiet];
+        const all = [...pl.arrive, ...pl.late], m0 = window.__mr;
+        const again = JSON.stringify(s.campPlan()), calls = window.__mr - m0;
+        const pair = by => (id => by(id).twinId);
+        return { n: pl.arrive.length, late: pl.late.length, uniq: new Set(all).size === all.length, lateFromPool: pl.late.every(id => pool.includes(id) && !gems.includes(id) ? !pl.arrive.includes(id) : true),
+          lateNoTwin: pl.late.every(id => !by(id).twinId || gems.includes(id)), twins: pl.arrive.every(id => { const t = by(id).twinId; return !t || !pool.includes(t) || pl.arrive.includes(t); }),
+          fromPool: pl.arrive.filter(id => !gems.includes(id)).every(id => pool.includes(id)),
+          first: pl.arrive.filter(id => !gems.includes(id) && !by(id).twinId).every(id => pool.indexOf(id) < CAMP.ARRIVE),
+          stable: again === JSON.stringify({ ...pl, raised: pl.raised }) || JSON.parse(again).arrive.join() === pl.arrive.join(), calls, gems: gems.every(id => all.includes(id)) };
+      });
+      check('v3.31 camp plan: 16 at the desk in the poster pool\'s seeded order (twin pair 1 arrives together), 2 latecomers from the rest of the pool (no twins), the 2 gems among the 18; drawn again = the same, 0 Math.random',
+        p0.n === CAMP.ARRIVE && p0.late === CAMP.LATE && p0.uniq && p0.lateFromPool && p0.lateNoTwin && p0.twins && p0.fromPool && p0.first && p0.stable && p0.calls === 0 && p0.gems, JSON.stringify(p0));
+      // (2) the gems on 150 worlds: loud (best current fit, growth room 4–6) and quiet (13, room 9–10) always among the 18; seeded only
+      const gm = await cp.evaluate(() => {
+        const R = Math.random, mul = seed => { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+        let ok = 0, n = 0, calls = 0, raised = 0, best = 0, bad = [];
+        for (let seed = 1; seed <= 150; seed++) {
+          Math.random = mul(seed);
+          const world = GameState.buildWorld(new Set()), pool0 = shuffle(world.filter(p => p.teamId === 'free_agent')).slice(0, WORLD.DRAFT_POOL).map(p => p.id);
+          makeTwins(world, pool0);
+          let c = 0; Math.random = () => { c++; return 0.5; };
+          const pool = GameState.posterPool(world, pool0, ['school', 'garages']);
+          const g = Object.assign(Object.create(GameState.prototype), { globalPlayers: world, draft: { pool } });
+          const plan = g.campPlan(); calls += c;
+          const all = [...plan.arrive, ...plan.late], L1 = world.find(p => p.id === plan.gems.loud), Q = world.find(p => p.id === plan.gems.quiet);
+          if (plan.raised) { Q.psych.potential = Math.max(Q.psych.potential, CAMP.GEM.QUIET_RAISE); raised++; }
+          const fit = p => Math.max(...Object.values(roleFit(p)));
+          const top = world.filter(p => p.teamId === 'free_agent' && !p.twinId && p.psych.potential >= 4 && p.psych.potential <= 6).every(p => fit(p) <= fit(L1) + 1e-9);
+          const okL = !!L1 && all.includes(L1.id) && L1.psych.potential >= 4 && L1.psych.potential <= 6 && !L1.twinId && top;
+          const okQ = !!Q && all.includes(Q.id) && Q.bio.age === 13 && Q.psych.potential >= 9 && Q.psych.potential <= 10 && Q !== L1;
+          n++; if (okL && okQ && all.length === 18 && new Set(all).size === 18) ok++; else if (bad.length < 3) bad.push(seed);
+          if (top) best++;
+        }
+        Math.random = R;
+        return { ok, n, calls, raised, best, bad };
+      });
+      check('v3.31 gems (150 worlds): the loud one (the best current fit among free agents with growth room 4–6) and the quiet one (13 years old, room 9–10 — raised to 9 when the world has none) are always among the 18; no Math.random, the world order untouched',
+        gm.ok === gm.n && gm.calls === 0, JSON.stringify(gm));
+      // (3) the arrival → the split: two equal sides of our kids (8 + 8 with 16 here → 3 empty shirts each), keepers by "hands" (else the tallest)
+      const sp0 = await cp.evaluate(() => {
+        const s = YAM.game, ui = YAM.ui, m0 = window.__mr; ui.arrival.revealAll(); s.finishArrival(); const calls = window.__mr - m0;   // the state: 0 calls (the pitch preview below animates with its own randomness)
+        ui.arrival.close(); ui.cal.attach(s.calendar); ui.calMonth = null; ui.prepareMatch(); ui.renderAll(); ui.show('match'); ui.campMatch.open();
+        const cpp = s.dayState().camp, ids = [...cpp.sides[0], ...cpp.sides[1]].filter(Boolean), hands = s.squad.filter(p => GameState.noteLine(p) === 'GK').length;
+        const keepers = [cpp.sides[0][0], cpp.sides[1][0]].map(id => s.player(id));
+        return { calls, open: YAM.ui.campMatch.isOpen, a: cpp.sides[0].filter(Boolean).length, b: cpp.sides[1].filter(Boolean).length, ghosts: cpp.sides.map(x => x.filter(v => !v).length).join(),
+          all: new Set(ids).size === s.squad.length && ids.length === s.squad.length, extra: cpp.extra.length, n: cpp.n,
+          gk: hands >= 2 ? keepers.every(p => GameState.noteLine(p) === 'GK') : keepers.every(Boolean), tutPen: TUTORIAL_HINTS.some(h => h.id === 'camp.pencil' && h.screen === 'campmatch'),
+          text: document.getElementById('campm-body').textContent.includes(L.team(CAMP.SIDES[0])) && document.getElementById('campm-body').textContent.includes(L.team(CAMP.SIDES[1])) };
+      });
+      check('v3.31 split: [ ON THE PITCH ] (0 Math.random) → BIBS_VS_SHIRTS.EXE: all 16 kids on two equal sides (8 v 8, 3 empty shirts each), keepers by "hands" else the tallest, no one sitting out',
+        sp0.calls === 0 && sp0.open && sp0.a === 8 && sp0.b === 8 && sp0.ghosts === '3,3' && sp0.all && sp0.extra === 0 && sp0.n === 8 && sp0.gk && sp0.tutPen && sp0.text, JSON.stringify(sp0));
+      // (4) swaps ≤ 3 before kick-off, pencil ≤ 3 per half; the engine: intra, no shouts / captain / Force Win / cohesion / bonds, neutral rep
+      const sw = await cp.evaluate(() => {
+        const s = YAM.game, ui = YAM.ui, cpp = s.dayState().camp, A = cpp.sides[0].filter(Boolean), B = cpp.sides[1].filter(Boolean);
+        const r = [s.campSwap(A[1], B[1]), s.campSwap(A[2], A[3]), s.campSwap(A[4], B[4]), s.campSwap(A[5], B[5])];
+        const swapped = cpp.sides[1].includes(A[1]) && cpp.sides[0].includes(B[1]);
+        const pen = [s.campPencil(A[1], 1), s.campPencil(B[2], 1), s.campPencil(A[6], 1), s.campPencil(B[6], 1)];
+        s.cheats.forceWin = true; ui.mentality = 'balanced';
+        ui.campMatch.go(false);
+        const e = ui.engine;
+        document.querySelector('[data-shout="attack"]').click();
+        return { r: r.map(x => x || 'ok').join(), swapped, pen: pen.join(), list: cpp.pencil[1].length, intra: e?.intra, both: [0, 1].every(si => e.sides[si].players.every(p => s.player(p.id) || GameState.isGhost(p))),
+          ghostsOff: e.sides.every(sd => sd.players.filter(p => GameState.isGhost(p)).every(p => e.sentOff.has(p.id) && !e.everPlayed.has(p.id))),
+          forceWin: e.forceWin, rep: e.repBonus, coh: JSON.stringify(e.cohesion), bonds: e.bonds, cap: e.captain(), shout: ui.mentality, eng: e.mentality + '/' + e.oppMentality,
+          title: document.getElementById('match-title').textContent.includes(L.t('match.titleIntra').split('—')[1].trim()), home: document.getElementById('sb-home').textContent === L.team(CAMP.SIDES[0]) };
+      });
+      check('v3.31 internal match setup: ≤ 3 swaps before kick-off (the 4th refused), pencil ≤ 3 per half; MatchEngine(home = Bibs, away = Shirts) with intra, both sides our kids, empty shirts as missing; no Force Win (even when set), neutral rep, no cohesion / bond terms, no captain, shouts ignored; the Match screen says Bibs vs Shirts',
+        sw.r === 'ok,ok,ok,camp.swap.limit' && sw.swapped && sw.pen === 'true,true,true,false' && sw.list === 3 && sw.intra && sw.both && sw.ghostsOff && sw.forceWin === false && sw.rep === 0
+        && sw.coh === '[null,null]' && sw.bonds === null && sw.cap === null && sw.shout === 'balanced' && sw.eng === 'balanced/balanced' && sw.title && sw.home, JSON.stringify(sw));
+      if (SHOTS) await cp.screenshot({ path: path.join(__dirname, 'shots', '42-camp-live-pencil.png') });
+      // (5) half-time on the trial day: "Two latecomers" → [ Let them play ]; the split window again (3 new swaps, a new pencil); a swap between the sides on the live engine
+      const ht = await cp.evaluate(() => {
+        const s = YAM.game, ui = YAM.ui, e = ui.engine; e.stop(); for (let g = 0; !e.htLogged && g < 300; g++) e.tick();
+        const modal = !document.getElementById('modal-layer').hidden && document.getElementById('modal-title').textContent === L.t('camp.late.title');
+        document.querySelector('#modal-btns .btn.go').click();
+        const cpp = s.dayState().camp, n = s.squad.length, subs = e.subs.length, open = ui.campMatch.isOpen, half = cpp.half, swaps = cpp.swaps;
+        const real = si => e.sides[si].entries.slice(1).map(x => x.p).filter(p => !GameState.isGhost(p) && !e.sentOff.has(p.id));
+        const a = real(0)[1].id, b = real(1)[1].id;
+        ui.campMatch.pick(a); ui.campMatch.pick(b);
+        const moved = e.sides[1].players.some(p => p.id === a) && e.sides[0].players.some(p => p.id === b);
+        const pen2 = s.campPencil(b, 2);
+        window.__htB = b; window.__mor = Object.fromEntries(s.squad.map(p => [p.id, p.dyn.morale]));
+        window.__bonds = JSON.stringify(s.bonds); window.__k0 = EVENTS_CFG.KNOCK_TO_INJURY; EVENTS_CFG.KNOCK_TO_INJURY = 1;
+        const victim = e.sides[0].entries[5].p; e.injured.add(victim.id); window.__victim = victim.id;
+        return { modal, n, subs, open, half, swaps, moved, swapsAfter: cpp.swaps, pen2 };
+      });
+      check('v3.31 half-time (trial day): "Two latecomers" → [ Let them play ] — 18 in the camp, 2 substitutions; the split window again (half 2, swaps reset to 3); a swap between the sides moves the two kids on the live pitch; the pencil starts again',
+        ht.modal && ht.n === CAMP.ARRIVE + CAMP.LATE && ht.subs === 2 && ht.open && ht.half === 2 && ht.swaps === 0 && ht.moved && ht.swapsAfter === 1 && ht.pen2, JSON.stringify(ht));
+      await cp.click('#campm-go');
+      const ft = await cp.evaluate(() => {
+        const s = YAM.game, ui = YAM.ui, e = ui.engine; e.stop(); for (let g = 0; !e.finished && g < 400; g++) e.tick();
+        EVENTS_CFG.KNOCK_TO_INJURY = window.__k0;
+        const g = s.camp.games[0], real = [...e.everPlayed].filter(id => s.player(id)), pen = [...new Set([...s.dayState().camp.pencil[1], ...s.dayState().camp.pencil[2]])];
+        const campClues = s.squad.filter(p => (p.clues || []).some(c => c.source === 'camp'));
+        const before = JSON.parse(window.__bonds), after = s.bonds, changed = Object.keys(after).filter(k => (after[k]?.v ?? 0) !== (before[k]?.v ?? 0));
+        const nb = new Set(); for (const sd of e.sides) { const l = sd.entries.map(x => x.p.id); for (const [i, j] of bondNeighbours(sd.formation)) nb.add(bondKey(l[i], l[j])); }
+        return { phase: s.phase, rows: g.rows.length === real.length, cols: g.rows.every(r => ['min', 'passOk', 'passFail', 'tackles', 'intercepts', 'dribbleOk', 'dribbleFail', 'shots', 'onTarget', 'goals', 'assists', 'saves', 'rating', 'side'].every(k => k in r)),
+          mins: g.rows.filter(r => s.camp.late.includes(r.id)).every(r => r.min < 90), penOnly: campClues.every(p => pen.includes(p.id)) && campClues.length === pen.filter(id => real.includes(id)).length,
+          clueRef: campClues.every(p => p.clues.some(c => c.source === 'camp' && c.ref === '2004-08-21' && c.date === '2004-08-21')), icon: CLUES.SOURCES.camp === '\u{1F3BD}',
+          gPen: g.pencil.length === pen.filter(id => real.includes(id)).length,
+          season: Object.keys(s.seasonStats).length, table: s.league.playedMatchdays(), talk: s.talkPending, review: s.review, after: s.after, intra: s.lastReport?.intra, nb: s.notebookUnlocked,
+          morale: s.squad.every(p => p.dyn.morale === window.__mor[p.id]), energy: s.squad.some(p => p.energy < 100),
+          bondsIn: changed.every(k => nb.has(k) && after[k].v - (before[k]?.v ?? after[k].v - 1) <= BOND.TRAIN), bondsN: changed.length,
+          knock: s.player(window.__victim).injuryDays, res: ui.campResults.isOpen };
+      });
+      check('v3.31 full time: counters for everyone who played (camp.games: minutes, passes, tackles, interceptions, dribbles, shots, goals, assists, saves, rating); a clue (source camp 🎽, the match date) only for the pencilled kids; no season stats / table / Coach\'s Word / REVIEW / AFTER_GAME / Notebook; morale unchanged, energy spent; bonds +1 only for neighbours inside a side; a knock ≤ 3 days; the results window',
+        ft.phase === 'post' && ft.rows && ft.cols && ft.mins && ft.penOnly && ft.clueRef && ft.icon && ft.gPen && ft.season === 0 && ft.table === 0 && !ft.talk && ft.review === null && ft.after === null && ft.intra && !ft.nb
+        && ft.morale && ft.energy && ft.bondsIn && ft.bondsN > 0 && ft.knock >= 1 && ft.knock <= 3 && ft.res, JSON.stringify(ft));
+      // (6) the results: sortable, no hidden skills; in person from here (he played today)
+      const rs = await cp.evaluate(() => {
+        const body = document.getElementById('campr-body'), names = () => [...body.querySelectorAll('tbody tr td.nm')].map(td => td.textContent.trim());
+        body.querySelector('th[data-sort="name"]').click(); const asc = names(); const sorted = [...asc].sort((a, b) => a.localeCompare(b)).join() === asc.join();
+        body.querySelector('th[data-sort="rating"]').click(); const r = [...body.querySelectorAll('tbody tr td.rt')].map(td => +td.textContent);
+        const head = [...body.querySelectorAll('thead th')].map(th => th.dataset.sort).join();
+        return { sorted, desc: r.every((x, i) => i === 0 || r[i - 1] >= x), head: head === CampResultsView.COLS.join(), hidden: !/PAS\*|OVR|ROOM|POT/.test(body.textContent), rows: body.querySelectorAll('tbody tr').length };
+      });
+      if (SHOTS) await cp.screenshot({ path: path.join(__dirname, 'shots', '43-camp-results.png') });
+      check('v3.31 results window: a column click sorts (name A→Z, rating high→low), only visible counters (no hidden skills)', rs.sorted && rs.desc && rs.head && rs.hidden && rs.rows === CAMP.ARRIVE + CAMP.LATE, JSON.stringify(rs));
+      // (7) the cut in person (today, after the match): his reaction by temperament, friends here −3, Squad −1 (×0.5 before matchday 1); by phone the next day: who picks up (seeded), Parents −1 / −2 / 0, friends −2 the morning after
+      const cut1 = await cp.evaluate(() => {
+        const s = YAM.game, ui = YAM.ui, date = s.calendar.date, kids = [...s.squad].sort((a, b) => a.number - b.number);
+        const nonGk = kids.filter(p => !s.campKeeperCand(p)), [k1, f1] = nonGk.slice(-2);
+        Object.assign(k1.psych, { composure: 5, passion: 16, discipline: 5 });   // → argues
+        const k = bondKey(k1.id, f1.id); (s.bonds[k] ||= { v: 0, root: null, since: date, last: date }).v = 40;
+        const m0 = f1.dyn.morale, sq0 = s.rep.squad, here = s.campHere(k1.id);
+        ui.campCutDo(k1.id, 'person');
+        ui.events.view.finishTyping();
+        const talk = !document.getElementById('talk-layer').hidden, text = document.getElementById('talk-text').textContent.trim();
+        const want = L.t('camp.react.argue', { b: '' }).split('!')[0].slice(0, 8);
+        document.querySelector('#talk-choices .talk-btn').click();
+        return { here, talk, text, argue: text.replace(/^[«"“\s]+/, '').startsWith(want), closed: document.getElementById('talk-layer').hidden, gone: !s.player(k1.id), free: s.globalPlayers.find(p => p.id === k1.id).teamId === 'free_agent',
+          friend: f1.dyn.morale - m0, squad: s.rep.squad - sq0, cut: s.camp.cut.at(-1).how, react: [s.campReaction({ psych: { composure: 13, passion: 16, discipline: 5 } }), s.campReaction({ psych: { composure: 8, passion: 12, discipline: 12 } })].join(),
+          expelled: (s.expelled || []).length, diary: s.diary.at(-1).key };
+      });
+      if (SHOTS) await cp.screenshot({ path: path.join(__dirname, 'shots', '44-camp-cut.png') });
+      check('v3.31 cut in person (he played today): DialogueView with his reaction by temperament (passion ≥ 14 + discipline ≤ 8 → argues; composure ≥ 12 → accepts; else upset); friends here morale −3, Squad −1; a free agent again, not the v2.9 expel',
+        cut1.here && cut1.talk && cut1.argue && cut1.closed && cut1.gone && cut1.free && cut1.friend === CAMP.HERE_MORALE && cut1.squad === -1 && cut1.cut === 'person' && cut1.react === 'accept,upset' && cut1.expelled === 0 && cut1.diary === 'camp.cutd.person', JSON.stringify(cut1));
+      await cp.evaluate(() => { YAM.ui.campResults.close(); YAM.ui.closeMatchday(); });
+      const cut2 = await cp.evaluate(() => {
+        const s = YAM.game, date = s.calendar.date, out = { day: date, away: null, calls: {} };
+        const cand = s.squad.filter(p => !s.campKeeperCand(p));
+        out.away = s.campCutBlock(cand[0].id, 'person');   // Sunday: nobody is here
+        const want = { kid: CAMP.PARENTS.kid, mum: CAMP.PARENTS.parent, dad: CAMP.PARENTS.parent };
+        const kidOf = who => cand.find(p => s.player(p.id) && s.campCaller(p, date) === who);
+        s.twinLeaveForce = 0;
+        let checks = [];
+        for (const who of ['kid', 'mum', 'dad']) {
+          const p = kidOf(who); if (!p) continue;
+          p.wealth = 'middle';
+          const fr = s.squad.find(q => q !== p && !checks.some(c => c.f === q.id)); const k = bondKey(p.id, fr.id); (s.bonds[k] ||= { v: 0, root: null, since: date, last: date }).v = 30;
+          const par0 = s.rep.parents, r = s.campCut(p.id, 'phone');
+          checks.push({ who, got: r.who, line: r.line, dp: s.rep.parents - par0, want: Math.sign(want[who]) * Math.max(1, Math.trunc(Math.abs(want[who]) * PRESEASON.REP_MULT)), f: fr.id, fm: fr.dyn.morale });
+        }
+        const poor = cand.find(p => s.player(p.id) && s.campCaller(p, date) !== 'kid');
+        if (poor) { poor.wealth = 'poor'; const par0 = s.rep.parents, r = s.campCut(poor.id, 'phone'); checks.push({ who: 'poor', got: r.who, line: r.line, dp: s.rep.parents - par0, want: 0 }); }
+        s.twinLeaveForce = null;
+        const news = s.camp.news.length;
+        s.campDaily(date);
+        for (const c of checks) if (c.f) c.after = s.player(c.f)?.dyn.morale - c.fm;
+        out.checks = checks; out.news = news; out.newsLeft = s.camp.news.length; out.line = s.diary.some(d => d.key === 'camp.news' && d.date === isoAdd(date, 1));
+        out.seeded = cand.slice(0, 5).every(p => s.campCaller(p, date) === s.campCaller(p, date));
+        return out;
+      });
+      check('v3.31 cut by phone (any day; in person only when he is here — not on a Sunday): who picks up is seeded (kid 50 % / mum 30 % / dad 20 %); kid → Parents −1, parent −2, a poor family 0 (×0.5 rule before matchday 1); his friends hear it the next morning (−2, a diary line)',
+        cut2.away === 'camp.cutNo.away' && cut2.checks.length >= 3 && cut2.checks.every(c => c.got === (c.who === 'poor' ? c.got : c.who) && c.dp === c.want) && cut2.checks.some(c => c.who === 'poor' && c.line === 'market')
+        && cut2.checks.filter(c => c.f).every(c => c.after <= CAMP.NEWS_MORALE) && cut2.news >= 1 && cut2.newsLeft === 0 && cut2.line && cut2.seeded, JSON.stringify(cut2));
+      // (8) blocks: below 12 / no keeper candidate left; a twin goes with his brother (50 %) or takes it hard (−15); during a live match: no cut
+      const blk = await cp.evaluate(() => {
+        const s = YAM.game, keep = s.squad.slice(), out = {};
+        s.squad = keep.slice(0, CAMP.MIN); out.size = s.campCutBlock(s.squad[0].id);
+        const gk = keep.filter(p => s.campKeeperCand(p)), rest = keep.filter(p => !s.campKeeperCand(p));
+        s.squad = [...rest, gk[0]]; out.gk = s.squad.length > CAMP.MIN ? s.campCutBlock(gk[0].id) : 'camp.cutNo.gk';
+        s.squad = keep;
+        const ui = YAM.ui, e0 = ui.engine; ui.engine = { finished: false }; ui.campCutAsk(s.squad.find(p => !s.campKeeperCand(p)).id); out.live = document.getElementById('modal-text').textContent.includes(L.t('camp.cutNo.live')); ui.modal.close(); ui.engine = e0;
+        return out;
+      });
+      check('v3.31 cut blocks: fewer than 12 would remain → refused with a reason; the last keeper candidate can\'t go; never during a live match',
+        blk.size === 'camp.cutNo.size' && blk.gk === 'camp.cutNo.gk' && blk.live, JSON.stringify(blk));
+      // (9) the season registration: 12–15 with a keeper candidate, "final"; the others leave (no Parents penalty, friends −2), friendlies on the remaining Saturdays, the League opens
+      const reg = await cp.evaluate(() => {
+        const s = YAM.game, ui = YAM.ui, kids = [...s.squad].sort((a, b) => a.number - b.number), gk = kids.filter(p => s.campKeeperCand(p)), out = { n0: kids.length, gkN: gk.length };
+        if (!gk.length) return out;
+        ui.renderAll();
+        out.btn = !document.getElementById('btn-camp-reg').hidden && !document.getElementById('btn-camp-reg').disabled;
+        ui.campReg.open(); ui.campReg.picks = []; for (const p of kids.slice(0, CAMP.MIN - 1)) ui.campReg.toggle(p.id);
+        out.size = document.getElementById('creg-go').disabled && s.campRegisterBlock(ui.campReg.picks) === 'camp.reg.no.size';
+        const nk = kids.filter(p => !s.campKeeperCand(p));
+        out.gk = nk.length >= CAMP.MIN ? s.campRegisterBlock(nk.slice(0, CAMP.MIN).map(p => p.id)) === 'camp.reg.no.gk' : true;
+        ui.campReg.picks = []; const pick = [gk[0], ...kids.filter(p => p !== gk[0])].slice(0, CAMP.MIN); for (const p of pick) ui.campReg.toggle(p.id);
+        out.ok = !document.getElementById('creg-go').disabled;
+        const leaver = kids.find(p => !pick.includes(p)), mate = pick.find(p => p !== gk[0]);
+        (s.bonds[bondKey(leaver.id, mate.id)] ||= { v: 0, root: null, since: s.calendar.date, last: s.calendar.date }).v = 30;
+        const m0 = mate.dyn.morale, par0 = s.rep.parents;
+        document.getElementById('creg-go').click();
+        out.confirm = !document.getElementById('modal-layer').hidden && document.getElementById('modal-text').textContent.includes(L.t('camp.g.confirm'));
+        document.querySelector('#modal-btns .btn.go').click();
+        out.n = s.squad.length; out.left = kids.filter(p => !pick.includes(p)).every(p => s.globalPlayers.find(q => q.id === p.id).teamId === 'free_agent');
+        out.parents = s.rep.parents - par0; out.mate = mate.dyn.morale - m0; out.reg = !!s.camp.registered && !s.camp.open;
+        out.league = !document.body.classList.contains('camp-open'); out.btnGone = document.getElementById('btn-camp-reg').hidden;
+        const next = s.nextMatchEvent(); out.next = next.type === 'friendly' && !s.campIntra(next) && !s.matchContext().intra && !!s.matchContext().friendly;
+        out.closed = ui.campReg.layer.hidden;
+        return out;
+      });
+      if (SHOTS) await cp.screenshot({ path: path.join(__dirname, 'shots', '45-camp-registered.png') });
+      check('v3.31 season registration: [ SEASON REGISTRATION ] on the Dashboard while the camp is open; 12–15 names with a keeper candidate (fewer / no keeper → [ SUBMIT ] off with a reason); "This is final. The others will leave." → the others are free agents (no Parents penalty), a friend who stays −2; the League opens; the next Saturday is a friendly again',
+        reg.btn && reg.size && reg.gk && reg.ok && reg.confirm && reg.n === CAMP.MIN && reg.left && reg.parents === 0 && reg.mate === CAMP.REG_MORALE && reg.reg && reg.league && reg.btnGone && reg.next && reg.closed, JSON.stringify(reg));
+      // (10) the deadline: Fri 17 Sep without a registration → the window is a blocker of the day (no close, no Esc, no CONTINUE); below 12 → bring a cut kid back (no penalty)
+      await cfresh('?noboot&nointro&seed=22');
+      await campDay1(cp);
+      const dl = await cp.evaluate(async () => {
+        const s = YAM.game, ui = YAM.ui, out = {};
+        {   // twins (v3.25 shared fate): the brother leaves with him (forced 1) or stays with morale −15 (forced 0)
+          const rest = s.squad.filter(p => !s.campKeeperCand(p) && !p.twinId), [a, b, c, d] = rest.slice(0, 4);
+          a.twinId = b.id; b.twinId = a.id; c.twinId = d.id; d.twinId = c.id; const m0 = d.dyn.morale;
+          s.twinLeaveForce = 1; s.campCut(a.id, 'phone'); out.follow = !s.player(b.id) && s.camp.cut.at(-1).how === 'twin' && s.camp.cut.at(-1).id === b.id;
+          s.twinLeaveForce = 0; s.campCut(c.id, 'phone'); out.stay = !!s.player(d.id) && d.dyn.morale === Math.max(0, m0 + TWINS.LEAVE_MORALE);
+          s.twinLeaveForce = null; d.twinId = null;
+        }
+        const cut = s.squad.filter(p => !s.campKeeperCand(p)).slice(0, s.squad.length - CAMP.MIN + 1);
+        for (const p of cut) s.campDrop(p, 'phone', 'kid');
+        s.calendar.date = s.camp.deadline; s.today = null; s.week = null; s.weekState().confirmed = true; s.dayState().briefed = true;
+        ui.renderAll();
+        out.n = s.squad.length; out.stop = ui.isStopDay(); out.blk = ui.dayBlockers()[0];
+        ui.onDashAction();
+        out.open = ui.campReg.isOpen; out.x = document.getElementById('creg-x').hidden; out.dead = !document.getElementById('creg-dead').hidden;
+        ui.campReg.close(); out.stays = ui.campReg.isOpen;
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); out.esc = ui.campReg.isOpen;
+        const d0 = s.calendar.date; ui.continueDays(); out.date = s.calendar.date === d0;
+        const back = document.querySelectorAll('#creg-left [data-back]');
+        out.backN = back.length; const par0 = s.rep.parents;
+        if (back[0]) back[0].click();
+        out.n2 = s.squad.length; out.parents = s.rep.parents - par0;
+        return out;
+      });
+      if (SHOTS) await cp.screenshot({ path: path.join(__dirname, 'shots', '46-camp-deadline.png') });
+      check('v3.31 twins in the camp: cut one → his brother leaves with him (forced 50 % → 1) or stays with morale −15; deadline (Fri 17 Sep): a stop day whose first blocker is the registration — the window opens by itself and can\'t be closed (no ×, close / Esc ignored), CONTINUE doesn\'t pass the day; with fewer than 12 in the camp the cut kids can come back (best rating first, no penalty)',
+        dl.follow && dl.stay && dl.n === CAMP.MIN - 1 && dl.stop && dl.blk === 'register' && dl.open && dl.x && dl.dead && dl.stays && dl.esc && dl.date && dl.backN >= 1 && dl.n2 === CAMP.MIN && dl.parents === 0, JSON.stringify(dl));
+      // (11) texts EN + RU, the old in-season save has no camp
+      const tx = await cp.evaluate(() => {
+        const keys = Object.keys(I18N.en).filter(k => /^camp\.|^tut\.camp\.|intra/.test(k));
+        return { n: keys.length, ru: keys.every(k => I18N.ru[k]), names: !/\{k\}а|\{b\}а|\{k\}у|\{b\}у/.test(keys.map(k => I18N.ru[k]).join(' ')), argue: I18N.ru['camp.react.argue'].includes('{b}') };
+      });
+      check('v3.31 texts: every camp line EN + RU (names stay nominative in Russian)', tx.n > 60 && tx.ru && tx.names && tx.argue, JSON.stringify(tx));
+      await cp.close();
+    }
+
 
     await page.goto(FILE);
     await page.evaluate(() => localStorage.clear());
@@ -333,38 +659,39 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     check('dashboard backdrop visible', await page.evaluate(() => document.getElementById('scene-office').classList.contains('active')));
     await closeModal();
 
-    // v3.1: a new academy starts with the Yard Match draft (world of 100 kids, 30 on the pitch, sign 15)
-    const dr0 = await page.evaluate(() => {
-      const s = YAM.game, w = s.globalPlayers, g = document.getElementById('dr-grid'), card = g.querySelector('.dr-card');
-      return { open: !document.getElementById('intro-draft-view').hidden, phase: s.phase, world: w.length, free: w.filter(p => p.teamId === 'free_agent').length,
-        rivals: w.filter(p => /^rival_/.test(p.teamId)).length, squad: s.squad.length, cards: g.querySelectorAll('.dr-card').length,
-        allFree: s.draft.pool.every(id => w.find(p => p.id === id).teamId === 'free_agent'), notes: !!card.querySelector('.dr-notes li') && !card.querySelector('.dr-stars') && !/★/.test(g.textContent), face: !!card.querySelector('svg'),
-        noPos: !card.querySelector('.pos'), bio: (card.querySelector('.dr-bio').textContent.match(/\d+/g) || []).length === 3, start: document.getElementById('dr-start').disabled };
+    // v3.31: a new academy (?nointro) opens on the trial-day desk — the camp (the v3.1 draft checks moved to "a v3.30 draft save" above)
+    const ca0 = await page.evaluate(() => {
+      const s = YAM.game, w = s.globalPlayers, g = document.getElementById('arr-grid');
+      YAM.ui.arrival.revealAll();
+      const card = g.querySelector('.arr-card');
+      return { open: YAM.ui.arrival.isOpen, draft: !document.getElementById('intro-draft-view').hidden, phase: s.phase, world: w.length, free: w.filter(p => p.teamId === 'free_agent').length,
+        rivals: w.filter(p => /^rival_/.test(p.teamId)).length, squad: s.squad.length, cards: g.querySelectorAll('.arr-card:not(.empty)').length,
+        order: [...g.querySelectorAll('.arr-card')].map(c => c.dataset.pid).join() === s.draft.camp.arrive.join(), allFree: s.draft.camp.arrive.every(id => w.find(p => p.id === id).teamId === 'free_agent'),
+        notes: !!card.querySelector('.arr-notes li') && !/★/.test(g.textContent), about: card.textContent.includes(L.t('camp.arr.about')), face: !!card.querySelector('svg'), noPos: !card.querySelector('.pos'),
+        bio: (card.querySelector('.arr-bio').textContent.match(/\d+/g) || []).length === 3, go: !document.getElementById('arr-go').disabled, art: document.getElementById('arr-art').getAttribute('src'),
+        team: getComputedStyle(document.querySelector('#taskbar .tk[data-view="team"]')).display };
     });
-    // v3.29: on a slow runner a click could land while the grid re-renders — each signing is confirmed (one retry) before the next
-    for (let i = 0; i < 16; i++) {
-      const sel = `#dr-grid .dr-card:nth-child(${i + 1}) [data-sign]`;
-      await closeModal();   // (v3.25: a twin's mum may ask — dismissed unanswered, as before her request existed; it sat over the grid and ate the next click)
-      await page.click(sel, { force: true });   // the 16th must be refused
-      if (i < 15 && !(await page.waitForFunction(n => YAM.game.draftSigned().length >= n, i + 1, { timeout: 1500 }).catch(() => null))) { await closeModal(); await page.click(sel, { force: true }); }
-    }
-    await closeModal();
     await page.evaluate(() => YAM.game.save());
-    await page.reload();   // the draft survives a reload
+    await page.reload();   // the desk survives a reload (the same kids, in the same order)
     await page.waitForFunction(() => window.YAM && window.YAM.ui);
     await closeModal();
-    const dr1 = await page.evaluate(() => ({ signed: YAM.game.draftSigned().length, open: !document.getElementById('intro-draft-view').hidden, start: !document.getElementById('dr-start').disabled,
-      off: document.querySelectorAll('#dr-grid .dr-card:not(.on) [data-sign]:disabled').length }));
-    const picked = await page.evaluate(() => [...YAM.game.draftSigned()]);
-    await page.click('#dr-start');
-    const dr2 = await page.evaluate(ids => { const s = YAM.game; return { phase: s.phase, n: s.squad.length, same: s.squad.every(p => ids.includes(p.id)) && ids.length === 15,
-      team: s.squad.every(p => p.teamId === 'player_team'), free: s.globalPlayers.filter(p => p.teamId === 'free_agent').length, world: s.globalPlayers.length,
-      xi: s.lineup.length === 11 && s.lineup.every(id => ids.includes(id)), closed: document.getElementById('intro-draft-view').hidden, nums: s.squad.map(p => p.number).sort((a, b) => a - b).join() }; }, picked);
-    check('Yard Match draft: 100-kid world (40 at rivals, 60 free), 30 free agents shown with face/age/height/weight + yard notes only (no stars); exactly 15 signed (16th refused, survives reload); START SEASON → squad = those 15',
-      dr0.open && dr0.phase === 'draft' && dr0.world === 100 && dr0.free === 60 && dr0.rivals === 40 && dr0.squad === 0 && dr0.cards === 30 && dr0.allFree && dr0.notes && dr0.face && dr0.noPos && dr0.bio && dr0.start
-      && dr1.signed === 15 && dr1.open && dr1.start && dr1.off === 15 && dr2.phase === 'calendar' && dr2.n === 15 && dr2.same && dr2.team && dr2.free === 45 && dr2.world === 100 && dr2.xi && dr2.closed
-      && dr2.nums === Array.from({ length: 15 }, (_, i) => i + 1).join(), JSON.stringify({ dr0, dr1, dr2 }));
-    // v3.23: signing writes the yard notes as clues — exactly the mapped ones, source 'yard', ref 'draft', the draft date, the signal from YARD.SIGNAL
+    const ca1 = await page.evaluate(() => ({ open: YAM.ui.arrival.isOpen, phase: YAM.game.phase, arrive: YAM.game.draft.camp.arrive.join() }));
+    const arrived = await page.evaluate(() => [...YAM.game.draft.camp.arrive]);
+    await page.evaluate(() => YAM.ui.arrival.revealAll());
+    await page.click('#arr-go');
+    const ca2 = await page.evaluate(ids => { const s = YAM.game, c = s.camp, tall = [...s.squad].sort((a, b) => b.bio.height - a.bio.height)[0];
+      return { phase: s.phase, n: s.squad.length, order: s.squad.map(p => p.id).join() === ids.join(), nums: s.squad.map(p => p.number).join() === ids.map((_, i) => i + 1).join(),
+        team: s.squad.every(p => p.teamId === 'player_team' && !p.tag), free: s.globalPlayers.filter(p => p.teamId === 'free_agent').length, world: s.globalPlayers.length,
+        keeper: s.lineup[0] === tall.id, xi: s.lineup.length === 11 && new Set(s.lineup).size === 11, draft: s.draft, yard: s.squad.every(p => p.yardDone),
+        camp: !!c && c.open && c.registered === null && c.deadline === '2004-09-17' && c.games.length === 0 && c.late.length === CAMP.LATE && Object.keys(c.arrived).length === ids.length,
+        fr0: s.calendar.events.some(e => e.id === 'fr0' && e.date === '2004-08-21' && e.type === 'friendly' && !e.done), ctx: s.matchContext()?.intra, view: YAM.ui.view, split: YAM.ui.campMatch.isOpen,
+        league: document.body.classList.contains('camp-open') && getComputedStyle(document.querySelector('#taskbar .tk[data-view="table"]')).display === 'none' }; }, arrived);
+    check('v3.31 trial day: the desk (trial-desk.webp) shows 16 kids one by one — face, age, height, weight, "About me" (yard notes; no stars, no position) — in the plan\'s order, all free agents; it survives a reload; [ ON THE PITCH ] → all 16 in the squad (shirts in arrival order, no tags, the tallest in goal), yard clues, state.camp (deadline Fri 17 Sep), the internal match fr0 the same day, the split window; the League waits (hidden)',
+      ca0.open && !ca0.draft && ca0.phase === 'arrival' && ca0.world === 100 && ca0.free === 60 && ca0.rivals === 40 && ca0.squad === 0 && ca0.cards === CAMP.ARRIVE && ca0.order && ca0.allFree && ca0.notes && ca0.about && ca0.face && ca0.noPos && ca0.bio && ca0.go
+      && ca0.art === CAMP.IMG.DESK && ca0.team === 'none' && ca1.open && ca1.phase === 'arrival' && ca1.arrive === arrived.join()
+      && ca2.phase === 'matchday' && ca2.n === CAMP.ARRIVE && ca2.order && ca2.nums && ca2.team && ca2.free === 60 - CAMP.ARRIVE && ca2.world === 100 && ca2.keeper && ca2.xi && ca2.draft === null && ca2.yard
+      && ca2.camp && ca2.fr0 && ca2.ctx && ca2.view === 'match' && ca2.split && ca2.league, JSON.stringify({ ca0, ca1, ca2 }));
+    // the yard notes became clues at arrival (v3.23 rule, ported from START SEASON): exactly the mapped ones, source 'yard', ref 'draft', the trial date
     const yc = await page.evaluate(() => { const s = YAM.game, out = { n: 0, exact: true, mapped: 0, none: 0, seen: true };
       for (const p of s.squad) {
         const want = DraftView.notes(p).filter(k => YARD.SIGNAL[k]), got = p.clues || [];
@@ -373,8 +700,30 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         if (got.some(c => !c.seen)) out.seen = false;
       }
       out.flag = s.squad.every(p => p.yardDone); return out; });
-    check('v3.23 START SEASON writes every signed kid\'s yard notes as clues (only traits with a role signal, draft date, read), nothing for pace / strong / hands / quiet',
-      yc.n === 15 && yc.exact && yc.seen && yc.flag && yc.mapped > 0, JSON.stringify(yc));
+    check('v3.23 → v3.31: on arrival every camp kid\'s yard notes become clues (only traits with a role signal, the trial date, read), nothing for pace / strong / hands / quiet',
+      yc.n === CAMP.ARRIVE && yc.exact && yc.seen && yc.flag && yc.mapped > 0, JSON.stringify(yc));
+    if (SHOTS) await page.screenshot({ path: path.join(__dirname, 'shots', '40-camp-split.png') });
+    // the trial day's internal match by Quick Sim: half-time → "Two latecomers" → [ Let them play ]; the locker room with 18 kids fits (compact tiles)
+    await page.evaluate(() => YAM.ui.campMatch.go(true));
+    const late0 = await page.evaluate(() => ({ modal: !document.getElementById('modal-layer').hidden, title: document.getElementById('modal-title').textContent === L.t('camp.late.title'), ht: YAM.ui.engine.htLogged && !YAM.ui.engine.finished }));
+    await page.click('#modal-btns .btn.go');
+    const late1 = await page.evaluate(() => { const s = YAM.game, e = YAM.ui.engine; return { n: s.squad.length, done: s.camp.lateDone?.mode, subs: e.subs.length, sides: e.subs.map(x => e.sides[0].all.some(p => p.id === x.in) ? 0 : 1).sort().join(),
+      played: s.camp.late.every(id => e.everPlayed.has(id)), phase: s.phase, res: YAM.ui.campResults.isOpen, rows: s.camp.games[0]?.rows.length, intra: !!s.lastReport?.intra }; });
+    check('v3.31 trial day: Quick Sim stops at half-time — "Two latecomers" → [ Let them play ]: both join the camp (18) and replace the most tired kid of each side; full time → the results window (everyone who played)',
+      late0.modal && late0.title && late0.ht && late1.n === CAMP.ARRIVE + CAMP.LATE && late1.done === 'play' && late1.subs === 2 && late1.sides === '0,1' && late1.played && late1.phase === 'post' && late1.res && late1.rows === late1.n && late1.intra, JSON.stringify({ late0, late1 }));
+    await page.evaluate(() => { const ui = YAM.ui; ui.campResults.close(); ui.locker.render(); ui.locker.layer.hidden = false; });
+    const lk18 = await page.evaluate(() => ({ n: document.querySelectorAll('#lr-grid .lk').length, many: document.getElementById('lr-grid').classList.contains('many') }));
+    await fit('locker');
+    if (SHOTS) await page.screenshot({ path: path.join(__dirname, 'shots', '41-camp-locker-18.png') });
+    await page.evaluate(() => { const ui = YAM.ui; ui.locker.layer.hidden = true; ui.closeMatchday(); });
+    check('v3.31 locker room with 18 camp kids: compact tiles (fit check below: no scrolling at 1440×900 / 1366×768)', lk18.n === CAMP.ARRIVE + CAMP.LATE && lk18.many, JSON.stringify(lk18));
+    // the old main flow continues with 15: the first 15 by shirt (a keeper candidate kept) registered on the trial day → 28.08 / 4.09 / 11.09 stay friendlies
+    await page.evaluate(() => { const s = YAM.game, ids = [...s.squad].sort((a, b) => a.number - b.number).slice(0, CAMP.MAX);
+      if (!ids.some(p => s.campKeeperCand(p))) ids[ids.length - 1] = s.squad.find(p => s.campKeeperCand(p));
+      YAM.ui.campReg.picks = ids.map(p => p.id); YAM.ui.campReg.commit(); YAM.ui.modal.close(); });
+    const rg0 = await page.evaluate(() => ({ n: YAM.game.squad.length, open: YAM.game.camp.open, date: YAM.game.calendar.date, phase: YAM.game.phase, ctx: YAM.game.matchContext()?.intra || false,
+      league: !document.body.classList.contains('camp-open') && getComputedStyle(document.querySelector('#taskbar .tk[data-view="table"]')).display !== 'none' }));
+    check('v3.31 registration on the trial day (15) → the camp closes, the League opens, the next Saturday is a friendly again', rg0.n === CAMP.MAX && !rg0.open && rg0.date === '2004-08-22' && rg0.phase === 'calendar' && !rg0.ctx && rg0.league, JSON.stringify(rg0));
     for (const v of ['dash', 'team', 'table']) { await page.evaluate(v => YAM.ui.show(v), v); await fit(v); }   // v3.26 fit check
     await page.evaluate(() => YAM.ui.show('dash'));
 
@@ -385,7 +734,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     await page.evaluate(() => { YAM.ui.events.enabled = false; YAM.game.excusesOff = true; YAM.game.squad.forEach(p => { p.psych.discipline = 20; }); });   // v2.6: everyone turns up (deterministic)
     /* ---------- v3.29 PRESEASON: season 2004/05, four Saturdays — v3.30: the first is the trial day (the draft), three friendlies ---------- */
     const ps0 = await page.evaluate(() => {
-      const s = YAM.game, c = s.calendar, dow = d => new Date(d + 'T00:00:00Z').getUTCDay(), fr = c.events.filter(e => e.type === 'friendly'), md = c.events.filter(e => e.type === 'match');
+      const s = YAM.game, c = s.calendar, dow = d => new Date(d + 'T00:00:00Z').getUTCDay(), fr = c.events.filter(e => e.type === 'friendly' && !e.intra), md = c.events.filter(e => e.type === 'match');   // v3.31: the trial day's internal match (fr0) is not a friendly
       const opp = fr.map(e => s.league.team(e.opp)), weakest = s.league.teams.filter(t => !t.user).map(t => t.strength).sort((a, b) => a - b).slice(0, 3);
       const years = []; for (let y = 2000; y <= 2040; y++) { const l = leagueStartOf(y), st = seasonStartOf(y); years.push(dow(l) === 6 && l >= `${y}-09-15` && l <= `${y}-09-21` && dow(st) === 1 && daysBetween(st, l) === 33); }
       const g = Object.assign(Object.create(GameState.prototype), { clubName: s.clubName, squad: [], globalPlayers: [], league: null, save() {} });
@@ -401,8 +750,8 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         keys: ['ev.friendly.label', 'cal.lg.friendly', 'cal.arriveFr', 'cal.closedFr', 'dlg.friendly', 'dlg.friendlyTitle', 'match.titleFr', 'ms.fr', 'notes.headFr', 'notes.statusFr', 'pi.noteFromFr', 'pl.friendly',
           'mb.agenda.friendly', 'clue.src.friendly', 'sus.redFr', 'week.emptyPre', 'office.kickNo.preseason', 'pre.diary', 'cal.fr', 'fr.tag', 'ev.friendly.sub', 'cal.info.friendly'].every(k => I18N.en[k] && I18N.ru[k]) };
     });
-    check('v3.29 season dates: 2004/05 starts Mon 16 Aug, 4 preseason Saturdays — v3.30: Sat 21.08 is the trial day (the draft is played on it), friendlies 28.08 / 4.09 / 11.09 against the 3 weakest; matchday 1 Sat 18 Sep, 18 matchdays a week apart on Saturdays; 2005 (no trial day): Mon 15 Aug, 4 friendlies → Sat 17 Sep; the rule holds 2000–2040; diary line; labels EN + RU',
-      ps0.year === 2004 && ps0.season === 2004 && ps0.start === '2004-08-16' && ps0.trial === '2004-08-21' && ps0.date === '2004-08-21' && ps0.md1 === '2004-09-18' && ps0.fr.join() === '2004-08-28,2004-09-04,2004-09-11'
+    check('v3.29 season dates: 2004/05 starts Mon 16 Aug, 4 preseason Saturdays — v3.30: Sat 21.08 is the trial day (v3.31: the camp\'s arrival + internal match, registered → Sun 22.08), friendlies 28.08 / 4.09 / 11.09 against the 3 weakest; matchday 1 Sat 18 Sep, 18 matchdays a week apart on Saturdays; 2005 (no trial day): Mon 15 Aug, 4 friendlies → Sat 17 Sep; the rule holds 2000–2040; diary line; labels EN + RU',
+      ps0.year === 2004 && ps0.season === 2004 && ps0.start === '2004-08-16' && ps0.trial === '2004-08-21' && ps0.date === '2004-08-22' && ps0.md1 === '2004-09-18' && ps0.fr.join() === '2004-08-28,2004-09-04,2004-09-11'
       && ps0.frN === 3 && ps0.mdN === 18 && ps0.mdSat && ps0.mdStep && ps0.distinct === 3 && ps0.weak && ps0.order && ps0.years
       && ps0.g5.start === '2005-08-15' && ps0.g5.date === '2005-08-15' && ps0.g5.md1 === '2005-09-17' && ps0.g5.fr.join() === '2005-08-20,2005-08-27,2005-09-03,2005-09-10' && ps0.g5.sats && ps0.g5.n === 18
       && ps0.diary && ps0.ru && ps0.enText === 'Preseason: four Saturdays until matchday 1 (18 September).' && ps0.pre && ps0.moneyOff && !ps0.kassa
@@ -525,10 +874,10 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       await page.evaluate(() => { YAM.ui.onInstantSim(); const s = YAM.game; if (s.talkPending) s.applyTeamTalk('praise'); YAM.ui.closeMatchday(); });
     }
     const f4 = await page.evaluate(() => { const s = YAM.game, lg = s.league;
-      return { date: s.calendar.date, phase: s.phase, next: s.nextMatchEvent()?.id, played: lg.fixtures.filter(f => lg.played(f)).length, stats: Object.keys(s.seasonStats).length, fr: s.calendar.events.filter(e => e.type === 'friendly' && e.done).length,
-        pre: s.inPreseason(), closed: s.diary.filter(d => d.key === 'cal.closedFr').length, kassa: s.kassaDue(), fees: s.fees, led: Object.values(s.ledger).reduce((a, m) => a + (m.fee || 0) + (m.rent || 0), 0) }; });
+      return { date: s.calendar.date, phase: s.phase, next: s.nextMatchEvent()?.id, played: lg.fixtures.filter(f => lg.played(f)).length, stats: Object.keys(s.seasonStats).length, fr: s.calendar.events.filter(e => e.type === 'friendly' && e.done && !e.intra).length,   // v3.31: + the trial day's internal match (fr0, not a friendly)
+        intra: s.calendar.events.filter(e => e.intra && e.done).length, pre: s.inPreseason(), closed: s.diary.filter(d => d.key === 'cal.closedFr').length, kassa: s.kassaDue(), fees: s.fees, led: Object.values(s.ledger).reduce((a, m) => a + (m.fee || 0) + (m.rent || 0), 0) }; });
     check('v3.29 after the friendlies (v3.30: 3): Sun 12 Sep, next = matchday 1, still nothing in the table / season stats, 3 score lines in the diary, no KASSA / fees / rent so far',
-      f4.date === '2004-09-12' && f4.phase === 'calendar' && f4.next === 'md1' && f4.played === 0 && f4.stats === 0 && f4.fr === 3 && f4.pre && f4.closed === 3 && !f4.kassa && !f4.fees && f4.led === 0, JSON.stringify(f4));
+      f4.date === '2004-09-12' && f4.phase === 'calendar' && f4.next === 'md1' && f4.played === 0 && f4.stats === 0 && f4.fr === 3 && f4.intra === 1 && f4.pre && f4.closed === 3 && !f4.kassa && !f4.fees && f4.led === 0, JSON.stringify(f4));
 
     // v3.29: an old save (no calendar.start, season 2002/03, no friendlies) keeps the v3.28 dates and rules
     const old = await page.evaluate(() => {
@@ -3874,14 +4223,14 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         b6.pairs === 2 && b6.same && b6.face && b6.inPool && b6.rest && b6.calls === 0, JSON.stringify(b6));
       const b6b = await page.evaluate(() => {
         const raw = localStorage.getItem(GameState.KEY), g = new GameState(), ui = YAM.ui, real = ui.state;
-        g.newAcademy();
+        g.newAcademy(); g.phase = 'draft';   // v3.31: the old draft = a v3.30 save on the trial day (a new academy gets the camp)
         const t = g.globalPlayers.find(p => p.twinId && g.draft.pool.includes(p.id)), b = g.globalPlayers.find(p => p.id === t.twinId);
         g.toggleDraft(t.id);
         const ask = g.draftTwinAsk(t.id) === b;
         const m0 = t.dyn.morale, par = g.rep.parents;
         g.draftTwinAnswer(t.id, false);
         const ref = t.dyn.morale === clamp(m0 + TWINS.REFUSE_MORALE, 0, 100) && g.rep.parents === par + (g.inPreseason() ? Math.sign(TWINS.REFUSE_PARENTS) * Math.max(1, Math.trunc(Math.abs(TWINS.REFUSE_PARENTS) * PRESEASON.REP_MULT)) : TWINS.REFUSE_PARENTS) && !g.draftSigned().includes(b.id) && !g.draftTwinAsk(t.id);
-        const g2 = new GameState(); g2.newAcademy(); const t2 = g2.globalPlayers.find(p => p.twinId && g2.draft.pool.includes(p.id));
+        const g2 = new GameState(); g2.newAcademy(); g2.phase = 'draft'; const t2 = g2.globalPlayers.find(p => p.twinId && g2.draft.pool.includes(p.id));
         g2.toggleDraft(t2.id); g2.draftTwinAnswer(t2.id, true);
         const take = g2.draftSigned().includes(t2.twinId) && g2.draftSigned().length === 2;
         ui.state = g2; ui.draft.render?.(); const hasModal = ui.draft.askTwin(t2.id); ui.state = real;   // already answered → no second ask
@@ -3889,7 +4238,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         return { ask, ref, take, noRepeat: !hasModal };
       });
       await page.evaluate(() => { YAM.game.save(); YAM.ui.modal.close(); });
-      check('v3.25 draft: signing one twin while the other is free → the mum\'s request; take = the brother uses the next pick; refuse = morale −8, Parents −2 (v3.29: the draft is in the preseason → −1), asked once', Object.values(b6b).every(Boolean), JSON.stringify(b6b));
+      check('v3.25 draft (v3.31: the old draft of a v3.30 save): signing one twin while the other is free → the mum\'s request; take = the brother uses the next pick; refuse = morale −8, Parents −2 (v3.29: the draft is in the preseason → −1), asked once', Object.values(b6b).every(Boolean), JSON.stringify(b6b));
 
       // (7) twin mix-up: MIXUP forced to 1 → a clue lands on the brother, marked; a talk teaches the coach → the line + struck through
       const b7 = await page.evaluate(() => {

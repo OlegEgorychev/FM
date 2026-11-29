@@ -300,7 +300,7 @@ const CLUE_SIGNALS = {
   screen: { role: 'Anchor',     attrs: ['Mark'],            stats: ['intercepts'],                                  min: 1, lots: 4 },
   finish: { role: 'Finisher',   attrs: ['Shoot'],           stats: ['onTarget'],                                    min: 1, lots: 3 },
 };
-const CLUES = { WRONG: 0.2, MAX_PER_KID: 8, PHRASES: 4, NEUTRAL: 3, FIT_TIE: 0.5, TIP: 3, SOURCES: { match: '\u26BD', training: '\u{1F3C3}', review: '\u2606', voice: '\u{1F5E3}', yard: '\u{1F3DF}', talk: '\u{1F4AC}' } };   // v3.25 'talk' (Have a word)   // v3.19 'review'; v3.20 'voice' (AFTER_GAME.EXE)
+const CLUES = { WRONG: 0.2, MAX_PER_KID: 8, PHRASES: 4, NEUTRAL: 3, FIT_TIE: 0.5, TIP: 3, SOURCES: { match: '\u26BD', training: '\u{1F3C3}', review: '\u2606', voice: '\u{1F5E3}', yard: '\u{1F3DF}', talk: '\u{1F4AC}', camp: '\u{1F3BD}' } };   // v3.31 'camp' (internal match, pencil)   // v3.25 'talk' (Have a word)   // v3.19 'review'; v3.20 'voice' (AFTER_GAME.EXE)
 const KEEPER_NOTE = { ROUGH: 4 };   // v3.18.1: goals let in from which the keeper's day reads as a rough one, whatever his saves
 /* v3.18: changing / removing a role that already played a match costs morale (0–100); first assignment and same-week fixes are free.
    v3.19 GROWTH: p.roles = [{ id, level, m }] (m = league matches he played with it since he got it), at most SLOTS, levels 1–LEVELS.
@@ -598,8 +598,27 @@ const HINT = { MAX_LEN: 90, AUTO_HIDE_MS: 6000 };
 const TUTORIAL_HINTS = [
   { id: 'map.two', screen: 'map', when: s => s.phase === 'intro', after: [], text: 'tut.map.two', rule: 0, mode: 'newbie', prio: 1 },
   { id: 'cal.wait', screen: 'dashboard', when: s => s.phase === 'wait', after: [], text: 'tut.cal.wait', rule: 0, mode: 'all', prio: 1 },
-  { id: 'draft.notes', screen: 'draft', when: s => s.phase === 'draft', after: [], text: 'tut.draft.notes', rule: 2, mode: 'all', prio: 1 },
-  { id: 'draft.15', screen: 'draft', when: s => s.phase === 'draft', after: ['draft.notes'], text: 'tut.draft.15', rule: 0, mode: 'newbie', prio: 2 },
+  // v3.31: the yard-notes rows moved from the old draft to the trial-day arrival screen (the old draft of a v3.30 save shows none)
+  { id: 'camp.all', screen: 'arrival', when: s => s.phase === 'arrival', after: [], text: 'tut.camp.all', rule: 0, mode: 'all', prio: 1 },
+  { id: 'draft.notes', screen: 'arrival', when: s => s.phase === 'arrival', after: ['camp.all'], text: 'tut.draft.notes', rule: 2, mode: 'all', prio: 2 },
+  { id: 'draft.15', screen: 'arrival', when: s => s.phase === 'arrival', after: ['draft.notes'], text: 'tut.draft.15', rule: 0, mode: 'newbie', prio: 3 },
+  { id: 'camp.pencil', screen: 'campmatch', when: s => !!s.camp?.open, after: [], text: 'tut.camp.pencil', rule: 0, mode: 'newbie', prio: 1 },
+  { id: 'camp.cut', screen: 'profile', when: s => !!s.camp?.open && s.camp.games.length >= 1, after: [], text: 'tut.camp.cut', rule: 3, mode: 'newbie', prio: 1 },
+  { id: 'camp.register', screen: 'dashboard', when: s => !!s.camp?.open && s.squad.length >= CAMP.MIN && s.camp.games.length >= 1, after: [], text: 'tut.camp.register', rule: 0, mode: 'all', prio: 2 },
 ];
+/* v3.31 CAMP ("Лагерь") — recruitment through the preseason camp instead of the draft. Every number is a TEST value [П].
+   21 Aug: ARRIVE kids from the poster pool (its seeded order, twin pair 1 together) + LATE latecomers at half-time of the first
+   internal match → all in the squad at once. Every preseason Saturday until the registration: an internal match Bibs vs Shirts
+   (both sides our kids). The coach cuts kids ("Don't come any more", 0 AP) in person (only if he is here today) or by phone,
+   and registers MIN–MAX kids for the season by DEADLINE (the day before matchday 1). */
+const CAMP = { ARRIVE: 16, LATE: 2, MIN: 12, MAX: 15, SWAPS: 3, PENCIL: 3, CARD_MS: 400, COMPACT_FROM: 16,
+  IMG: { DESK: 'assets/trial-desk.webp', BOARD: 'assets/roster-board.webp' },
+  SIDES: ['Bibs', 'Shirts'],
+  FRIEND: 20, HERE_MORALE: -3, NEWS_MORALE: -2, SQUAD: -1, REG_MORALE: -2,
+  CALL: { kid: 0.5, mum: 0.3 /* dad = the rest */ }, PARENTS: { kid: -1, parent: -2, poor: 0 },
+  REACT: { ACCEPT_COMPOSURE: 12, ARGUE_PASSION: 14, ARGUE_DISC: 8 },
+  POLICY_AFTER: 2 /* reference / greedy / overload register on the Monday after this many internal matches */,
+  GEM: { LOUD_ROOM: [4, 6], QUIET_AGE: 13, QUIET_ROOM: [9, 10], QUIET_RAISE: 9 },
+  KNOCK_DAYS: 3, MIN_SIDE: 5 /* fewer kids a side (keeper included) → no internal match that day */ };
 const UNLOCKS = [];   // v3.30: declared only — the full registry ({ id, when: s => bool }) comes in v3.33
 const COACH_FIRST = ['Mark', 'Steve', 'Paul', 'Gary', 'Neil', 'Ian', 'Andy', 'Martin', 'Simon', 'Graham', 'Colin', 'Keith', 'Alan', 'Rob', 'Phil', 'Tony'];

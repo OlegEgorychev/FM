@@ -17,11 +17,12 @@ class MatchEngine {
     this.lineOf = new Map();
     for (const s of this.sides) for (const e of s.entries) { this.stats.set(e.p.id, MatchEngine.blankStats()); this.lineOf.set(e.p.id, e.line); }
     // v3.3: `tired` is only a report flag now (started under 50%); the maths uses fatigueMult(live energy) in eff()
-    this.tired = new Set(home.players.filter(p => (p.energy ?? 100) < ENERGY.TIRED).map(p => p.id));
+    this.intra = !!opts.intra;   // v3.31: the camp's internal match — both sides are our kids (Bibs vs Shirts); no RNG added or moved otherwise
+    this.tired = new Set((this.intra ? [...home.players, ...away.players] : home.players).filter(p => (p.energy ?? 100) < ENERGY.TIRED).map(p => p.id));
     // LIVE energy (v1.1): every player drains 30–40% over 90 minutes; subs come on with their own energy
     this.energy = new Map(); this.drain = new Map();
     for (const s of this.sides) for (const e of s.entries) { this.energy.set(e.p.id, e.p.energy ?? 100); this.drain.set(e.p.id, MatchEngine.drainOf(e.p)); }
-    this.everPlayed = new Set(home.players.map(p => p.id));
+    this.everPlayed = new Set((this.intra ? [...home.players, ...away.players] : home.players).map(p => p.id));
     this.sentOff = new Set();   // v3.4: created BEFORE the empty shirts are added (it used to crash short-handed kick-offs)
     this.shouts = [{ min: 0, side: 0, shout: opts.mentality || 'balanced' }, { min: 0, side: 1, shout: opts.oppMentality || 'balanced' }];
     this.trace = [];            // v3.4 match log: every headline duel with all its terms (see rs() / tr())
@@ -372,13 +373,13 @@ class MatchEngine {
     this.notify();
   }
   /** Instant simulation: from kick-off (or from the current minute, mid-match) to full time in one call. */
-  runInstant() {
+  runInstant({ untilHT = false } = {}) {   // v3.31: untilHT — stop at half-time (the camp's latecomers question), call again to finish
     if (this.finished) return this;
     this.instant = true;
     this.stop();
     this.begin();
     this.paused = false;
-    for (let guard = 0; !this.finished && guard < 1000; guard++) this.tick();   // 90 minutes + shot beats ≈ 110 ticks
+    for (let guard = 0; !this.finished && guard < 1000; guard++) { this.tick(); if (untilHT && this.htLogged) break; }   // 90 minutes + shot beats ≈ 110 ticks
     return this;
   }
   /** Render hook: every beat in visual mode, never in instant mode (onEnd still fires). */
@@ -447,6 +448,7 @@ class MatchEngine {
     }
     this.log('flavor', 'ht.rest', { n: ENERGY.HT_REST }, -1);
     this.htScore = this.sides.map(x => x.score);   // v2.1: for the summary timeline
+    if (this.intra) this.htStats = new Map([...this.stats].map(([k, v]) => [k, { ...v }]));   // v3.31: the pencil's first-half counters
     this.setEv({ kind: 'halftime' });
     if (this.instant) return;   // instant sim: same +4% rest, no pause
     this.pause();
@@ -469,9 +471,9 @@ class MatchEngine {
     for (const p of this.sides[0].all) if (p && this.everPlayed.has(p.id)) out.set(p.id, LINE_POS[this.lineOf.get(p.id)] || null);
     return out;
   }
-  substitute(outId, inP) {
+  substitute(outId, inP, sideIdx = 0) {   // v3.31: sideIdx 1 — the camp's latecomers come on for the Shirts too
     if (this.finished) return 'over';
-    const side = this.sides[0];
+    const side = this.sides[sideIdx];
     const idx = side.entries.findIndex(e => e.p.id === outId);
     if (idx < 0 || !inP) return 'pick';
     if (this.sentOff.has(outId)) return 'sentOff';
@@ -497,8 +499,27 @@ class MatchEngine {
     this.subs.push({ minute: this.minute, in: inP.id, out: outId });
     if (this.carrier === out) this.carrier = inP;
     if (this.pendingShot && this.pendingShot.shooter === out) this.pendingShot.shooter = inP;
-    this.log('coach', 'eng.sub', { a: inP, b: out }, 0);
+    this.log('coach', 'eng.sub', { a: inP, b: out }, sideIdx);
     this.hooks.onSub?.(out, inP);
+    this.notify();
+    return null;
+  }
+  /** v3.31 internal match, half-time: two kids on the pitch change places (between the sides or inside one) — not a substitution. */
+  intraSwap(idA, idB) {
+    if (!this.intra || this.finished || idA === idB) return 'pick';
+    const at = id => { for (const s of [0, 1]) { const i = this.sides[s].entries.findIndex(e => e.p.id === id); if (i >= 0) return { s, i }; } return null; };
+    const a = at(idA), b = at(idB);
+    if (!a || !b || this.sentOff.has(idA) || this.sentOff.has(idB)) return 'pick';
+    const pa = this.sides[a.s].entries[a.i].p, pb = this.sides[b.s].entries[b.i].p;
+    this.sides[a.s].entries[a.i] = { ...this.sides[a.s].entries[a.i], p: pb };
+    this.sides[b.s].entries[b.i] = { ...this.sides[b.s].entries[b.i], p: pa };
+    for (const [w, to] of [[a, pb], [b, pa]]) {
+      const side = this.sides[w.s];
+      side.players = side.entries.map(e => e.p);   // players keep the slot order (as after a substitution)
+      if (!side.all.includes(to)) side.all.push(to);
+      this.lineOf.set(to.id, side.entries[w.i].line);
+    }
+    if (this.carrier === pa) this.carrier = pb; else if (this.carrier === pb) this.carrier = pa;
     this.notify();
     return null;
   }

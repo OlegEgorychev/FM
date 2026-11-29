@@ -85,7 +85,7 @@ class MorningBriefing {
     if (this.report) return;   // v3.17: the training report is drawn once by openReport()
     const s = this.state, date = s.calendar.date, wx = MorningBriefing.weather(date), info = this.ui.dayInfo(date);
     const w = s.weekState(), plan = s.phase === 'calendar' && !w.confirmed;   // v3.13: Monday — PLANNER.EXE comes next
-    const kind = s.phase === 'matchday' ? (s.matchContext()?.friendly ? 'friendly' : 'match') : plan ? 'plan' : info.kind;   // v3.29: + a friendly
+    const kind = s.phase === 'matchday' ? (s.matchContext()?.intra ? 'intra' : s.matchContext()?.friendly ? 'friendly' : 'match') : plan ? 'plan' : info.kind === 'intra' ? 'intra' : info.kind;   // v3.29: + a friendly; v3.31: + the camp's internal match
     this.layer.dataset.wx = wx;
     document.getElementById('mb-date').textContent = fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     document.getElementById('mb-weather').innerHTML = `<span class="wx-ico wx-${wx}"></span>${L.t('wx.' + wx)}`;

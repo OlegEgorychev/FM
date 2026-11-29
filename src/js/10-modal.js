@@ -37,13 +37,14 @@ class Modal {
       el.type = 'button';
       el.className = 'btn' + (b.primary ? ' go' : '');
       el.innerHTML = b.label;
+      if (b.disabled) { el.disabled = true; if (b.title) el.title = b.title; }   // v3.31: a greyed option with its reason
       el.addEventListener('click', () => { this.close(); b.onClick?.(); });
       this.btnsEl.appendChild(el);
       if (b.primary) primary = el;
     }
     this.lastFocus = document.activeElement;
     this.layer.hidden = false;
-    (primary || this.btnsEl.firstChild).focus();
+    (primary && !primary.disabled ? primary : this.btnsEl.querySelector('button:not([disabled])') || this.btnsEl.firstChild).focus();
   }
   close() {
     if (!this.isOpen) return;

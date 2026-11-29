@@ -91,6 +91,7 @@ class LockerRoom {
     const match = s.phase === 'matchday', ctx = match ? s.matchContext() : null;
     const squad = [...s.squad].sort((a, b) => a.number - b.number);
     const present = squad.filter(p => !lk.absent[p.id]).length;
+    this.grid.classList.toggle('many', squad.length >= CAMP.COMPACT_FROM);   // v3.31: the camp — compact lockers, 18 without scrolling
     this.grid.innerHTML = squad.map((p, i) => {
       const why = lk.absent[p.id], checked = lk.checked.includes(p.id), delay = reveal ? `style="animation-delay:${i * 70}ms"` : '';
       const plate = `<div class="lk-plate"><span class="lk-no">${p.number}</span>${this.ui.infoBtn(p)}<span class="pos ${p.position || 'none'}">${L.pos(p.position)}</span></div>`;   // v2.7: [i] / right-click → profile
@@ -112,7 +113,7 @@ class LockerRoom {
     }).join('');
     document.getElementById('lr-title').textContent = 'LOCKER_ROOM.EXE — ' + fmtDate(s.calendar.date, { weekday: 'long', day: 'numeric', month: 'short' });
     document.getElementById('lr-head').innerHTML = `
-      <span class="lr-kind ${match ? 'k-match' : 'k-training'}">${match ? L.t('lr.kindMatch', { o: esc(L.team(ctx?.opp.name || '')) }) : L.t('lr.kindTraining')}</span>
+      <span class="lr-kind ${match ? 'k-match' : 'k-training'}">${match ? (ctx?.intra ? L.t('lr.kindIntra') : L.t('lr.kindMatch', { o: esc(L.team(ctx?.opp.name || '')) })) : L.t('lr.kindTraining')}</span>
       <span class="lr-count${present < 11 ? ' low' : ''}">${L.t('lr.arrived', { n: present, t: squad.length })}</span>
       <span class="lr-ap" title="${esc(L.t('ap.tip'))}">${L.t('ap.left')} <b>${s.ap}/${this.ui.apTotal()}</b></span>`;   // v3.13: weekly wallet
     const came = !match && lk.came && s.player(lk.came.a) && s.player(lk.came.b) ? lk.came : null, warn = match ? s.lockerBondWarning() : null;   // v3.25
@@ -170,5 +171,6 @@ class LockerRoom {
     this.ui.prepareMatch();
     this.ui.renderAll();
     this.ui.show(s.phase === 'matchday' ? 'match' : 'dash');
+    if (s.phase === 'matchday' && s.matchContext()?.intra) this.ui.campMatch.open();   // v3.31: Bibs vs Shirts — the split first
   }
 }

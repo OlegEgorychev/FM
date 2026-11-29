@@ -61,6 +61,7 @@
               <div id="today-box"></div>
             </div>
             <button class="btn go big" id="btn-sim"></button>
+            <button class="btn camp-reg-btn" id="btn-camp-reg" type="button" hidden></button>
             <p class="sim-hint" id="sim-hint"></p>
             <div class="groupbox"><span class="gb-label" data-i18n="cal.legend"></span>
               <ul class="cal-legend" id="cal-legend"></ul>
@@ -119,6 +120,7 @@
               <button class="btn small" id="btn-auto" data-i18n="tac.auto"></button>
               <button class="btn small" id="btn-clear" data-i18n="team.clear"></button>
               <span class="swap-hint" id="swap-hint" role="status" hidden data-i18n="team.hintSel"></span>
+              <button class="btn small camp-reg-btn" id="btn-camp-reg2" type="button" hidden></button>
             </div>
             <div class="tac-strip" id="tac-strength"></div>
             <div class="board-wrap"><div class="pitch board" id="tac-board"></div></div>
@@ -286,8 +288,8 @@
       <div class="titlebar"><span class="t-ico">i</span><span class="t-txt" id="pinfo-title">PLAYER_INFO.EXE</span><button class="tb-btn" id="pinfo-x" data-i18n-aria="ui.close">&times;</button></div>
       <div class="pinfo-tabs"><span class="pinfo-tab" data-i18n="pi.tab"></span></div>
       <div class="win-body pinfo-body" id="pinfo-body"></div>
-      <div class="row-btns pinfo-btns"><button class="btn ff office-btn" id="pinfo-office" type="button" hidden></button><button class="btn ff office-btn" id="pinfo-talk" type="button" hidden></button><button class="btn go" id="pinfo-ok" type="button" data-i18n="ui.ok"></button></div>
-      <div class="statusbar"><span id="pinfo-status"></span></div>
+      <div class="row-btns pinfo-btns"><button class="btn ff office-btn" id="pinfo-office" type="button" hidden></button><button class="btn ff office-btn" id="pinfo-talk" type="button" hidden></button><button class="btn ff office-btn cut-btn" id="pinfo-cut" type="button" hidden></button><button class="btn go" id="pinfo-ok" type="button" data-i18n="ui.ok"></button></div>
+      <div class="statusbar"><span id="pinfo-status"></span><span class="tut-line" id="tut-profile" hidden></span></div>
     </section>
   </div>
 
@@ -339,6 +341,53 @@
       <div class="dr-grid" id="dr-grid"></div>
       <footer class="dr-foot"><button class="btn go big" id="dr-start" type="button"></button></footer>
       <div class="statusbar dr-status"><span class="tut-line" id="tut-draft" hidden></span></div>
+    </section>
+  </div>
+
+  <!-- v3.31: the camp — the trial-day desk (new academies; a v3.30 save on the trial day keeps the draft above) -->
+  <div class="arrival-layer" id="arrival-view" hidden>
+    <img class="arr-art" id="arr-art" alt="" aria-hidden="true">
+    <section class="arr-panel" role="dialog" aria-modal="true" aria-labelledby="arr-title">
+      <header class="arr-head">
+        <h2 id="arr-title"><span data-i18n="camp.arr.title"></span><button class="tb-btn tb-help" type="button" id="help-arrival" data-help="arrival">?</button></h2>
+        <div class="tut-help" id="tut-help-arrival" hidden></div>
+        <p class="arr-prompt" data-i18n="camp.arr.prompt"></p><span class="arr-count" id="arr-count"></span>
+      </header>
+      <div class="arr-grid" id="arr-grid"></div>
+      <footer class="arr-foot"><button class="btn go big" id="arr-go" type="button"></button></footer>
+      <div class="statusbar arr-status"><span id="arr-status"></span><span class="tut-line" id="tut-arrival" hidden></span></div>
+    </section>
+  </div>
+  <!-- v3.31: BIBS_VS_SHIRTS.EXE — the split before kick-off / at half-time -->
+  <div class="pinfo-layer campm-layer" id="campm-layer" hidden>
+    <section class="win pinfo campm open" role="dialog" aria-modal="true" aria-labelledby="campm-title">
+      <div class="titlebar"><span class="t-ico">&#9673;</span><span class="t-txt" id="campm-title">BIBS_VS_SHIRTS.EXE</span></div>
+      <div class="win-body campm-body" id="campm-body"></div>
+      <div class="row-btns pinfo-btns"><button class="btn ff" id="campm-quick" type="button"></button><button class="btn go" id="campm-go" type="button"></button></div>
+      <div class="statusbar"><span id="campm-status"></span><span class="tut-line" id="tut-campmatch" hidden></span></div>
+    </section>
+  </div>
+  <!-- v3.31: the internal match results -->
+  <div class="pinfo-layer campr-layer" id="campr-layer" hidden>
+    <section class="win pinfo campr open" role="dialog" aria-modal="true" aria-labelledby="campr-title">
+      <div class="titlebar"><span class="t-ico">&#9998;</span><span class="t-txt" id="campr-title"></span></div>
+      <div class="win-body campr-body" id="campr-body"></div>
+      <div class="row-btns pinfo-btns"><button class="btn go" id="campr-go" type="button" data-i18n="camp.r.go"></button></div>
+    </section>
+  </div>
+  <!-- v3.31: the season registration (roster-board.webp) -->
+  <div class="creg-layer" id="creg-layer" hidden>
+    <section class="win creg open" role="dialog" aria-modal="true" aria-labelledby="creg-title">
+      <div class="titlebar"><span class="t-ico">&#9776;</span><span class="t-txt" id="creg-title" data-i18n="camp.g.title"></span><button class="tb-btn" id="creg-x" data-i18n-aria="ui.close">&times;</button></div>
+      <div class="win-body creg-body">
+        <p class="creg-dead" id="creg-dead" data-i18n="camp.g.dead" hidden></p>
+        <div class="creg-cols">
+          <div class="creg-left"><div class="gb-label" data-i18n="camp.g.left"></div><div class="creg-list sunken" id="creg-left"></div></div>
+          <div class="creg-right"><img class="creg-art" id="creg-art" alt="" aria-hidden="true"><div class="creg-board" id="creg-board"></div></div>
+        </div>
+      </div>
+      <div class="row-btns pinfo-btns"><span class="creg-count" id="creg-count"></span><button class="btn go" id="creg-go" type="button"></button></div>
+      <div class="statusbar"><span id="creg-status"></span></div>
     </section>
   </div>
 

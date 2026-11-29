@@ -2,8 +2,24 @@
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.30';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.31';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.31', name: { en: 'Camp', ru: 'Лагерь' },
+    en: [
+      'Trial day is now a preseason camp instead of a draft. On 21 August the kids come to the desk one by one (face, age, height, weight, "About me"), and everyone who came joins the camp. Two latecomers turn up at half-time of the first game.',
+      'Until you register the team, every preseason Saturday is an internal match: Bibs vs Shirts, our kids on both sides. Swap up to three kids before kick-off and at half-time. The pencil marks up to three kids per half, and each of them gets a clue from that match. Everyone gets the counters in the results table.',
+      '"Don\'t come any more" (no AP) in a kid\'s profile. Say it to his face if he is here today, or phone his home any day: he, his mum or his dad may pick up, and it goes differently. You can\'t go below 12 or lose your last keeper.',
+      'Season registration: put 12–15 names on the board (Dashboard or Team). It is final: the others leave, the remaining Saturdays become friendlies, and the League opens. On Friday 17 September the window opens by itself.',
+      'The locker room fits 18 kids. Old in-season saves play as before; a v3.30 save still on the trial day keeps the old draft.',
+    ],
+    ru: [
+      'Просмотр теперь не драфт, а лагерь предсезонки. 21 августа дети подходят к столу по одному (лицо, возраст, рост, вес, «О себе»), и все пришедшие сразу в лагере. Ещё двое опаздывают к перерыву первого матча.',
+      'Пока заявка не подана, каждая суббота предсезонки — внутренний матч «Манишки против Футболок», с обеих сторон наши. До свистка и в перерыве можно сделать до трёх перестановок. Карандашом отмечаешь до трёх детей за тайм, и каждый из них получает зацепку по этому матчу. Таблица итогов со счётчиками — у всех.',
+      '«Больше не приходи» (0 ОД) в профиле ребёнка. Можно сказать в лицо, если он сегодня здесь, или в любой день позвонить домой: трубку возьмёт он сам, мама или папа, и разговор пойдёт по-разному. Меньше 12 детей или без последнего вратаря отсеять нельзя.',
+      'Заявка на сезон: впиши на доску 12–15 имён (Штаб или Команда). Это окончательно: остальные уйдут, оставшиеся субботы станут товарищескими, откроется Лига. В пятницу, 17 сентября, окно откроется само.',
+      'Раздевалка вмещает 18 детей. Старые сохранения в сезоне играют как раньше; сейв v3.30, оставшийся на дне просмотра, открывает старый драфт.',
+    ],
+  },
   { v: '3.30', name: { en: 'Inheritance', ru: 'Наследство' },
     en: [
       'A new game now starts with the story: NEW_COACH.EXE (your name, and whether you know football managers), a five-frame intro, your father\'s notebook and a map of the district.',
