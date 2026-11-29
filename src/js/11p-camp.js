@@ -197,7 +197,7 @@ class CampResultsView {
   close() { this.layer.hidden = true; }
   val(r, k) {
     const s = this.ui.state, p = s.player(r.id) || s.globalPlayers.find(x => x.id === r.id);
-    return { num: p?.number ?? 0, name: p ? squadName(p, s.squad.length ? s.squad : [p]) : '?',   // as shown in the row side: r.side, min: r.min, pass: r.passOk, tackles: r.tackles, intercepts: r.intercepts,
+    return { num: p?.number ?? 0, name: p ? squadName(p, s.squad.length ? s.squad : [p]) : '?' /* as shown in the row */, side: r.side, min: r.min, pass: r.passOk, tackles: r.tackles, intercepts: r.intercepts,
       drib: r.dribbleOk, shots: r.shots, goals: r.goals, assists: r.assists, saves: r.saves, rating: r.rating }[k];
   }
   render() {

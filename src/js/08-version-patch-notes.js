@@ -2,8 +2,18 @@
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.31';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.31.0.1';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.31.0.1', name: { en: 'Camp hotfix', ru: 'Лагерь: хотфикс' },
+    en: [
+      'Internal match results: every column sorts again (side, minutes, passes, tackles and the rest sorted only by shirt number).',
+      'The kids\' names in the results table are readable on the white rows.',
+    ],
+    ru: [
+      'Итоги внутреннего матча: снова сортируются все столбцы (сторона, минуты, пасы, отборы и остальные сортировались только по номеру).',
+      'Фамилии в таблице итогов видны на белых строках.',
+    ],
+  },
   { v: '3.31', name: { en: 'Camp', ru: 'Лагерь' },
     en: [
       'Trial day is now a preseason camp instead of a draft. On 21 August the kids come to the desk one by one (face, age, height, weight, "About me"), and everyone who came joins the camp. Two latecomers turn up at half-time of the first game.',

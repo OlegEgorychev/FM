@@ -74,7 +74,7 @@
 .cr-wrap{ max-height: 520px; overflow: auto; }
 .cr-table{ width: 100%; font-size: var(--fs-s); } .cr-table th{ cursor: pointer; white-space: nowrap; }
 .cr-table th.on.up::after{ content: ' \25B2'; } .cr-table th.on.down::after{ content: ' \25BC'; }
-.cr-table td.c{ text-align: center; } .cr-table td.nm{ white-space: nowrap; }
+.cr-table td.c{ text-align: center; } .cr-table td.nm{ white-space: nowrap; color: #111; } .cr-table tr.gone td.nm{ color: #999; }
 .cr-table td.side.s0{ color: #b0580f; font-weight: bold; } .cr-table td.side.s1{ color: #2c4f88; font-weight: bold; }
 .cr-table tr.gone td{ color: #999; } .cr-gk{ color: #555; }
 .cr-help{ margin: 0; font-size: var(--fs-xs); color: #444; }

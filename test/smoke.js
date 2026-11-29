@@ -513,10 +513,19 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         body.querySelector('th[data-sort="name"]').click(); const asc = names(); const sorted = [...asc].sort((a, b) => a.localeCompare(b)).join() === asc.join();
         body.querySelector('th[data-sort="rating"]').click(); const r = [...body.querySelectorAll('tbody tr td.rt')].map(td => +td.textContent);
         const head = [...body.querySelectorAll('thead th')].map(th => th.dataset.sort).join();
-        return { sorted, desc: r.every((x, i) => i === 0 || r[i - 1] >= x), head: head === CampResultsView.COLS.join(), hidden: !/PAS\*|OVR|ROOM|POT/.test(body.textContent), rows: body.querySelectorAll('tbody tr').length };
+        // v3.31 fix: EVERY column sorts, both directions (the key the view sorts by is the value it shows)
+        const v = YAM.ui.campResults, bad = [];
+        for (const k of CampResultsView.COLS) for (const dir of [1, -1]) {
+          v.sort = { k, dir }; v.render();
+          const ids = [...body.querySelectorAll('tbody tr')].map(tr => tr.dataset.pid), vals = ids.map(id => v.val(v.game.rows.find(x => x.id === id), k));
+          if (vals.some(x => x == null || (typeof x === 'number' && !Number.isFinite(x))) || !vals.every((x, i) => i === 0 || (typeof x === 'string' ? vals[i - 1].localeCompare(x) * dir <= 0 : (vals[i - 1] - x) * dir <= 0))) bad.push(k + (dir > 0 ? '↑' : '↓'));
+        }
+        const lum = c => { const m = c.match(/\d+/g).map(Number); return (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) / 255; };
+        const td = body.querySelector('tbody td.nm'), contrast = Math.abs(lum(getComputedStyle(td).color) - lum(getComputedStyle(td.closest('tr')).backgroundColor));
+        return { sorted, desc: r.every((x, i) => i === 0 || r[i - 1] >= x), head: head === CampResultsView.COLS.join(), hidden: !/PAS\*|OVR|ROOM|POT/.test(body.textContent), rows: body.querySelectorAll('tbody tr').length, bad: bad.join(), contrast: +contrast.toFixed(2) };
       });
       if (SHOTS) await cp.screenshot({ path: path.join(__dirname, 'shots', '43-camp-results.png') });
-      check('v3.31 results window: a column click sorts (name A→Z, rating high→low), only visible counters (no hidden skills)', rs.sorted && rs.desc && rs.head && rs.hidden && rs.rows === CAMP.ARRIVE + CAMP.LATE, JSON.stringify(rs));
+      check('v3.31 results window: a column click sorts (name A→Z, rating high→low; every column both ways), names readable on the paper rows, only visible counters (no hidden skills)', rs.sorted && rs.desc && rs.head && rs.hidden && rs.rows === CAMP.ARRIVE + CAMP.LATE && rs.bad === '' && rs.contrast > 0.5, JSON.stringify(rs));
       // (7) the cut in person (today, after the match): his reaction by temperament, friends here −3, Squad −1 (×0.5 before matchday 1); by phone the next day: who picks up (seeded), Parents −1 / −2 / 0, friends −2 the morning after
       const cut1 = await cp.evaluate(() => {
         const s = YAM.game, ui = YAM.ui, date = s.calendar.date, kids = [...s.squad].sort((a, b) => a.number - b.number);

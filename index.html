@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Youth Academy Manager v3.31</title>
+<title>Youth Academy Manager v3.31.0.1</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=PT+Sans:ital,wght@0,400;0,700;1,400&family=PT+Mono&display=swap" rel="stylesheet">
 <style>
@@ -2187,7 +2187,7 @@ body.pre-squad #btn-full-table, body.pre-squad #today-box .td-strip{ display: no
 .cr-wrap{ max-height: 520px; overflow: auto; }
 .cr-table{ width: 100%; font-size: var(--fs-s); } .cr-table th{ cursor: pointer; white-space: nowrap; }
 .cr-table th.on.up::after{ content: ' \25B2'; } .cr-table th.on.down::after{ content: ' \25BC'; }
-.cr-table td.c{ text-align: center; } .cr-table td.nm{ white-space: nowrap; }
+.cr-table td.c{ text-align: center; } .cr-table td.nm{ white-space: nowrap; color: #111; } .cr-table tr.gone td.nm{ color: #999; }
 .cr-table td.side.s0{ color: #b0580f; font-weight: bold; } .cr-table td.side.s1{ color: #2c4f88; font-weight: bold; }
 .cr-table tr.gone td{ color: #999; } .cr-gk{ color: #555; }
 .cr-help{ margin: 0; font-size: var(--fs-xs); color: #444; }
@@ -10834,8 +10834,18 @@ class RadarView {
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.31';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.31.0.1';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.31.0.1', name: { en: 'Camp hotfix', ru: 'Лагерь: хотфикс' },
+    en: [
+      'Internal match results: every column sorts again (side, minutes, passes, tackles and the rest sorted only by shirt number).',
+      'The kids\' names in the results table are readable on the white rows.',
+    ],
+    ru: [
+      'Итоги внутреннего матча: снова сортируются все столбцы (сторона, минуты, пасы, отборы и остальные сортировались только по номеру).',
+      'Фамилии в таблице итогов видны на белых строках.',
+    ],
+  },
   { v: '3.31', name: { en: 'Camp', ru: 'Лагерь' },
     en: [
       'Trial day is now a preseason camp instead of a draft. On 21 August the kids come to the desk one by one (face, age, height, weight, "About me"), and everyone who came joins the camp. Two latecomers turn up at half-time of the first game.',
@@ -15723,7 +15733,7 @@ class CampResultsView {
   close() { this.layer.hidden = true; }
   val(r, k) {
     const s = this.ui.state, p = s.player(r.id) || s.globalPlayers.find(x => x.id === r.id);
-    return { num: p?.number ?? 0, name: p ? squadName(p, s.squad.length ? s.squad : [p]) : '?',   // as shown in the row side: r.side, min: r.min, pass: r.passOk, tackles: r.tackles, intercepts: r.intercepts,
+    return { num: p?.number ?? 0, name: p ? squadName(p, s.squad.length ? s.squad : [p]) : '?' /* as shown in the row */, side: r.side, min: r.min, pass: r.passOk, tackles: r.tackles, intercepts: r.intercepts,
       drib: r.dribbleOk, shots: r.shots, goals: r.goals, assists: r.assists, saves: r.saves, rating: r.rating }[k];
   }
   render() {
