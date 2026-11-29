@@ -161,8 +161,21 @@ class DebugConsole {
       ${btn('money', L.t('dbg.money') + ` <b class="dbg-flag">[${money(this.ui.state.budget)}]</b>`, L.t('dbg.moneyD'))}
       ${NARRATIVE_EVENTS.filter(e => e.when !== 'manual' && e.when !== 'bond' && e.id !== 'fightmum').map(e => btn('fire:' + e.id, L.t('dbg.fire', { e: L.t('dbg.ev.' + e.id) }), L.t('dbg.fireD'))).join('')}
       ${btn('events', L.t('dbg.events') + ` <b class="dbg-flag ${ev ? '' : 'on'}">[${L.t(ev ? 'dbg.forceOn' : 'dbg.forceOff')}]</b>`, L.t('dbg.eventsD'))}
+      ${this.tutHTML()}
       <div class="dbg-queue"><b>EVENT_QUEUE</b> ${this.ui.state.eventQueue.length ? this.ui.state.eventQueue.map(q => `<code>${esc(q.id)} @ ${q.due}${q.matchDay ? ' (match day)' : ''}${q.from ? ' ← ' + esc(q.from) : ''}</code>`).join(' ') : '<i>empty</i>'}</div>
     </div>`;
+  }
+
+  /** v3.30: TUTORIAL_HINTS — shown or not, [ Reset tutorial ], newbie / veteran. */
+  tutHTML() {
+    const t = this.ui.state.tut, mode = t?.legacy ? 'legacy' : t?.mode || '—';
+    const rows = TUTORIAL_HINTS.map(h => { const d = t?.seen?.[h.id]; return `<tr><td>${h.id}</td><td>${h.screen}</td><td>${h.mode}</td><td>${h.rule || '—'}</td><td>${h.prio}</td>
+      <td class="${d ? 'hi' : ''}">${d ? (t.legacy ? 'legacy' : L.t('dbg.tutShown', { d })) : '—'}</td><td>${esc(L.t(h.text))}</td></tr>`; }).join('');
+    return `<details class="dbg-tut" id="dbg-tut" open><summary><b>TUTORIAL</b> — ${L.t('dbg.tutMode')}: <b id="dbg-tut-mode">${mode}</b> · UNLOCKS ${UNLOCKS.length}</summary>
+      <div class="dbg-cheat"><span class="dbg-logbtns"><button class="btn" type="button" data-cheat="tutreset">${L.t('dbg.tutReset')}</button>
+        <button class="btn" type="button" data-cheat="tutmode:newbie">newbie</button><button class="btn" type="button" data-cheat="tutmode:veteran">veteran</button></span>
+        <span>${L.t('dbg.tutD')}</span></div>
+      <div class="dbg-scroll"><table class="dbg-pairs"><thead><tr><th>id</th><th>screen</th><th>mode</th><th>rule</th><th>prio</th><th>seen</th><th>text</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
   }
 
   /** v3.4 → v3.26: the duel-by-duel log of the last match (kept in memory only, not in the save). */
@@ -198,6 +211,12 @@ class DebugConsole {
       const e = s.forceWorldEvent(document.getElementById('dbg-world')?.value || null);
       this.msg = L.t('dbg.doneWorld', { e: e ? L.t('world.name.' + e.id) + ' · ' + e.days.join(', ') : L.t('dbg.worldNone') });
       if (ui.planner?.isOpen) ui.planner.render();
+    } else if (id === 'tutreset') {   // v3.30
+      ui.tutorial.reset();
+      this.msg = L.t('dbg.tutDone');
+    } else if (id.startsWith('tutmode:')) {
+      ui.tutorial.setMode(id.slice(8));
+      this.msg = L.t('dbg.tutMode') + ': ' + id.slice(8);
     } else if (id === 'money') {
       s.addMoney(500);
       this.msg = L.t('dbg.doneMoney', { b: money(s.budget) });

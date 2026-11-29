@@ -917,7 +917,7 @@ class DialogueView {
   constructor(ui, engine) {
     this.ui = ui; this.engine = engine;
     this.layer = document.getElementById('talk-layer');
-    this.typer = null;
+    this.tw = new Typer(this.layer.querySelector('#talk-text'), { onState: on => this.setWaiting(on) });   // v3.30: the shared typer
     document.addEventListener('keydown', e => {
       if (this.layer.hidden) return;
       if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); }
@@ -986,20 +986,11 @@ class DialogueView {
     else if (!this.layer.hidden) this.layer.querySelector('.talk-btn:not([disabled])')?.focus();
   }
   /** Typewriter for the narrative line (click the text to skip; instant with reduced motion). */
-  type(text) {
-    const el = this.layer.querySelector('#talk-text');
-    clearInterval(this.typer);
-    this.full = text;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !text) { el.textContent = text; this.typer = null; this.setWaiting(false); return; }
-    let n = 0;
-    el.textContent = '';
-    this.typer = setInterval(() => { n += 2; el.textContent = text.slice(0, n); if (n >= text.length) this.finishTyping(); }, 16);
-    this.setWaiting(true);
-  }
+  get typer() { return this.tw.busy ? this.tw.t : null; }
+  get full() { return this.tw.full; }   // (truthy while a line is typing — v3.17 callers)
+  type(text) { this.tw.type(text); }
   finishTyping() {
-    const was = !!this.typer;
-    clearInterval(this.typer); this.typer = null; this.layer.querySelector('#talk-text').textContent = this.full || '';
-    if (was || this.layer.classList.contains('talk-typing')) this.setWaiting(false);
+    if (!this.tw.finish() && this.layer.classList.contains('talk-typing')) this.setWaiting(false);
   }
   close() { this.finishTyping(); this.layer.hidden = true; this.choices = null; }
 }

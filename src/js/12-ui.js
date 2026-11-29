@@ -36,6 +36,8 @@ class UIController {
     this.kassa = new CashDesk(this);             // v3.15: KASSA.EXE (monthly fees)
     this.reviewView = new ReviewView(this);      // v3.19: REVIEW.EXE (the pick after a win / draw)
     this.afterView = new AfterGameView(this);    // v3.20: AFTER_GAME.EXE (remarks after a loss, praise / listen after a draw)
+    this.tutorial = new Tutorial(this);          // v3.30: margin notes (TUTORIAL_HINTS)
+    this.story = new StoryFlow(this);            // v3.30: NEW_COACH.EXE → intro → father's notebook → district map → wait
     this.state.onBudget = d => this.renderBudget(d);
     this.setupCalendar();
     this.bind();
@@ -45,7 +47,7 @@ class UIController {
     this.renderAll();
     this.show('dash');
     this.autoOpenedFor = this.state.phase === 'post' && !this.state.talkPending ? this.state.lastReport : null;   // v3.23: a reload never re-opens a post-match window by itself (the Notebook button is the way back)
-    if (this.state.phase === 'draft') this.draft.open();   // v3.1: a new academy starts at the Yard Match
+    if (this.state.noSquad) this.story.resume();   // v3.30: a new academy starts with the story (v3.1: the draft on the trial day)
     if (this.state.pendingEvent) this.events.open();   // v1.9: an unanswered dilemma survives a reload
     else if (this.state.talkPending && !this.state.lastReport.instant) this.summary.open(this.state.lastReport);   // v3.5: reload before the team talk → back to the Match Summary (v3.9: not for Quick Sim)
     this.checkUpdateNotice();
@@ -102,7 +104,14 @@ class UIController {
   }
 
   renderAll() {
-    if (this.state.phase === 'draft') { this.draft?.render(); this.renderBudget?.(); return; }   // v3.1: no squad yet
+    document.body.classList.toggle('pre-squad', !!this.state.noSquad);   // v3.30: no team yet → only the Dashboard and ReadMe
+    this.renderCoach();
+    if (this.state.noSquad) {   // v3.1: no squad yet (v3.30: the story, the wait, the trial-day draft)
+      if (this.state.phase === 'draft') this.draft?.render();
+      if (this.state.phase === 'wait') this.renderWait();
+      this.renderReadme(); this.renderBudget?.(); this.syncLocks();
+      return;
+    }
     this.renderLiveRoster(); this.renderAssistant(this.engine);
     this.renderDash();
     this.renderTeam();
@@ -150,6 +159,7 @@ class UIController {
 
   v(x) {
     if (x instanceof Player) return this.logName(x);   // v3.17: "J. Fletcher" when the surname is on the pitch twice
+    if (x && typeof x === 'object' && Array.isArray(x.places)) return x.places.map(id => L.t('dm.place.' + id)).join(L.t('dm.and'));   // v3.30 diary
     if (x && typeof x === 'object' && 'plan' in x) return L.t('plan.' + x.plan);   // v2.5 diary
     if (x && typeof x === 'object' && 'talk' in x) return L.t('tt.name.' + x.talk);  // v3.5 diary
     if (x && typeof x === 'object' && 'talkReact' in x) return L.t('tt.react.' + x.talkReact);  // v3.9 diary
@@ -272,12 +282,16 @@ class UIController {
       this.state.reset(); this.cal.attach(this.state.calendar);
       this.engine = null; this.selected = null; this.tableMd = null;
       this.prepareMatch(); this.renderAll(); this.show('dash');
-      if (this.state.phase === 'draft') { this.draft.open(); return; }   // v3.1: back to the Yard Match
+      if (this.state.noSquad) { this.story.resume(); return; }   // v3.1: back to the Yard Match (v3.30: to the story)
     });
     /* v2.7: ONE Escape manager. Window capture runs before every other key handler: Esc closes only the
        top-most open layer (highest computed z-index, later in the DOM on a tie) and stops there, so a profile
        opened over the Locker Room closes without closing the room. Event dialogues swallow Esc (forced choice). */
     const layers = () => [
+      { el: this.story.coach.view, close: null },   // v3.30: the story screens (only the cutscene and the read-only notebook react)
+      { el: this.story.cutscene.view, close: () => this.story.cutscene.skip() },
+      { el: this.story.notebook.view, close: () => { if (this.story.notebook.readOnly) this.story.notebook.close(); } },
+      { el: this.story.map.view, close: null },
       { el: this.events.view.layer, close: null },
       { el: this.reviewView.layer, close: null },   // v3.19: REVIEW.EXE closes only through a choice
       { el: this.afterView.layer, close: null },    // v3.20: AFTER_GAME.EXE too
@@ -412,6 +426,7 @@ class UIController {
     this.$('notes-body').addEventListener('click', e => {
       if (e.target.closest('#btn-back')) { this.closeMatchday(); return; }
       if (e.target.closest('#btn-nb-msum')) { this.summary.open(this.state.lastReport); return; }   // v3.9
+      if (e.target.closest('#btn-fnote')) { this.story.notebook.open({ readOnly: true }); return; }   // v3.30: the father's notebook (read only)
       const tab = e.target.closest('[data-nbtab]'); if (tab) { this.nbTab = tab.dataset.nbtab; this.renderNotebook(); return; }   // v3.25
       const b = e.target.closest('[data-rmrole]'); if (!b || b.disabled) return;   // v3.19: the Notebook only takes roles away
       this.state.removeRole(b.dataset.id, b.dataset.rmrole);
@@ -581,7 +596,7 @@ class UIController {
   get matchOpen() { return this.live || this.state.phase === 'matchday' || this.state.phase === 'post'; }
   get notesOpen() { return this.state.phase === 'post' && this.state.notebookUnlocked && !!this.state.lastReport; }
   /** v3.25: the Notebook's "Locker room" tab is there between matches too (the match tab stays locked). */
-  get notesAvail() { return this.notesOpen || (!!this.state.bonds && this.state.phase !== 'draft'); }
+  get notesAvail() { return this.notesOpen || (!!this.state.bonds && !this.state.noSquad); }
 
   show(view) {
     if (this.swapHoverId) { this.swapHoverId = null; this.applySwapHover(); }   // v3.10: switching screens clears the swap hover
@@ -645,9 +660,10 @@ class UIController {
     const lang = L.code;
     const line = '='.repeat(52);
     this.$('btn-ver').textContent = 'v' + APP_VERSION;
+    const coach = this.state.coachName?.();   // v3.30
     this.$('readme-body').innerHTML = `
       <div class="np-head">YOUTH ACADEMY MANAGER — ${L.t('readme.head')}
-${L.t('readme.current', { v: APP_VERSION })}
+${L.t('readme.current', { v: APP_VERSION })}${coach ? '\n' + esc(L.t('readme.coach', { n: coach, c: L.team(this.state.clubName || CLUB_NAME) })) : ''}
 ${line}</div>` + PATCH_NOTES.map((n, i) => `
       <section class="np-ver${i === 0 ? ' latest' : ''}">
         <h3>v${n.v} — “${esc(n.name[lang])}”${i === 0 ? ` <span class="np-new">${L.t('readme.new')}</span>` : ''}</h3>
@@ -660,7 +676,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   checkUpdateNotice() {
     let seen = null;
     try { seen = localStorage.getItem('yam_seen_version'); localStorage.setItem('yam_seen_version', APP_VERSION); } catch (e) {}
-    if (seen === APP_VERSION) return;
+    if (seen === APP_VERSION || this.state.phase === 'intro') return;   // v3.30: a new game starts with the story, not the patch notes
     this.alert(L.t('update.text', { v: APP_VERSION }), L.t('update.title'), 'info', [
       { label: L.t('update.open'), primary: true, onClick: () => this.show('readme') },
       { label: L.t('modal.later') },
@@ -671,7 +687,8 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   seasonVars() { return { y: this.state.season, z: String(this.state.season + 1).slice(2) }; }
 
   renderDash() {
-    if (this.state.phase === 'draft') return;   // v3.1
+    if (this.state.phase === 'wait') { this.renderWait(); return; }   // v3.30
+    if (this.state.noSquad) return;   // v3.1
     const s = this.state, lg = s.league, phase = s.phase;
     const date = this.cal.date;
 
@@ -699,7 +716,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     } else {
       this.$('next-event').innerHTML = `<div class="ne-row">${emblemHTML(lg.team(0), 'lg')}</div><div class="ev-title">${L.t('dash.none')}</div>`;
     }
-    this.$('cal-legend').innerHTML = [...(s.calendar.events.some(e => e.type === 'friendly') ? ['friendly'] : []), 'match', 'W', 'D', 'L', 'training', 'rest', 'today']
+    this.$('cal-legend').innerHTML = [...(s.calendar.trial ? ['trial'] : []), ...(s.calendar.events.some(e => e.type === 'friendly') ? ['friendly'] : []), 'match', 'W', 'D', 'L', 'training', 'rest', 'today']
       .map(k => `<li><i class="sw sw-${k}"></i>${L.t('cal.lg.' + k)}</li>`).join('');
 
     // club panel
@@ -763,6 +780,8 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
       return { kind: 'match', ev, f, opp, venue: home ? 'home' : 'away', res };
     }
     if (ev?.type === 'friendly') return { kind: 'friendly', ev, opp: lg.team(ev.opp), venue: 'home', res: ev.res || null };   // v3.29 (the score only in the diary)
+    if (iso === s.calendar.trial) return { kind: 'trial' };   // v3.30: the trial Saturday (circled in marker)
+    if (s.noSquad) return { kind: 'off' };
     const start = s.seasonStartDate();
     const end = s.calendar.events[s.calendar.events.length - 1]?.date;
     if (!(start && iso >= start && iso <= end)) return { kind: 'off' };
@@ -797,6 +816,8 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
         const tag = d.res ? `${d.res.gf}-${d.res.ga}` : `${L.t('cal.md')}${d.ev.md}`;
         body = `<div class="cd-ev">${emblemHTML(d.opp, 'xs')}<span class="cd-tag ${d.res ? 't-' + d.res.r : 't-match'}">${tag}</span></div>
           <div class="cd-opp">${esc(L.team(d.opp.name))}</div>`;
+      } else if (d.kind === 'trial') {   // v3.30
+        body = `<svg class="cd-ring" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M10 55 C 6 22, 42 5, 64 10 S 98 38, 90 62 S 55 96, 32 90 S 2 68, 14 36"/></svg><div class="cd-trial">${L.t('cal.trial')}</div>`;
       } else if (d.kind === 'rest') body = '<div class="cd-rest"></div>';
       else if (d.kind === 'training') body = `<div class="cd-cone" aria-hidden="true"></div><div class="cd-tr">${L.t('cal.trShort')}</div>`;
       cells += `<div class="${cls}" data-date="${iso}" role="gridcell" tabindex="-1" title="${esc(this.dayText(iso, d))}"><span class="cd-n">${n}</span>${body}</div>`;
@@ -810,6 +831,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   dayText(iso, d = this.dayInfo(iso)) {
     const when = fmtDate(iso, { weekday: 'short', day: 'numeric', month: 'short' });
     if (d.kind === 'friendly') return `${when}: ` + L.t('cal.info.friendly', { o: L.team(d.opp.name) });   // v3.29
+    if (d.kind === 'trial') return `${when}: ` + L.t('cal.info.trial');   // v3.30
     if (d.kind === 'match') return `${when}: ` + L.t(d.res ? 'cal.info.played' : 'cal.info.match',
       { md: d.ev.md, o: L.team(d.opp.name), v: L.t('venue.' + d.venue), x: d.res?.gf, y: d.res?.ga });
     return `${when}: ` + L.t({ rest: 'cal.info.rest', training: 'cal.info.training' }[d.kind] || 'cal.info.off', { n: ENERGY.DAILY_REST, d: TRAINING.DRAIN, s: TRAINING.SHARP });
@@ -851,6 +873,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   /** The one big button on the Dashboard changes with the phase of the matchday loop. */
   onDashAction() {
     const phase = this.state.phase;
+    if (phase === 'wait') { this.toSaturday(); return; }   // v3.30: [ TO SATURDAY ]
     if (phase === 'matchday') { if (!this.state.dayState().locker?.done) this.locker.open(); else this.show('match'); return; }   // v2.6
     if (phase === 'post') { this.closeMatchday(); return; }
     if (phase === 'seasonEnd') {
@@ -1132,7 +1155,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   }
   /** v3.25: why [ Have a word ] is greyed (busy like the office, 0 AP, talked this week) — or null. */
   talkBlock(id) {
-    if (this.events.active || (this.engine && !this.engine.finished) || this.cal.running || this.state.phase === 'draft') return 'office.blk.busy';
+    if (this.events.active || (this.engine && !this.engine.finished) || this.cal.running || this.state.noSquad) return 'office.blk.busy';
     return this.state.talkBlock(id);
   }
   /** v3.25 the talk one-on-one: 1 AP for TALK.QUESTIONS questions, then the window closes. */
@@ -1652,7 +1675,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   }
 
   prepareMatch() {
-    if (this.state.phase === 'draft') return;   // v3.1
+    if (this.state.noSquad) return;   // v3.1 (v3.30: the story / the wait)
     this.$('sb-score').textContent = '0 - 0';
     this.$('sb-min').textContent = "00'";
     this.$('sb-bar').style.width = '0%';
@@ -1994,16 +2017,65 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     if (!sd) return '';
     return `<p class="bn-twoside${sd.two ? ' differ' : ''}">${esc(L.t('bn.sides', { a: L.name(s.player(a).name), wa: L.t('bn.band.' + sd.a), b: L.name(s.player(b).name), wb: L.t('bn.band.' + sd.b) }))}</p>`;
   }
+  /** v3.30: the father's notebook from the Notebook header (read only). */
+  fatherBtn() { return `<div class="nb-father"><button class="btn" type="button" id="btn-fnote">&#9998; ${L.t('fn.btn')}</button></div>`; }
+  /** v3.30: the coach's name in the Start menu header. */
+  renderCoach() {
+    const el = this.$('sm-coach'), n = this.state.coachName?.();
+    if (!el) return;
+    el.hidden = !n; el.textContent = n ? L.t('sm.coach', { n }) : '';
+  }
+  /** v3.30: the Dashboard before the team exists (16–20 Aug): the trial Saturday circled, one button [ TO SATURDAY ]. */
+  renderWait() {
+    const s = this.state, lg = s.league, date = this.cal.date, trial = s.calendar.trial, n = daysBetween(date, trial);
+    const when = n <= 0 ? `<span class="today">${L.t('dash.today')}</span>` : n === 1 ? L.t('dash.tomorrow') : L.t('dash.inDays', { n });
+    this.$('next-event').innerHTML = `
+      <div class="ne-row">${emblemHTML(lg.team(0), 'lg')}<div class="ne-date"><div class="ev-when">${when}</div>
+        <div class="ne-day">${fmtDate(trial, { day: 'numeric' })}</div>
+        <div class="ne-month">${fmtDate(trial, { weekday: 'short', month: 'short' })}</div></div></div>
+      <div class="ev-title">${L.t('wait.title')}</div>
+      <div class="ev-sub">${L.t('wait.sub', { date: fmtDate(trial, { weekday: 'short', day: 'numeric', month: 'short' }) })}</div>`;
+    this.$('today-box').innerHTML = `<div class="td-head"><b>${fmtDate(date, { weekday: 'long', day: 'numeric', month: 'short' })}</b>
+      <span class="td-kind k-off">${L.t('today.kind.off')}</span></div><div class="td-note">${L.t('wait.today')}</div>`;
+    this.$('cal-legend').innerHTML = ['trial', 'friendly', 'match', 'today'].map(k => `<li><i class="sw sw-${k}"></i>${L.t('cal.lg.' + k)}</li>`).join('');
+    this.$('club-kv').innerHTML = `${s.coach ? `<dt>${L.t('dash.coach')}</dt><dd>${esc(s.coachName())}</dd>` : ''}
+      <dt>${L.t('dash.budget')}</dt><dd class="money${s.budget < 0 ? ' debt' : ''}">${money(s.budget)}</dd>
+      <dt>${L.t('dash.squad')}</dt><dd>${L.t('wait.noTeam')}</dd>`;
+    const btn = this.$('btn-sim');
+    btn.disabled = !!this.waitT; btn.classList.add('pulse');
+    btn.innerHTML = L.t(this.waitT ? 'dash.simming' : 'wait.btn');
+    this.$('sim-hint').innerHTML = L.t('wait.hint');
+    this.renderCalendar();
+    this.renderTicker();
+    this.$('md-fx-label').textContent = L.t('dash.thisMd', { md: 1 });
+    this.$('md-fixtures').innerHTML = lg.fixturesOf(1).map(f => this.fixtureHTML(f)).join('');
+    this.renderMiniTable();
+    this.$('dash-status').textContent = L.t('dash.status.wait');
+    this.$('dash-season').textContent = `${L.t('dash.season', this.seasonVars())} · v${APP_VERSION}`;
+    this.$('tray-date').textContent = fmtDate(this.cal.date, { day: 'numeric', month: 'short', year: 'numeric' });
+    this.tutorial.refresh('dashboard');
+  }
+  /** v3.30: [ TO SATURDAY ] — 16–20 Aug pass one by one (no squad routine: GameState.waitDay), then the trial-day draft opens.
+      waitMs = 0 (tests / scripted coaches) runs them at once. */
+  toSaturday() {
+    const s = this.state;
+    if (this.waitT || s.phase !== 'wait') return;
+    const ms = this.autoPolicy ? 0 : this.waitMs ?? 260;
+    const done = () => { clearInterval(this.waitT); this.waitT = null; this.calMonth = null; this.renderAll(); if (s.phase === 'draft') this.draft.open(); };
+    if (!ms) { while (s.waitDay()); done(); return; }
+    this.waitT = setInterval(() => { this.calMonth = null; if (s.waitDay()) this.renderWait(); else done(); }, ms);
+    this.renderWait();
+  }
   renderNotebook() {
     const body = this.$('notes-body');
     const rep = this.state.lastReport;
     if (this.state.bonds && this.nbTab === 'locker') {   // v3.25 (between matches show() opens this tab; the Match tab then shows the lock)
-      body.innerHTML = this.nbTabs() + `<p class="nb-hint">${L.t('bn.hint')}</p>` + this.renderLockerTab();
+      body.innerHTML = this.fatherBtn() + this.nbTabs() + `<p class="nb-hint">${L.t('bn.hint')}</p>` + this.renderLockerTab();
       this.$('notes-status').textContent = L.t('bn.status');
       return;
     }
     if (!this.state.notebookUnlocked || !rep) {
-      body.innerHTML = this.nbTabs() + `<div class="locked-msg">${L.t('notes.lockedMsg')}</div>`;
+      body.innerHTML = this.fatherBtn() + this.nbTabs() + `<div class="locked-msg">${L.t('notes.lockedMsg')}</div>`;
       this.$('notes-status').textContent = L.t('notes.locked');
       return;
     }
@@ -2054,7 +2126,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
         <span class="pos ${p.position || 'none'}">${L.pos(p.position)}</span>${p.tags.map(t => this.tagChip(t, p.id, false)).join('')}${this.clueBadge(p)}</summary>
         ${this.cluesBlock(p)}</details>`).join('')}</fieldset>` : '';
     const back = this.state.phase === 'post' ? `<div class="row-btns"><button class="btn go big" id="btn-back">${L.t(this.state.afterPending ? 'notes.backAfter' : this.state.reviewPending ? 'notes.backReview' : 'notes.back')}</button></div>` : '';
-    body.innerHTML = this.nbTabs() + `
+    body.innerHTML = this.fatherBtn() + this.nbTabs() + `
       <div class="nb-head">
         <h2>${L.t(rep.friendly ? 'notes.headFr' : 'notes.head', { n: rep.md, o: esc(L.team(rep.opponent)) })}</h2>
         <span class="res ${rep.result}">${L.t('res.' + rep.result)} &nbsp;${rep.gf} - ${rep.ga}</span>

@@ -45,6 +45,8 @@
  *   Chosen over a ×4 chance boost: the boost fills the event cooldown with offers and crowds out knocks / ultimatums, and moved
  *   `empty` wk 3–8 from ≈ 30 % to 38–42 % (a v3.21 gate) for reasons that have nothing to do with money.
  *   The report counts the offers fired / taken per run (wrapped EventEngine.choose).
+ * v3.30: every run loads ?nointro — no NEW_COACH / intro / notebook / map: coach "Test Coach", veteran (no margin notes), posters at the
+ *   school + garages (the trial pool is re-drawn with those weights), the draft on Sat 21 Aug, then 3 friendlies (28.08 / 4.09 / 11.09).
  * v3.29: W / D / L, "weeks 3–8" and every gate count LEAGUE matches only; the friendlies get their own line. Trainings per week =
  *   trainings / calendar weeks of the run (the preseason included).
  * Gates (exit 1): win share reference − first ≥ 15 pp; empty weeks 3–8 win share ≤ 35 %; overload win share < reference;
@@ -77,7 +79,7 @@ const MONEY_IDS = ['dad', 'scout', 'pool'], TAKE = { dad: 'ev.dad.a', scout: 'ev
 
 /** One seed of one policy: returns the run's numbers (or throws). */
 async function playOne(page, policy, seed) {
-  await page.goto(`${FILE}?noboot&seed=${seed}&offers=${OFFERS}${FORCE ? '&force' : ''}${BASELINE ? '&baseline' : ''}${NOBONDS ? '&nobonds' : ''}${NOTWINS ? '&notwins' : ''}${BONDSET ? '&bondset=' + encodeURIComponent(BONDSET) : ''}${CLASHSET ? '&clashset=' + encodeURIComponent(CLASHSET) : ''}`);
+  await page.goto(`${FILE}?noboot&nointro&seed=${seed}&offers=${OFFERS}${FORCE ? '&force' : ''}${BASELINE ? '&baseline' : ''}${NOBONDS ? '&nobonds' : ''}${NOTWINS ? '&notwins' : ''}${BONDSET ? '&bondset=' + encodeURIComponent(BONDSET) : ''}${CLASHSET ? '&clashset=' + encodeURIComponent(CLASHSET) : ''}`);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.waitForFunction(() => window.YAM && window.YAM.ui);

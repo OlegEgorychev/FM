@@ -49,7 +49,7 @@
     <!-- DASHBOARD (home screen) -->
     <section class="win" id="win-dash">
       <div class="titlebar"><span class="t-ico">&#8962;</span><span class="t-txt" data-i18n="dash.title"></span>
-        <button class="tb-btn" data-i18n-aria="ui.min">_</button><button class="tb-btn" data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn tb-help" type="button" id="help-dashboard" data-help="dashboard">?</button><button class="tb-btn" data-i18n-aria="ui.min">_</button><button class="tb-btn" data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body">
         <div class="dash3">
           <!-- LEFT: next event, main button, legend, club -->
@@ -93,7 +93,8 @@
           </aside>
         </div>
       </div>
-      <div class="statusbar"><span id="dash-status"></span><span id="dash-season"></span></div>
+      <div class="tut-help" id="tut-help-dashboard" hidden></div>
+      <div class="statusbar"><span id="dash-status"></span><span id="dash-season"></span><span class="tut-line" id="tut-dashboard" hidden></span></div>
     </section>
 
     <!-- TEAM MANAGEMENT (roster + tactics board) -->
@@ -330,12 +331,57 @@
     <section class="dr-panel" role="dialog" aria-modal="true" aria-labelledby="dr-title">
       <div class="dr-rain" aria-hidden="true"></div>
       <header class="dr-head">
-        <h2 id="dr-title" data-i18n="draft.title"></h2>
+        <h2 id="dr-title"><span data-i18n="draft.title"></span><button class="tb-btn tb-help" type="button" id="help-draft" data-help="draft">?</button></h2>
+        <div class="tut-help" id="tut-help-draft" hidden></div>
         <p class="dr-prompt" data-i18n="draft.prompt"></p>
         <div class="dr-bar"><span class="dr-count" id="dr-count"></span><span class="dr-hint" data-i18n="draft.hint"></span></div>
       </header>
       <div class="dr-grid" id="dr-grid"></div>
       <footer class="dr-foot"><button class="btn go big" id="dr-start" type="button"></button></footer>
+      <div class="statusbar dr-status"><span class="tut-line" id="tut-draft" hidden></span></div>
+    </section>
+  </div>
+
+  <!-- v3.30: the story start (NEW_COACH.EXE → intro cutscene → father's notebook → district map); layer just under the boot screen -->
+  <div class="story-view nc-view" id="nc-view" hidden>
+    <section class="win ncwin open" role="dialog" aria-modal="true" aria-labelledby="nc-title">
+      <div class="titlebar"><span class="t-ico">&#9786;</span><span class="t-txt" id="nc-title">NEW_COACH.EXE</span></div>
+      <div class="nc-body">
+        <p class="nc-lead" data-i18n="nc.lead"></p>
+        <div class="nc-names">
+          <label><span data-i18n="nc.first"></span><input type="text" id="nc-first" maxlength="20" autocomplete="off" spellcheck="false"></label>
+          <label><span data-i18n="nc.last"></span><input type="text" id="nc-last" maxlength="20" autocomplete="off" spellcheck="false"></label>
+          <button class="btn" type="button" id="nc-random" data-i18n="nc.random"></button>
+        </div>
+        <fieldset class="nc-mode"><legend data-i18n="nc.q"></legend>
+          <label><input type="radio" name="nc-mode" value="newbie" checked> <b data-i18n="nc.newbie"></b> <small data-i18n="nc.newbieD"></small></label>
+          <label><input type="radio" name="nc-mode" value="veteran"> <b data-i18n="nc.veteran"></b> <small data-i18n="nc.veteranD"></small></label>
+        </fieldset>
+      </div>
+      <div class="nc-foot"><button class="btn go big" type="button" id="nc-start" disabled></button></div>
+      <div class="statusbar"><span id="nc-status"></span></div>
+    </section>
+  </div>
+  <div class="story-view cs-view" id="cs-view" hidden>
+    <div class="cs-art" id="cs-art"><img id="cs-img" alt=""></div>
+    <div class="cs-text" id="cs-text" aria-live="polite"></div>
+    <button class="btn cs-skip" type="button" id="cs-skip" data-i18n="cs.skip"></button>
+    <div class="cs-next" data-i18n="cs.next"></div>
+  </div>
+  <div class="story-view fn-view" id="fn-view" hidden>
+    <div class="st-stage"><div class="st-art fn-art" id="fn-art">
+      <img id="fn-img" alt="">
+      <div class="fn-page l" id="fn-left"></div><div class="fn-page r" id="fn-right"></div>
+    </div></div>
+    <div class="fn-foot"><button class="btn go big" type="button" id="fn-close"></button></div>
+  </div>
+  <div class="story-view dm-view" id="dm-view" hidden>
+    <section class="win dmwin open" role="dialog" aria-modal="true" aria-labelledby="dm-title">
+      <div class="titlebar"><span class="t-ico">&#9873;</span><span class="t-txt" id="dm-title" data-i18n="dm.title"></span><button class="tb-btn tb-help" type="button" id="help-map" data-help="map">?</button></div>
+      <div class="tut-help" id="tut-help-map" hidden></div>
+      <div class="st-stage"><div class="st-art dm-art" id="dm-art"><img id="dm-img" alt=""><div class="dm-spots" id="dm-spots"></div></div></div>
+      <div class="dm-foot"><div class="dm-cards" id="dm-cards"></div><div class="dm-go"><span class="dm-count" id="dm-count"></span><button class="btn go big" type="button" id="dm-go"></button></div></div>
+      <div class="statusbar"><span id="dm-status"></span><span class="tut-line" id="tut-map" hidden></span></div>
     </section>
   </div>
 
@@ -435,6 +481,7 @@
   <div id="startmenu" role="menu">
     <div class="side">ACADEMY 98</div>
     <ul>
+      <li class="sm-coach" id="sm-coach" hidden></li>
       <li><button data-goto="dash">&#8962;&nbsp; <span data-i18n="nav.dash"></span></button></li>
       <li><button data-goto="team">&#9783;&nbsp; <span data-i18n="nav.team"></span></button></li>
       <li><button data-goto="table">&#9776;&nbsp; <span data-i18n="nav.table"></span></button></li>

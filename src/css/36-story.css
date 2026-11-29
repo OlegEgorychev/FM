@@ -1,0 +1,126 @@
+/* =========================================================
+   v3.30 INHERITANCE — NEW_COACH.EXE, the cutscene player, the father's notebook, the district map,
+   the wait Dashboard (the trial Saturday circled) and the margin notes (tutorial framework).
+   Every story screen sits just under the boot screen: --z-boot − 1.
+   ========================================================= */
+.story-view{ position: absolute; inset: 0; z-index: calc(var(--z-boot) - 1); background: #07090b; color: #e6e0cf; overflow: hidden; }
+.story-view[hidden]{ display: none; }
+/* the art box keeps the picture's 2752 × 1536 ratio, so % coordinates on the art stay true */
+.st-stage{ position: relative; flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; container-type: size; }
+.st-art{ position: relative; width: min(100cqw, calc(100cqh * 2752 / 1536)); aspect-ratio: 2752 / 1536; container-type: size; }
+.st-art > img{ position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.no-art .st-art > img, .no-art .cs-art > img{ display: none; }
+
+/* ---------- NEW_COACH.EXE ---------- */
+.nc-view{ display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, #1b2530 0%, #07090b 70%); }
+.nc-view[hidden]{ display: none; }
+.ncwin{ position: relative; width: 560px; max-width: 92%; }
+.nc-body{ display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; }
+.nc-lead{ margin: 0; font: var(--fs-l)/1.3 var(--ui); color: #f0e8d0; }
+.nc-names{ display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
+.nc-names label{ display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-s); color: var(--muted); }
+.nc-names input{ font: var(--fs-m) var(--ui); padding: 4px 6px; background: #f4f1e6; color: #111; border: 2px solid; border-color: #0a0d10 #8d99a2 #8d99a2 #0a0d10; }
+.nc-mode{ margin: 0; padding: 8px 12px 10px; border: 1px solid #4a5660; display: flex; flex-direction: column; gap: 6px; }
+.nc-mode legend{ padding: 0 4px; font-weight: bold; color: #f0e8d0; }
+.nc-mode label{ cursor: pointer; } .nc-mode small{ display: block; margin-left: 22px; color: var(--muted); }
+.nc-foot{ display: flex; justify-content: center; padding: 4px 0 12px; }
+#nc-start:disabled{ background: #3a3f3a; color: #8a978c; cursor: not-allowed; box-shadow: none; }
+
+/* ---------- CUTSCENE ---------- */
+.cs-view{ cursor: pointer; background: #050607; }
+.cs-art{ position: absolute; inset: 0; overflow: hidden; }
+.cs-art > img{ position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; transform-origin: 50% 50%;
+  animation: var(--cs-pan, 10000ms) linear forwards; will-change: transform; }
+.cs-art.pan-in > img{ animation-name: csPanIn; } .cs-art.pan-out > img{ animation-name: csPanOut; }
+.cs-art.pan-left > img{ animation-name: csPanLeft; } .cs-art.pan-right > img{ animation-name: csPanRight; }
+.cs-art.pan-none > img{ animation: none; }
+@keyframes csPanIn{ from{ transform: scale(1); } to{ transform: scale(1.09); } }
+@keyframes csPanOut{ from{ transform: scale(1.1); } to{ transform: scale(1); } }
+@keyframes csPanLeft{ from{ transform: scale(1.08) translateX(2.5%); } to{ transform: scale(1.08) translateX(-2.5%); } }
+@keyframes csPanRight{ from{ transform: scale(1.08) translateX(-2.5%); } to{ transform: scale(1.08) translateX(2.5%); } }
+.cs-art::after{ content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to bottom, transparent 55%, rgba(0,0,0,.82) 88%), radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0,0,0,.55)); }
+.no-art.cs-view .cs-art{ background: radial-gradient(ellipse at 50% 40%, #1a2026, #050607 70%); }   /* fallback: dark + text (as boot-credits) */
+.cs-text{ position: absolute; left: 8%; right: 8%; bottom: 9%; min-height: 4.5em; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+.cs-line{ margin: 0; font: 26px/1.35 var(--mono); color: #efe7cf; text-shadow: 2px 2px 0 #000, 0 0 12px rgba(0,0,0,.8); letter-spacing: .5px; }
+.cs-line:not(:last-child){ opacity: .62; }
+.cs-skip{ position: absolute; top: 18px; right: 22px; z-index: 2; opacity: .85; }
+.cs-next{ position: absolute; right: 24px; bottom: 18px; font: var(--fs-s) var(--mono); color: #8d9399; letter-spacing: 1px; pointer-events: none; }
+
+/* ---------- THE FATHER'S NOTEBOOK ---------- */
+.fn-view{ display: flex; flex-direction: column; cursor: default; }
+.fn-view .st-stage{ flex: 1; }
+.fn-page{ position: absolute; } .fn-page.r{ padding-left: 1.4%; }
+.fn-rules{ margin: 0; padding: 0 0 0 1.4em; list-style: decimal; }
+.fn-line{ opacity: 0; transition: opacity .9s ease; margin: 0;
+  font: italic calc(var(--fn-line) * 0.72cqh)/calc(var(--fn-line) * 1cqh) 'Comic Sans MS', 'Segoe Print', cursive; color: #1d3f8a; }   /* the project's pencil hand (.dr-notes) */
+.fn-rules .fn-line{ margin-bottom: calc(var(--fn-line) * 1cqh); }
+.fn-line.on{ opacity: 1; }
+.fn-hero{ margin-top: calc(var(--fn-line) * 1cqh); color: #4a4a44; }
+.fn-foot{ flex: none; display: flex; justify-content: center; padding: 10px 0 16px; min-height: 64px; }
+.fn-foot .btn[hidden]{ display: none; }
+/* fallback: CSS ruled pages (red margin) on the desk art */
+.no-art.fn-view .fn-art{ background: url('assets/notebook-desk.webp') center / cover; }
+.no-art.fn-view .fn-page{ padding: 0 0 0 3%; outline: 6px solid #efe6c8; box-shadow: 0 6px 18px rgba(0,0,0,.6);
+  background: linear-gradient(90deg, transparent 2%, #c4473f 2% 2.4%, transparent 2.4%),
+    repeating-linear-gradient(to bottom, #efe6c8 0 calc(var(--fn-line) * 1cqh - 1px), #9db0cf calc(var(--fn-line) * 1cqh - 1px) calc(var(--fn-line) * 1cqh)); }
+@media (prefers-reduced-motion: reduce){ .fn-line{ transition: none; } .cs-art > img{ animation: none !important; } }
+
+/* ---------- THE DISTRICT MAP ---------- */
+.dm-view{ display: flex; padding: 10px; background: #0b0e10; }
+.dmwin{ position: relative; flex: 1; max-height: none; min-height: 0; }
+.dmwin .st-stage{ background: #111; }
+.dm-spots{ position: absolute; inset: 0; }
+.dm-spot{ position: absolute; padding: 0; background: transparent; border: 0; cursor: pointer; }
+.dm-spot:hover, .dm-spot:focus-visible{ background: rgba(255,230,150,.12); outline: 1px dashed rgba(120,40,30,.6); }
+.dm-spot:disabled{ cursor: not-allowed; background: transparent; outline: 0; }
+.dm-ring{ position: absolute; inset: -6%; width: 112%; height: 112%; overflow: visible; opacity: 0; }
+.dm-ring path{ fill: none; stroke: #c0202a; stroke-width: 4.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.dm-spot.on .dm-ring{ opacity: .9; }
+.dm-ring path{ stroke-width: 5px; }
+.dm-foot{ flex: none; display: flex; gap: 12px; align-items: stretch; padding: 8px 10px; border-top: 1px solid #0a0d10; }
+.dm-cards{ flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.dm-card{ display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 0 8px; align-items: center; text-align: left; cursor: pointer;
+  padding: 6px 10px; background: #e8e3d0; color: #1b1b16; border: 1px solid #000; box-shadow: 2px 3px 0 rgba(0,0,0,.45); font: var(--fs-s)/1.25 var(--ui); }
+.dm-card b{ font-size: var(--fs-m); }
+.dm-card small{ grid-column: 2; font: italic var(--fs-s)/1.2 'Comic Sans MS', 'Segoe Print', cursive; color: #1d3f8a; }
+.dm-ico{ grid-row: 1 / 3; font: 26px/1 var(--mono); color: #3a4b6a; }
+.dm-card.on{ background: #f6e7a8; box-shadow: 0 0 0 3px #c0202a, 2px 3px 0 rgba(0,0,0,.45); }
+.dm-card.off, .dm-card:disabled{ opacity: .45; cursor: not-allowed; }
+.dm-go{ display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.dm-count{ font: bold var(--fs-l)/1 var(--mono); color: #ffcf5a; }
+#dm-go:disabled{ background: #3a3f3a; color: #8a978c; cursor: not-allowed; box-shadow: none; }
+/* fallback: the same layout on the office art, darkened — the cards are the choice */
+.no-art.dm-view .dm-art{ background: linear-gradient(rgba(5,7,9,.72), rgba(5,7,9,.72)), url('assets/office.webp') center / cover; }
+.no-art.dm-view .dm-spots{ display: none; }
+
+/* ---------- THE WAIT: the trial Saturday on the Dashboard calendar ---------- */
+.cal-day.trial{ background: #3a2a22; }
+.cd-ring{ position: absolute; inset: 1px; width: calc(100% - 2px); height: calc(100% - 2px); overflow: visible; pointer-events: none; }
+.cd-ring path{ fill: none; stroke: #d8262f; stroke-width: 3px; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.cd-trial{ position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font: bold var(--fs-xs)/1 var(--mono); color: #ff8a80; letter-spacing: .5px; }
+.sw-trial{ background: #3a2a22; border-color: #d8262f !important; border-radius: 50%; }
+.sw-friendly{ background: #4a5a32; }
+body.pre-squad #desktop .icons [data-view="team"], body.pre-squad #desktop .icons [data-view="table"],
+body.pre-squad #taskbar .tk[data-view="team"], body.pre-squad #taskbar .tk[data-view="table"],
+body.pre-squad #startmenu [data-goto="team"], body.pre-squad #startmenu [data-goto="table"], body.pre-squad #hdr-ap,
+body.pre-squad #btn-full-table, body.pre-squad #today-box .td-strip{ display: none !important; }
+#sm-coach{ padding: 4px 8px 6px; margin-bottom: 2px; border-bottom: 1px solid #5e6a72; font-weight: bold; color: #f0e8d0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- MARGIN NOTES (tutorial): the window's status-bar slot + "?" ---------- */
+.statusbar.has-tut > span:not(.tut-line){ display: none; }
+.statusbar > .tut-line, .tut-line{ flex: 1; cursor: pointer; color: #1d3f8a !important; background: #efe6c8; text-align: left;
+  font: italic var(--fs-m)/1.2 'Comic Sans MS', 'Segoe Print', cursive !important; animation: tutIn .5s ease-out; }
+.tut-line[hidden]{ display: none !important; }
+@keyframes tutIn{ from{ opacity: 0; transform: translateY(3px); } to{ opacity: 1; transform: none; } }
+.dr-status{ position: relative; border-top: 0; padding: 0; min-height: 0; }
+.tb-help{ font-family: var(--mono); }
+.dr-head h2{ display: flex; align-items: center; gap: 10px; } .dr-head h2 .tb-help{ font-size: var(--fs-s); }
+.tut-help{ position: absolute; right: 8px; top: 30px; z-index: 5; width: min(420px, 80%); padding: 8px 12px; background: #efe6c8; color: #1b1b16;
+  border: 1px solid #000; box-shadow: 3px 4px 0 rgba(0,0,0,.5); font-size: var(--fs-s); }
+.tut-help[hidden]{ display: none; }
+.tut-help ul{ margin: 6px 0 0; padding-left: 16px; } .tut-help li, .tut-help p{ font: italic var(--fs-s)/1.3 'Comic Sans MS', 'Segoe Print', cursive; color: #1d3f8a; margin: 3px 0 0; }
+.dr-panel .tut-help{ top: 40px; left: 18px; right: auto; }
+.tk-line.margin{ color: #b7c8f0; font-style: italic; font-family: 'Comic Sans MS', 'Segoe Print', cursive; }
+.nb-father{ display: flex; justify-content: flex-end; margin: -4px 0 6px; }
+@media (prefers-reduced-motion: reduce){ .tut-line{ animation: none; } }

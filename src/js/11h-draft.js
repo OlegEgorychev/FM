@@ -43,8 +43,8 @@ class DraftView {
       ] });
     return true;
   }
-  open() { this.render(); this.layer.hidden = false; }
-  close() { this.layer.hidden = true; }
+  open() { this.layer.hidden = false; this.render(); }
+  close() { this.layer.hidden = true; this.ui.tutorial?.refresh('draft'); }
   render() {
     const s = this.ui.state;
     if (s.phase !== 'draft' || !s.draft) { this.close(); return; }
@@ -67,6 +67,7 @@ class DraftView {
     const btn = document.getElementById('dr-start');
     btn.disabled = !full;
     btn.innerHTML = L.t(full ? 'draft.start' : 'draft.startNeed', { n: WORLD.DRAFT_SIGN - signed.length });
+    this.ui.tutorial?.refresh('draft');   // v3.30: margin notes
   }
   start() {
     const ui = this.ui, s = ui.state;

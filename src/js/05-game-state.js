@@ -34,8 +34,10 @@ class GameState {
     this.draft = { pool: free.slice(0, WORLD.DRAFT_POOL).map(p => p.id), signed: [] };
     makeTwins(this.globalPlayers, this.draft.pool);   // v3.25: two pairs of twins, own seeded stream (world RNG order untouched)
     this.bonds = null; this.bondMeta = { known: {}, matches: {} }; this.draft.twins = {};   // v3.25 bonds (built at the end of the draft)
-    this.newSeason(SEASON.FIRST_YEAR);
-    this.phase = 'draft';
+    this.newSeason(SEASON.FIRST_YEAR, true);   // v3.30: the first Saturday is the trial day (no friendly)
+    this.coach = null; this.poster = null; this.tut = null;   // v3.30 (set by NEW_COACH.EXE / the map)
+    this.phase = 'intro'; this.intro = { step: 'coach' };   // v3.30: the story first (see 05c-story.js)
+    if (GameState.skipIntro()) this.skipToTrial();
     this.save();
   }
   /** v3.1: 100 fully generated kids (hidden stats, biometrics, `teamId`): WORLD.RIVALS go to rival clubs, the rest are free agents. */
@@ -77,21 +79,20 @@ class GameState {
     return true;
   }
 
-  newSeason(year) {
+  newSeason(year, trial = false) {
     this.season = year;
     this.league = League.create(this.clubName, this.league?.teams, new Set((this.globalPlayers || this.squad).map(p => p.surname)));
     // v3.29: the season opens with a preseason — matchday 1 = the first Saturday on/after Sep 15, the start = the Monday 33 days
     // earlier, a friendly on each of the PRESEASON.SATURDAYS Saturdays before matchday 1 (AI clubs from the weakest hidden strength)
     const start = seasonStartOf(year), md1 = leagueStartOf(year);
     const weak = this.league.teams.filter(t => !t.user).sort((a, b) => a.strength - b.strength || a.id - b.id);
-    const events = [];
-    for (let i = 0; i < PRESEASON.SATURDAYS; i++) {
-      events.push({ id: `fr${i + 1}`, type: 'friendly', fr: i + 1, opp: weak[i % weak.length].id, date: isoAdd(md1, -SEASON.MATCH_INTERVAL * (PRESEASON.SATURDAYS - i)), done: false });
-    }
+    const events = [], sats = Array.from({ length: PRESEASON.SATURDAYS }, (_, i) => isoAdd(md1, -SEASON.MATCH_INTERVAL * (PRESEASON.SATURDAYS - i)));
+    const trialDay = trial ? sats.shift() : null;   // v3.30: a new academy recruits on the first Saturday → 3 friendlies (28.08, 4.09, 11.09)
+    sats.forEach((date, i) => events.push({ id: `fr${i + 1}`, type: 'friendly', fr: i + 1, opp: weak[i % weak.length].id, date, done: false }));
     for (let md = 1; md <= this.league.matchdays; md++) {
       events.push({ id: `md${md}`, type: 'match', md, date: isoAdd(md1, SEASON.MATCH_INTERVAL * (md - 1)), done: false });
     }
-    this.calendar = { date: start, start, events };
+    this.calendar = { date: start, start, events, ...(trialDay ? { trial: trialDay } : {}) };
     this.phase = 'calendar';
     this.lastReport = null;
     this.notebookUnlocked = false;
@@ -1560,7 +1561,9 @@ class GameState {
         pool: (this.globalPlayers || []).filter(p => !this.squad.includes(p)), draft: this.draft || null,   // v3.1 world database
         season: this.season, league: this.league, calendar: this.calendar, phase: this.phase,
         lastReport: this.lastReport, review: this.review || null, lossStreak: this.lossStreak || 0, after: this.after || null, parentComplaints: this.parentComplaints || [], notebookUnlocked: this.notebookUnlocked, diary: this.diary, seasonStats: this.seasonStats, coachNotes: this.coachNotes, cheats: this.cheats,
-        budget: this.budget, rep: this.rep, duties: this.duties, captaincy: this.captaincy, today: this.today, week: this.week || null, away: this.away || null, worldEvent: this.worldEvent || null, worldLast: this.worldLast || null, worldSalt: this.worldSalt || null, ledger: this.ledger || {}, fees: this.fees || null, cohesion: this.cohesion ?? COH.START, stats: this.stats || {}, newsSeen: this.newsSeen || {}, excuseLog: this.excuseLog || [], fines: this.fines || [], gkByHand: this.gkByHand || null, expelled: this.expelled || [], bonds: this.bonds || null, bondMeta: this.bondMeta || null, pendingEvent: this.pendingEvent, eventLog: this.eventLog, eventQueue: this.eventQueue,
+        budget: this.budget, rep: this.rep, duties: this.duties, captaincy: this.captaincy, today: this.today, week: this.week || null, away: this.away || null, worldEvent: this.worldEvent || null, worldLast: this.worldLast || null, worldSalt: this.worldSalt || null, ledger: this.ledger || {}, fees: this.fees || null, cohesion: this.cohesion ?? COH.START, stats: this.stats || {}, newsSeen: this.newsSeen || {}, excuseLog: this.excuseLog || [], fines: this.fines || [], gkByHand: this.gkByHand || null, expelled: this.expelled || [], bonds: this.bonds || null, bondMeta: this.bondMeta || null,
+        coach: this.coach || null, tut: this.tut || null, poster: this.poster || null, intro: this.intro || null,   // v3.30
+        pendingEvent: this.pendingEvent, eventLog: this.eventLog, eventQueue: this.eventQueue,
       }));
     } catch (e) { /* storage unavailable: play in memory */ }
   }
@@ -1569,10 +1572,21 @@ class GameState {
       const raw = localStorage.getItem(GameState.KEY);
       if (!raw) return false;
       const d = JSON.parse(raw);
-      if (d.phase === 'draft' && Array.isArray(d.pool) && d.draft) {   // v3.1: reload in the middle of the Yard Match
+      if (GameState.PRE_SQUAD.includes(d.phase) && Array.isArray(d.pool) && d.draft) {   // v3.1: reload in the middle of the Yard Match (v3.30: or the story / the wait)
         this.newAcademy();
         this.globalPlayers = d.pool.map(p => new Player({ ...p, tags: [] }));
         this.draft = { pool: d.draft.pool.filter(id => this.globalPlayers.some(p => p.id === id)), signed: (d.draft.signed || []).filter(id => d.draft.pool.includes(id)), twins: d.draft.twins || {} };
+        if (d.v >= 4 && d.league && d.calendar) {   // v3.30: the saved league and calendar (the trial day, 3 friendlies; a v3.29 draft keeps its 4)
+          this.league = new League(d.league, new Set());
+          this.calendar = d.calendar;
+          if (Array.isArray(d.diary)) this.diary = d.diary;
+          this.away = Array.isArray(d.away) ? d.away : null;
+        }
+        this.phase = d.phase;
+        this.intro = d.phase === 'intro' ? (d.intro && typeof d.intro === 'object' ? d.intro : { step: 'coach' }) : null;
+        this.coach = d.coach && d.coach.first ? d.coach : null;
+        this.tut = GameState.validTut(d.tut) || (d.phase === 'intro' ? null : GameState.legacyTut());   // a v3.29 draft save: no hints
+        this.poster = d.poster && Array.isArray(d.poster.places) ? d.poster : null;
         this.save();
         return true;
       }
@@ -1647,6 +1661,10 @@ class GameState {
       this.bondMeta = d.bondMeta && typeof d.bondMeta === 'object' ? { known: {}, matches: {}, ...d.bondMeta } : { known: {}, matches: {} };
       this.bonds = d.bonds && typeof d.bonds === 'object' ? Object.fromEntries(Object.entries(d.bonds).filter(([k, e]) => e && Number.isFinite(e.v) && k.split('|').every(id => this.player(id)))) : null;
       if (!this.bonds) this.initBonds(this.calendar?.date);
+      this.coach = d.coach && d.coach.first ? d.coach : null;   // v3.30 (old saves: no coach name, no hints)
+      this.tut = GameState.validTut(d.tut) || GameState.legacyTut();
+      this.poster = d.poster && Array.isArray(d.poster.places) ? d.poster : null;
+      this.intro = null;
       this.save();
       return true;
     } catch (e) { return false; }

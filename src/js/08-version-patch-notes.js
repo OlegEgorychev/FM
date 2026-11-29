@@ -2,8 +2,24 @@
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.29';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.30';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.30', name: { en: 'Inheritance', ru: 'Наследство' },
+    en: [
+      'A new game now starts with the story: NEW_COACH.EXE (your name, and whether you know football managers), a five-frame intro, your father\'s notebook and a map of the district.',
+      'Pick two of three places for your notices — the school, the garages or the market. It shifts who turns up on trial day: no guarantees, just who is likely to see the notice.',
+      'Monday 16 August: no team yet. [ TO SATURDAY ] lets the days pass; the trial is on Saturday 21 August, and the friendlies follow on 28.08, 4.09 and 11.09.',
+      'Margin notes: a newcomer gets a handwritten line in the window\'s status bar now and then; it also goes to the diary, and the "?" in the title bar lists the ones you have seen.',
+      'Your father\'s notebook stays in the Notebook header. Old saves play as before, with no intro and no margin notes.',
+    ],
+    ru: [
+      'Новая игра теперь начинается с истории: NEW_COACH.EXE (имя тренера и вопрос, знакомы ли вам футбольные менеджеры), интро из пяти кадров, тетрадь отца и карта района.',
+      'На карте выберите два места из трёх для объявлений — школу, гаражи или рынок. От этого зависит, кто придёт на просмотр: не гарантия, а только кто скорее увидит объявление.',
+      'Понедельник, 16 августа: команды ещё нет. [ ДО СУББОТЫ ] — и дни проходят сами; просмотр в субботу 21 августа, товарищеские матчи — 28.08, 4.09 и 11.09.',
+      'Заметки на полях: новичку иногда пишется рукописная строка в статус-баре окна; она же попадает в дневник, а «?» в заголовке окна показывает уже прочитанные.',
+      'Тетрадь отца остаётся в шапке Блокнота. Старые сохранения играют как раньше — без интро и заметок на полях.',
+    ],
+  },
   { v: '3.29', name: { en: 'Preseason', ru: 'Предсезонка' },
     en: [
       'A new game now starts on Monday 16 August 2004: season 2004/05, with four weeks of preseason before matchday 1 on Saturday 18 September.',

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Youth Academy Manager v3.29</title>
+<title>Youth Academy Manager v3.30</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=PT+Sans:ital,wght@0,400;0,700;1,400&family=PT+Mono&display=swap" rel="stylesheet">
 <style>
@@ -1986,6 +1986,132 @@ li.mb-cohlow{ color: #7a3a00; }
 .dbg-clash{ display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; font-size: var(--fs-xs); }
 .dbg-clash select{ max-width: 220px; }
 /* =========================================================
+   v3.30 INHERITANCE — NEW_COACH.EXE, the cutscene player, the father's notebook, the district map,
+   the wait Dashboard (the trial Saturday circled) and the margin notes (tutorial framework).
+   Every story screen sits just under the boot screen: --z-boot − 1.
+   ========================================================= */
+.story-view{ position: absolute; inset: 0; z-index: calc(var(--z-boot) - 1); background: #07090b; color: #e6e0cf; overflow: hidden; }
+.story-view[hidden]{ display: none; }
+/* the art box keeps the picture's 2752 × 1536 ratio, so % coordinates on the art stay true */
+.st-stage{ position: relative; flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; container-type: size; }
+.st-art{ position: relative; width: min(100cqw, calc(100cqh * 2752 / 1536)); aspect-ratio: 2752 / 1536; container-type: size; }
+.st-art > img{ position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.no-art .st-art > img, .no-art .cs-art > img{ display: none; }
+
+/* ---------- NEW_COACH.EXE ---------- */
+.nc-view{ display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, #1b2530 0%, #07090b 70%); }
+.nc-view[hidden]{ display: none; }
+.ncwin{ position: relative; width: 560px; max-width: 92%; }
+.nc-body{ display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; }
+.nc-lead{ margin: 0; font: var(--fs-l)/1.3 var(--ui); color: #f0e8d0; }
+.nc-names{ display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
+.nc-names label{ display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-s); color: var(--muted); }
+.nc-names input{ font: var(--fs-m) var(--ui); padding: 4px 6px; background: #f4f1e6; color: #111; border: 2px solid; border-color: #0a0d10 #8d99a2 #8d99a2 #0a0d10; }
+.nc-mode{ margin: 0; padding: 8px 12px 10px; border: 1px solid #4a5660; display: flex; flex-direction: column; gap: 6px; }
+.nc-mode legend{ padding: 0 4px; font-weight: bold; color: #f0e8d0; }
+.nc-mode label{ cursor: pointer; } .nc-mode small{ display: block; margin-left: 22px; color: var(--muted); }
+.nc-foot{ display: flex; justify-content: center; padding: 4px 0 12px; }
+#nc-start:disabled{ background: #3a3f3a; color: #8a978c; cursor: not-allowed; box-shadow: none; }
+
+/* ---------- CUTSCENE ---------- */
+.cs-view{ cursor: pointer; background: #050607; }
+.cs-art{ position: absolute; inset: 0; overflow: hidden; }
+.cs-art > img{ position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; transform-origin: 50% 50%;
+  animation: var(--cs-pan, 10000ms) linear forwards; will-change: transform; }
+.cs-art.pan-in > img{ animation-name: csPanIn; } .cs-art.pan-out > img{ animation-name: csPanOut; }
+.cs-art.pan-left > img{ animation-name: csPanLeft; } .cs-art.pan-right > img{ animation-name: csPanRight; }
+.cs-art.pan-none > img{ animation: none; }
+@keyframes csPanIn{ from{ transform: scale(1); } to{ transform: scale(1.09); } }
+@keyframes csPanOut{ from{ transform: scale(1.1); } to{ transform: scale(1); } }
+@keyframes csPanLeft{ from{ transform: scale(1.08) translateX(2.5%); } to{ transform: scale(1.08) translateX(-2.5%); } }
+@keyframes csPanRight{ from{ transform: scale(1.08) translateX(-2.5%); } to{ transform: scale(1.08) translateX(2.5%); } }
+.cs-art::after{ content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to bottom, transparent 55%, rgba(0,0,0,.82) 88%), radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0,0,0,.55)); }
+.no-art.cs-view .cs-art{ background: radial-gradient(ellipse at 50% 40%, #1a2026, #050607 70%); }   /* fallback: dark + text (as boot-credits) */
+.cs-text{ position: absolute; left: 8%; right: 8%; bottom: 9%; min-height: 4.5em; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+.cs-line{ margin: 0; font: 26px/1.35 var(--mono); color: #efe7cf; text-shadow: 2px 2px 0 #000, 0 0 12px rgba(0,0,0,.8); letter-spacing: .5px; }
+.cs-line:not(:last-child){ opacity: .62; }
+.cs-skip{ position: absolute; top: 18px; right: 22px; z-index: 2; opacity: .85; }
+.cs-next{ position: absolute; right: 24px; bottom: 18px; font: var(--fs-s) var(--mono); color: #8d9399; letter-spacing: 1px; pointer-events: none; }
+
+/* ---------- THE FATHER'S NOTEBOOK ---------- */
+.fn-view{ display: flex; flex-direction: column; cursor: default; }
+.fn-view .st-stage{ flex: 1; }
+.fn-page{ position: absolute; } .fn-page.r{ padding-left: 1.4%; }
+.fn-rules{ margin: 0; padding: 0 0 0 1.4em; list-style: decimal; }
+.fn-line{ opacity: 0; transition: opacity .9s ease; margin: 0;
+  font: italic calc(var(--fn-line) * 0.72cqh)/calc(var(--fn-line) * 1cqh) 'Comic Sans MS', 'Segoe Print', cursive; color: #1d3f8a; }   /* the project's pencil hand (.dr-notes) */
+.fn-rules .fn-line{ margin-bottom: calc(var(--fn-line) * 1cqh); }
+.fn-line.on{ opacity: 1; }
+.fn-hero{ margin-top: calc(var(--fn-line) * 1cqh); color: #4a4a44; }
+.fn-foot{ flex: none; display: flex; justify-content: center; padding: 10px 0 16px; min-height: 64px; }
+.fn-foot .btn[hidden]{ display: none; }
+/* fallback: CSS ruled pages (red margin) on the desk art */
+.no-art.fn-view .fn-art{ background: url('assets/notebook-desk.webp') center / cover; }
+.no-art.fn-view .fn-page{ padding: 0 0 0 3%; outline: 6px solid #efe6c8; box-shadow: 0 6px 18px rgba(0,0,0,.6);
+  background: linear-gradient(90deg, transparent 2%, #c4473f 2% 2.4%, transparent 2.4%),
+    repeating-linear-gradient(to bottom, #efe6c8 0 calc(var(--fn-line) * 1cqh - 1px), #9db0cf calc(var(--fn-line) * 1cqh - 1px) calc(var(--fn-line) * 1cqh)); }
+@media (prefers-reduced-motion: reduce){ .fn-line{ transition: none; } .cs-art > img{ animation: none !important; } }
+
+/* ---------- THE DISTRICT MAP ---------- */
+.dm-view{ display: flex; padding: 10px; background: #0b0e10; }
+.dmwin{ position: relative; flex: 1; max-height: none; min-height: 0; }
+.dmwin .st-stage{ background: #111; }
+.dm-spots{ position: absolute; inset: 0; }
+.dm-spot{ position: absolute; padding: 0; background: transparent; border: 0; cursor: pointer; }
+.dm-spot:hover, .dm-spot:focus-visible{ background: rgba(255,230,150,.12); outline: 1px dashed rgba(120,40,30,.6); }
+.dm-spot:disabled{ cursor: not-allowed; background: transparent; outline: 0; }
+.dm-ring{ position: absolute; inset: -6%; width: 112%; height: 112%; overflow: visible; opacity: 0; }
+.dm-ring path{ fill: none; stroke: #c0202a; stroke-width: 4.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.dm-spot.on .dm-ring{ opacity: .9; }
+.dm-ring path{ stroke-width: 5px; }
+.dm-foot{ flex: none; display: flex; gap: 12px; align-items: stretch; padding: 8px 10px; border-top: 1px solid #0a0d10; }
+.dm-cards{ flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.dm-card{ display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 0 8px; align-items: center; text-align: left; cursor: pointer;
+  padding: 6px 10px; background: #e8e3d0; color: #1b1b16; border: 1px solid #000; box-shadow: 2px 3px 0 rgba(0,0,0,.45); font: var(--fs-s)/1.25 var(--ui); }
+.dm-card b{ font-size: var(--fs-m); }
+.dm-card small{ grid-column: 2; font: italic var(--fs-s)/1.2 'Comic Sans MS', 'Segoe Print', cursive; color: #1d3f8a; }
+.dm-ico{ grid-row: 1 / 3; font: 26px/1 var(--mono); color: #3a4b6a; }
+.dm-card.on{ background: #f6e7a8; box-shadow: 0 0 0 3px #c0202a, 2px 3px 0 rgba(0,0,0,.45); }
+.dm-card.off, .dm-card:disabled{ opacity: .45; cursor: not-allowed; }
+.dm-go{ display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.dm-count{ font: bold var(--fs-l)/1 var(--mono); color: #ffcf5a; }
+#dm-go:disabled{ background: #3a3f3a; color: #8a978c; cursor: not-allowed; box-shadow: none; }
+/* fallback: the same layout on the office art, darkened — the cards are the choice */
+.no-art.dm-view .dm-art{ background: linear-gradient(rgba(5,7,9,.72), rgba(5,7,9,.72)), url('assets/office.webp') center / cover; }
+.no-art.dm-view .dm-spots{ display: none; }
+
+/* ---------- THE WAIT: the trial Saturday on the Dashboard calendar ---------- */
+.cal-day.trial{ background: #3a2a22; }
+.cd-ring{ position: absolute; inset: 1px; width: calc(100% - 2px); height: calc(100% - 2px); overflow: visible; pointer-events: none; }
+.cd-ring path{ fill: none; stroke: #d8262f; stroke-width: 3px; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.cd-trial{ position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font: bold var(--fs-xs)/1 var(--mono); color: #ff8a80; letter-spacing: .5px; }
+.sw-trial{ background: #3a2a22; border-color: #d8262f !important; border-radius: 50%; }
+.sw-friendly{ background: #4a5a32; }
+body.pre-squad #desktop .icons [data-view="team"], body.pre-squad #desktop .icons [data-view="table"],
+body.pre-squad #taskbar .tk[data-view="team"], body.pre-squad #taskbar .tk[data-view="table"],
+body.pre-squad #startmenu [data-goto="team"], body.pre-squad #startmenu [data-goto="table"], body.pre-squad #hdr-ap,
+body.pre-squad #btn-full-table, body.pre-squad #today-box .td-strip{ display: none !important; }
+#sm-coach{ padding: 4px 8px 6px; margin-bottom: 2px; border-bottom: 1px solid #5e6a72; font-weight: bold; color: #f0e8d0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- MARGIN NOTES (tutorial): the window's status-bar slot + "?" ---------- */
+.statusbar.has-tut > span:not(.tut-line){ display: none; }
+.statusbar > .tut-line, .tut-line{ flex: 1; cursor: pointer; color: #1d3f8a !important; background: #efe6c8; text-align: left;
+  font: italic var(--fs-m)/1.2 'Comic Sans MS', 'Segoe Print', cursive !important; animation: tutIn .5s ease-out; }
+.tut-line[hidden]{ display: none !important; }
+@keyframes tutIn{ from{ opacity: 0; transform: translateY(3px); } to{ opacity: 1; transform: none; } }
+.dr-status{ position: relative; border-top: 0; padding: 0; min-height: 0; }
+.tb-help{ font-family: var(--mono); }
+.dr-head h2{ display: flex; align-items: center; gap: 10px; } .dr-head h2 .tb-help{ font-size: var(--fs-s); }
+.tut-help{ position: absolute; right: 8px; top: 30px; z-index: 5; width: min(420px, 80%); padding: 8px 12px; background: #efe6c8; color: #1b1b16;
+  border: 1px solid #000; box-shadow: 3px 4px 0 rgba(0,0,0,.5); font-size: var(--fs-s); }
+.tut-help[hidden]{ display: none; }
+.tut-help ul{ margin: 6px 0 0; padding-left: 16px; } .tut-help li, .tut-help p{ font: italic var(--fs-s)/1.3 'Comic Sans MS', 'Segoe Print', cursive; color: #1d3f8a; margin: 3px 0 0; }
+.dr-panel .tut-help{ top: 40px; left: 18px; right: auto; }
+.tk-line.margin{ color: #b7c8f0; font-style: italic; font-family: 'Comic Sans MS', 'Segoe Print', cursive; }
+.nb-father{ display: flex; justify-content: flex-end; margin: -4px 0 6px; }
+@media (prefers-reduced-motion: reduce){ .tut-line{ animation: none; } }
+/* =========================================================
    RESPONSIVE
    ========================================================= */
 /* v3.26: removed @media (max-width: 820px) — never true on the ≥1440×900 canvas */
@@ -2036,7 +2162,7 @@ li.mb-cohlow{ color: #7a3a00; }
     <!-- DASHBOARD (home screen) -->
     <section class="win" id="win-dash">
       <div class="titlebar"><span class="t-ico">&#8962;</span><span class="t-txt" data-i18n="dash.title"></span>
-        <button class="tb-btn" data-i18n-aria="ui.min">_</button><button class="tb-btn" data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn tb-help" type="button" id="help-dashboard" data-help="dashboard">?</button><button class="tb-btn" data-i18n-aria="ui.min">_</button><button class="tb-btn" data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body">
         <div class="dash3">
           <!-- LEFT: next event, main button, legend, club -->
@@ -2080,7 +2206,8 @@ li.mb-cohlow{ color: #7a3a00; }
           </aside>
         </div>
       </div>
-      <div class="statusbar"><span id="dash-status"></span><span id="dash-season"></span></div>
+      <div class="tut-help" id="tut-help-dashboard" hidden></div>
+      <div class="statusbar"><span id="dash-status"></span><span id="dash-season"></span><span class="tut-line" id="tut-dashboard" hidden></span></div>
     </section>
 
     <!-- TEAM MANAGEMENT (roster + tactics board) -->
@@ -2317,12 +2444,57 @@ li.mb-cohlow{ color: #7a3a00; }
     <section class="dr-panel" role="dialog" aria-modal="true" aria-labelledby="dr-title">
       <div class="dr-rain" aria-hidden="true"></div>
       <header class="dr-head">
-        <h2 id="dr-title" data-i18n="draft.title"></h2>
+        <h2 id="dr-title"><span data-i18n="draft.title"></span><button class="tb-btn tb-help" type="button" id="help-draft" data-help="draft">?</button></h2>
+        <div class="tut-help" id="tut-help-draft" hidden></div>
         <p class="dr-prompt" data-i18n="draft.prompt"></p>
         <div class="dr-bar"><span class="dr-count" id="dr-count"></span><span class="dr-hint" data-i18n="draft.hint"></span></div>
       </header>
       <div class="dr-grid" id="dr-grid"></div>
       <footer class="dr-foot"><button class="btn go big" id="dr-start" type="button"></button></footer>
+      <div class="statusbar dr-status"><span class="tut-line" id="tut-draft" hidden></span></div>
+    </section>
+  </div>
+
+  <!-- v3.30: the story start (NEW_COACH.EXE → intro cutscene → father's notebook → district map); layer just under the boot screen -->
+  <div class="story-view nc-view" id="nc-view" hidden>
+    <section class="win ncwin open" role="dialog" aria-modal="true" aria-labelledby="nc-title">
+      <div class="titlebar"><span class="t-ico">&#9786;</span><span class="t-txt" id="nc-title">NEW_COACH.EXE</span></div>
+      <div class="nc-body">
+        <p class="nc-lead" data-i18n="nc.lead"></p>
+        <div class="nc-names">
+          <label><span data-i18n="nc.first"></span><input type="text" id="nc-first" maxlength="20" autocomplete="off" spellcheck="false"></label>
+          <label><span data-i18n="nc.last"></span><input type="text" id="nc-last" maxlength="20" autocomplete="off" spellcheck="false"></label>
+          <button class="btn" type="button" id="nc-random" data-i18n="nc.random"></button>
+        </div>
+        <fieldset class="nc-mode"><legend data-i18n="nc.q"></legend>
+          <label><input type="radio" name="nc-mode" value="newbie" checked> <b data-i18n="nc.newbie"></b> <small data-i18n="nc.newbieD"></small></label>
+          <label><input type="radio" name="nc-mode" value="veteran"> <b data-i18n="nc.veteran"></b> <small data-i18n="nc.veteranD"></small></label>
+        </fieldset>
+      </div>
+      <div class="nc-foot"><button class="btn go big" type="button" id="nc-start" disabled></button></div>
+      <div class="statusbar"><span id="nc-status"></span></div>
+    </section>
+  </div>
+  <div class="story-view cs-view" id="cs-view" hidden>
+    <div class="cs-art" id="cs-art"><img id="cs-img" alt=""></div>
+    <div class="cs-text" id="cs-text" aria-live="polite"></div>
+    <button class="btn cs-skip" type="button" id="cs-skip" data-i18n="cs.skip"></button>
+    <div class="cs-next" data-i18n="cs.next"></div>
+  </div>
+  <div class="story-view fn-view" id="fn-view" hidden>
+    <div class="st-stage"><div class="st-art fn-art" id="fn-art">
+      <img id="fn-img" alt="">
+      <div class="fn-page l" id="fn-left"></div><div class="fn-page r" id="fn-right"></div>
+    </div></div>
+    <div class="fn-foot"><button class="btn go big" type="button" id="fn-close"></button></div>
+  </div>
+  <div class="story-view dm-view" id="dm-view" hidden>
+    <section class="win dmwin open" role="dialog" aria-modal="true" aria-labelledby="dm-title">
+      <div class="titlebar"><span class="t-ico">&#9873;</span><span class="t-txt" id="dm-title" data-i18n="dm.title"></span><button class="tb-btn tb-help" type="button" id="help-map" data-help="map">?</button></div>
+      <div class="tut-help" id="tut-help-map" hidden></div>
+      <div class="st-stage"><div class="st-art dm-art" id="dm-art"><img id="dm-img" alt=""><div class="dm-spots" id="dm-spots"></div></div></div>
+      <div class="dm-foot"><div class="dm-cards" id="dm-cards"></div><div class="dm-go"><span class="dm-count" id="dm-count"></span><button class="btn go big" type="button" id="dm-go"></button></div></div>
+      <div class="statusbar"><span id="dm-status"></span><span class="tut-line" id="tut-map" hidden></span></div>
     </section>
   </div>
 
@@ -2422,6 +2594,7 @@ li.mb-cohlow{ color: #7a3a00; }
   <div id="startmenu" role="menu">
     <div class="side">ACADEMY 98</div>
     <ul>
+      <li class="sm-coach" id="sm-coach" hidden></li>
       <li><button data-goto="dash">&#8962;&nbsp; <span data-i18n="nav.dash"></span></button></li>
       <li><button data-goto="team">&#9783;&nbsp; <span data-i18n="nav.team"></span></button></li>
       <li><button data-goto="table">&#9776;&nbsp; <span data-i18n="nav.table"></span></button></li>
@@ -3034,6 +3207,41 @@ function bondNeighbours(f) {
     if (Math.hypot(pos[i].x - pos[j].x, pos[i].y - pos[j].y) < BOND.ADJ_DIST) out.push([i, j]);
   return (_bondNbrCache[key] = out);
 }
+
+/* =========================================================
+   v3.30 INHERITANCE — the story start + the tutorial framework. Every number is a TEST value [П].
+   CUTSCENES: data, not script — a future flashback = one more row + its art. pan: in | out | left | right (CSS transform only).
+   ========================================================= */
+const CUTSCENES = {
+  intro: { frames: [
+    { img: 'assets/intro-call.webp', pan: 'in', text: ['cs.intro.1a', 'cs.intro.1b'] },
+    { img: 'assets/intro-funeral.webp', pan: 'left', text: ['cs.intro.2a', 'cs.intro.2b'] },
+    { img: 'assets/flash-father-pitch.webp', pan: 'out', text: ['cs.intro.3a'] },
+    { img: 'assets/intro-office-night.webp', pan: 'right', text: ['cs.intro.4a', 'cs.intro.4b'] },
+    { img: 'assets/intro-gate.webp', pan: 'in', text: ['cs.intro.5a', 'cs.intro.5b', 'cs.intro.5c'] },
+  ] },
+};
+const CUTSCENE = { PAN_MS: 10000 };
+/** The father's notebook: the text boxes on father-notebook.webp in % of the image (left page: rules 1–2, right: 3–4 + the hero's line). */
+const FATHER_NOTEBOOK = { IMG: 'assets/father-notebook.webp', RULES: ['fn.rule.1', 'fn.rule.2', 'fn.rule.3', 'fn.rule.4'], HERO: 'fn.hero',
+  LEFT: { x: 30, y: 30, w: 20, h: 54 }, RIGHT: { x: 53, y: 30, w: 21, h: 54 }, LINE: 3.1, REVEAL_MS: 1300 };
+/** The district map: pick POSTER.PICK places → the 30-kid trial pool is re-drawn from the free agents with these weights (seeded only).
+    Hotspots in % of district-map.webp (centre ± half size); the academy pitch (FIELD) is not clickable. */
+const POSTER = { PICK: 2, SCHOOL_K: 0.04, GARAGES_K: 0.04, POOR_MULT: 1.75, MIN_W: 0.2, IMG: 'assets/district-map.webp',
+  PLACES: [{ id: 'school', x: 32, y: 28, rx: 8, ry: 12, icon: '▦' }, { id: 'garages', x: 71, y: 48, rx: 9, ry: 11, icon: '▤' },
+    { id: 'market', x: 31, y: 74, rx: 10, ry: 12, icon: '☖' }],
+  FIELD: { x: 49, y: 51 }, WAIT_LINES: 3 };
+const HINT = { MAX_LEN: 90, AUTO_HIDE_MS: 6000 };
+/** Margin notes: at most one per screen — the first by prio whose `when` holds, all `after` seen, itself unseen, mode fits
+    (veteran sees only 'all'). rule: 0 none · 1 numbers lie · 2 observations can be wrong · 3 decisions change relationships (v3.33). */
+const TUTORIAL_HINTS = [
+  { id: 'map.two', screen: 'map', when: s => s.phase === 'intro', after: [], text: 'tut.map.two', rule: 0, mode: 'newbie', prio: 1 },
+  { id: 'cal.wait', screen: 'dashboard', when: s => s.phase === 'wait', after: [], text: 'tut.cal.wait', rule: 0, mode: 'all', prio: 1 },
+  { id: 'draft.notes', screen: 'draft', when: s => s.phase === 'draft', after: [], text: 'tut.draft.notes', rule: 2, mode: 'all', prio: 1 },
+  { id: 'draft.15', screen: 'draft', when: s => s.phase === 'draft', after: ['draft.notes'], text: 'tut.draft.15', rule: 0, mode: 'newbie', prio: 2 },
+];
+const UNLOCKS = [];   // v3.30: declared only — the full registry ({ id, when: s => bool }) comes in v3.33
+const COACH_FIRST = ['Mark', 'Steve', 'Paul', 'Gary', 'Neil', 'Ian', 'Andy', 'Martin', 'Simon', 'Graham', 'Colin', 'Keith', 'Alan', 'Rob', 'Phil', 'Tony'];
 /* =========================================================
    LOCALISATION (EN / RU)
    ========================================================= */
@@ -5346,6 +5554,80 @@ Object.assign(I18N.ru, {
   'week.emptyPre': 'Ребята ждут тренировок.',
   'office.kickNo.preseason': 'Не раньше старта лиги: в предсезонку каждый получает свой шанс.',
 });
+
+/* ---------- v3.30 INHERITANCE: NEW_COACH.EXE, the intro, the father's notebook, the district map, the wait, margin notes ---------- */
+Object.assign(RU_NAMES, { Mark: 'Марк', Steve: 'Стив', Paul: 'Пол', Gary: 'Гэри', Neil: 'Нил', Ian: 'Иэн', Andy: 'Энди', Martin: 'Мартин',
+  Simon: 'Саймон', Graham: 'Грэм', Colin: 'Колин', Keith: 'Кит', Alan: 'Алан', Rob: 'Роб', Phil: 'Фил', Tony: 'Тони' });
+Object.assign(I18N.en, {
+  'nc.lead': 'Who is taking over the academy?', 'nc.first': 'First name', 'nc.last': 'Last name', 'nc.random': 'Random name',
+  'nc.q': 'Have you played football managers before?', 'nc.newbie': 'No, first time', 'nc.newbieD': 'Notes in the margins will show the way.',
+  'nc.veteran': 'Yes, I know these games', 'nc.veteranD': 'Only what is special to this game.',
+  'nc.start': '[ START ]', 'nc.need': 'Enter a first and a last name.', 'nc.ready': 'The academy keeps its name: {c}.',
+  'cs.skip': 'Skip ▸▸', 'cs.next': 'click / Space — next',
+  'cs.intro.1a': 'Calls at eleven at night only ever bring bad news.', 'cs.intro.1b': 'Dad died on Friday. His heart.',
+  'cs.intro.2a': 'About ten people came. I didn\'t know half of them — his former players.', 'cs.intro.2b': 'We hadn\'t spoken for eighteen years.',
+  'cs.intro.3a': 'Once, this pitch was just ours.',
+  'cs.intro.4a': 'The academy is in debt: rent, electricity, wages the coaches never got.', 'cs.intro.4b': 'The kids were let go back in spring.',
+  'cs.intro.5a': 'The land is sold. In a year they will build flats here.', 'cs.intro.5b': 'A year is one season.', 'cs.intro.5c': 'I bought some tape and wrote a notice.',
+  'fn.rule.1': 'Numbers were made up by people who don\'t stand on the touchline.', 'fn.rule.2': 'Watch who runs back when the ball is lost.',
+  'fn.rule.3': 'Made a mistake — write it down and keep watching.', 'fn.rule.4': 'A team isn\'t the eleven best. It\'s eleven together.',
+  'fn.hero': 'He always said that. I thought they were excuses.', 'fn.close': '[ CLOSE THE NOTEBOOK ]', 'fn.btn': 'Father\'s notebook',
+  'dm.title': 'MAP.EXE — Where to put up the notices?', 'dm.place.school': 'School', 'dm.place.garages': 'Garages', 'dm.place.market': 'Market',
+  'dm.line.school': 'The ones who listen to the teacher.', 'dm.line.garages': 'The ones who kick a ball until dark.',
+  'dm.line.market': 'The ones with no time — after school they help their parents.',
+  'dm.count': 'Places: {n} / {m}', 'dm.go': '[ PUT UP THE NOTICES ]', 'dm.need': 'There is tape for two places.', 'dm.ready': 'Two places. Enough tape.', 'dm.and': ' and ',
+  'poster.diary': 'The notices are up: {p}. Trial on Saturday at 10:00.',
+  'wait.btn': '[ TO SATURDAY ]', 'wait.title': 'TRIAL 10:00', 'wait.sub': '{date} · the academy pitch', 'wait.today': 'No team yet. The notices are up.',
+  'wait.hint': 'The days until Saturday pass by themselves.', 'wait.noTeam': 'not yet', 'dash.status.wait': 'Waiting for the trial.',
+  'dash.coach': 'Coach', 'dash.squad': 'Team',
+  'wait.1': 'Someone tore the notice down at the market. I put up a new one.', 'wait.2': 'At the school they asked what time the trial starts.',
+  'wait.3': 'Sat in the office in the evening. The bills haven\'t gone anywhere.',
+  'cal.trial': 'TRIAL', 'cal.lg.trial': 'Trial day', 'cal.info.trial': 'Trial day, 10:00 — whoever saw the notices comes.', 'today.kind.trial': 'Trial',
+  'sm.coach': 'Coach: {n}', 'readme.coach': 'Coach: {n} · {c}',
+  'tut.map.two': 'Two places will do. Word of mouth will carry the rest.',
+  'tut.cal.wait': 'Days pass by themselves. I circle what matters with a marker.',
+  'tut.draft.notes': 'That\'s what people say about them. Let\'s see what\'s true.',
+  'tut.draft.15': 'I need a keeper, defenders, a midfield and a couple of strikers. A keeper above all.',
+  'tut.help': 'Margin notes', 'tut.helpNone': 'Nothing in the margins yet.', 'tut.clickTip': 'Click to put it away (it stays in the diary)',
+  'dbg.tutMode': 'Mode', 'dbg.tutReset': 'Reset tutorial', 'dbg.tutD': 'Margin notes: forget the seen ones / switch the mode (the "Have you played…" answer).',
+  'dbg.tutShown': 'shown {d}', 'dbg.tutDone': 'Tutorial reset: every margin note will show again.',
+  'draft.title': 'Trial day',
+});
+Object.assign(I18N.ru, {
+  'nc.lead': 'Кто принимает академию?', 'nc.first': 'Имя', 'nc.last': 'Фамилия', 'nc.random': 'Случайное имя',
+  'nc.q': 'Вы раньше играли в футбольные менеджеры?', 'nc.newbie': 'Нет, впервые', 'nc.newbieD': 'Заметки на полях подскажут, что к чему.',
+  'nc.veteran': 'Да, знаю такие игры', 'nc.veteranD': 'Только то, что есть именно в этой игре.',
+  'nc.start': '[ НАЧАТЬ ]', 'nc.need': 'Введите имя и фамилию.', 'nc.ready': 'Академия остаётся с прежним названием: {c}.',
+  'cs.skip': 'Пропустить ▸▸', 'cs.next': 'клик / пробел — дальше',
+  'cs.intro.1a': 'Звонят в одиннадцать вечера только с плохими новостями.', 'cs.intro.1b': 'Отец умер в пятницу. Сердце.',
+  'cs.intro.2a': 'Пришло человек десять. Половину я не знал — его бывшие ученики.', 'cs.intro.2b': 'Мы не разговаривали восемнадцать лет.',
+  'cs.intro.3a': 'Когда-то это поле было только нашим.',
+  'cs.intro.4a': 'Академия в долгах: аренда, свет, зарплаты, которых тренеры так и не дождались.', 'cs.intro.4b': 'Детей отчислили ещё весной.',
+  'cs.intro.5a': 'Участок продан. Через год здесь построят дом.', 'cs.intro.5b': 'Год — это один сезон.', 'cs.intro.5c': 'Я купил скотч и написал объявление.',
+  'fn.rule.1': 'Цифры придумали те, кто не стоит у кромки.', 'fn.rule.2': 'Смотри, кто бежит назад, когда мяч потерян.',
+  'fn.rule.3': 'Ошибся — запиши и смотри дальше.', 'fn.rule.4': 'Команда — это не одиннадцать лучших. Это одиннадцать вместе.',
+  'fn.hero': 'Он всегда так говорил. Я думал, это отговорки.', 'fn.close': '[ ЗАКРЫТЬ ТЕТРАДЬ ]', 'fn.btn': 'Тетрадь отца',
+  'dm.title': 'MAP.EXE — Где повесить объявления?', 'dm.place.school': 'Школа', 'dm.place.garages': 'Гаражи', 'dm.place.market': 'Рынок',
+  'dm.line.school': 'Тут те, кто слушает учителя.', 'dm.line.garages': 'Тут те, кто гоняет мяч до темноты.',
+  'dm.line.market': 'Тут те, кому некогда — после уроков помогают родителям.',
+  'dm.count': 'Мест: {n} / {m}', 'dm.go': '[ ПОВЕСИТЬ ОБЪЯВЛЕНИЯ ]', 'dm.need': 'Скотча хватит на два места.', 'dm.ready': 'Два места. Скотча хватит.', 'dm.and': ' и ',
+  'poster.diary': 'Объявления висят: {p}. Просмотр в субботу в 10:00.',
+  'wait.btn': '[ ДО СУББОТЫ ]', 'wait.title': 'ПРОСМОТР 10:00', 'wait.sub': '{date} · поле академии', 'wait.today': 'Команды пока нет. Объявления висят.',
+  'wait.hint': 'Дни до субботы пройдут сами.', 'wait.noTeam': 'пока нет', 'dash.status.wait': 'Ждём просмотра.',
+  'dash.coach': 'Тренер', 'dash.squad': 'Команда',
+  'wait.1': 'Объявление на рынке сорвали. Повесил новое.', 'wait.2': 'В школе спрашивали, во сколько просмотр.',
+  'wait.3': 'Вечером сидел в кабинете. Счета никуда не делись.',
+  'cal.trial': 'ПРОСМОТР', 'cal.lg.trial': 'Просмотр', 'cal.info.trial': 'Просмотр, 10:00 — придут те, кто видел объявления.', 'today.kind.trial': 'Просмотр',
+  'sm.coach': 'Тренер: {n}', 'readme.coach': 'Тренер: {n} · {c}',
+  'tut.map.two': 'Двух мест хватит. Остальное разнесут слухи.',
+  'tut.cal.wait': 'Дни идут сами. Важное я обвожу маркером.',
+  'tut.draft.notes': 'Это то, что о них говорят. Посмотрим, что правда.',
+  'tut.draft.15': 'Нужен вратарь, защитники, полузащита и пара нападающих. Без вратаря никуда.',
+  'tut.help': 'Заметки на полях', 'tut.helpNone': 'На полях пока пусто.', 'tut.clickTip': 'Клик — убрать (заметка останется в дневнике)',
+  'dbg.tutMode': 'Режим', 'dbg.tutReset': 'Сбросить обучение', 'dbg.tutD': 'Заметки на полях: забыть показанные / сменить режим (ответ на «Вы раньше играли…»).',
+  'dbg.tutShown': 'показана {d}', 'dbg.tutDone': 'Обучение сброшено: все заметки на полях покажутся снова.',
+  'draft.title': 'Просмотр',
+});
 class Lang {
   static KEY = 'yam_lang';
   constructor() {
@@ -6221,8 +6503,10 @@ class GameState {
     this.draft = { pool: free.slice(0, WORLD.DRAFT_POOL).map(p => p.id), signed: [] };
     makeTwins(this.globalPlayers, this.draft.pool);   // v3.25: two pairs of twins, own seeded stream (world RNG order untouched)
     this.bonds = null; this.bondMeta = { known: {}, matches: {} }; this.draft.twins = {};   // v3.25 bonds (built at the end of the draft)
-    this.newSeason(SEASON.FIRST_YEAR);
-    this.phase = 'draft';
+    this.newSeason(SEASON.FIRST_YEAR, true);   // v3.30: the first Saturday is the trial day (no friendly)
+    this.coach = null; this.poster = null; this.tut = null;   // v3.30 (set by NEW_COACH.EXE / the map)
+    this.phase = 'intro'; this.intro = { step: 'coach' };   // v3.30: the story first (see 05c-story.js)
+    if (GameState.skipIntro()) this.skipToTrial();
     this.save();
   }
   /** v3.1: 100 fully generated kids (hidden stats, biometrics, `teamId`): WORLD.RIVALS go to rival clubs, the rest are free agents. */
@@ -6264,21 +6548,20 @@ class GameState {
     return true;
   }
 
-  newSeason(year) {
+  newSeason(year, trial = false) {
     this.season = year;
     this.league = League.create(this.clubName, this.league?.teams, new Set((this.globalPlayers || this.squad).map(p => p.surname)));
     // v3.29: the season opens with a preseason — matchday 1 = the first Saturday on/after Sep 15, the start = the Monday 33 days
     // earlier, a friendly on each of the PRESEASON.SATURDAYS Saturdays before matchday 1 (AI clubs from the weakest hidden strength)
     const start = seasonStartOf(year), md1 = leagueStartOf(year);
     const weak = this.league.teams.filter(t => !t.user).sort((a, b) => a.strength - b.strength || a.id - b.id);
-    const events = [];
-    for (let i = 0; i < PRESEASON.SATURDAYS; i++) {
-      events.push({ id: `fr${i + 1}`, type: 'friendly', fr: i + 1, opp: weak[i % weak.length].id, date: isoAdd(md1, -SEASON.MATCH_INTERVAL * (PRESEASON.SATURDAYS - i)), done: false });
-    }
+    const events = [], sats = Array.from({ length: PRESEASON.SATURDAYS }, (_, i) => isoAdd(md1, -SEASON.MATCH_INTERVAL * (PRESEASON.SATURDAYS - i)));
+    const trialDay = trial ? sats.shift() : null;   // v3.30: a new academy recruits on the first Saturday → 3 friendlies (28.08, 4.09, 11.09)
+    sats.forEach((date, i) => events.push({ id: `fr${i + 1}`, type: 'friendly', fr: i + 1, opp: weak[i % weak.length].id, date, done: false }));
     for (let md = 1; md <= this.league.matchdays; md++) {
       events.push({ id: `md${md}`, type: 'match', md, date: isoAdd(md1, SEASON.MATCH_INTERVAL * (md - 1)), done: false });
     }
-    this.calendar = { date: start, start, events };
+    this.calendar = { date: start, start, events, ...(trialDay ? { trial: trialDay } : {}) };
     this.phase = 'calendar';
     this.lastReport = null;
     this.notebookUnlocked = false;
@@ -7747,7 +8030,9 @@ class GameState {
         pool: (this.globalPlayers || []).filter(p => !this.squad.includes(p)), draft: this.draft || null,   // v3.1 world database
         season: this.season, league: this.league, calendar: this.calendar, phase: this.phase,
         lastReport: this.lastReport, review: this.review || null, lossStreak: this.lossStreak || 0, after: this.after || null, parentComplaints: this.parentComplaints || [], notebookUnlocked: this.notebookUnlocked, diary: this.diary, seasonStats: this.seasonStats, coachNotes: this.coachNotes, cheats: this.cheats,
-        budget: this.budget, rep: this.rep, duties: this.duties, captaincy: this.captaincy, today: this.today, week: this.week || null, away: this.away || null, worldEvent: this.worldEvent || null, worldLast: this.worldLast || null, worldSalt: this.worldSalt || null, ledger: this.ledger || {}, fees: this.fees || null, cohesion: this.cohesion ?? COH.START, stats: this.stats || {}, newsSeen: this.newsSeen || {}, excuseLog: this.excuseLog || [], fines: this.fines || [], gkByHand: this.gkByHand || null, expelled: this.expelled || [], bonds: this.bonds || null, bondMeta: this.bondMeta || null, pendingEvent: this.pendingEvent, eventLog: this.eventLog, eventQueue: this.eventQueue,
+        budget: this.budget, rep: this.rep, duties: this.duties, captaincy: this.captaincy, today: this.today, week: this.week || null, away: this.away || null, worldEvent: this.worldEvent || null, worldLast: this.worldLast || null, worldSalt: this.worldSalt || null, ledger: this.ledger || {}, fees: this.fees || null, cohesion: this.cohesion ?? COH.START, stats: this.stats || {}, newsSeen: this.newsSeen || {}, excuseLog: this.excuseLog || [], fines: this.fines || [], gkByHand: this.gkByHand || null, expelled: this.expelled || [], bonds: this.bonds || null, bondMeta: this.bondMeta || null,
+        coach: this.coach || null, tut: this.tut || null, poster: this.poster || null, intro: this.intro || null,   // v3.30
+        pendingEvent: this.pendingEvent, eventLog: this.eventLog, eventQueue: this.eventQueue,
       }));
     } catch (e) { /* storage unavailable: play in memory */ }
   }
@@ -7756,10 +8041,21 @@ class GameState {
       const raw = localStorage.getItem(GameState.KEY);
       if (!raw) return false;
       const d = JSON.parse(raw);
-      if (d.phase === 'draft' && Array.isArray(d.pool) && d.draft) {   // v3.1: reload in the middle of the Yard Match
+      if (GameState.PRE_SQUAD.includes(d.phase) && Array.isArray(d.pool) && d.draft) {   // v3.1: reload in the middle of the Yard Match (v3.30: or the story / the wait)
         this.newAcademy();
         this.globalPlayers = d.pool.map(p => new Player({ ...p, tags: [] }));
         this.draft = { pool: d.draft.pool.filter(id => this.globalPlayers.some(p => p.id === id)), signed: (d.draft.signed || []).filter(id => d.draft.pool.includes(id)), twins: d.draft.twins || {} };
+        if (d.v >= 4 && d.league && d.calendar) {   // v3.30: the saved league and calendar (the trial day, 3 friendlies; a v3.29 draft keeps its 4)
+          this.league = new League(d.league, new Set());
+          this.calendar = d.calendar;
+          if (Array.isArray(d.diary)) this.diary = d.diary;
+          this.away = Array.isArray(d.away) ? d.away : null;
+        }
+        this.phase = d.phase;
+        this.intro = d.phase === 'intro' ? (d.intro && typeof d.intro === 'object' ? d.intro : { step: 'coach' }) : null;
+        this.coach = d.coach && d.coach.first ? d.coach : null;
+        this.tut = GameState.validTut(d.tut) || (d.phase === 'intro' ? null : GameState.legacyTut());   // a v3.29 draft save: no hints
+        this.poster = d.poster && Array.isArray(d.poster.places) ? d.poster : null;
         this.save();
         return true;
       }
@@ -7834,6 +8130,10 @@ class GameState {
       this.bondMeta = d.bondMeta && typeof d.bondMeta === 'object' ? { known: {}, matches: {}, ...d.bondMeta } : { known: {}, matches: {} };
       this.bonds = d.bonds && typeof d.bonds === 'object' ? Object.fromEntries(Object.entries(d.bonds).filter(([k, e]) => e && Number.isFinite(e.v) && k.split('|').every(id => this.player(id)))) : null;
       if (!this.bonds) this.initBonds(this.calendar?.date);
+      this.coach = d.coach && d.coach.first ? d.coach : null;   // v3.30 (old saves: no coach name, no hints)
+      this.tut = GameState.validTut(d.tut) || GameState.legacyTut();
+      this.poster = d.poster && Array.isArray(d.poster.places) ? d.poster : null;
+      this.intro = null;
       this.save();
       return true;
     } catch (e) { return false; }
@@ -8800,6 +9100,107 @@ const CLASH_CAUSE_OPT = {
 };
 Object.assign(GameState.prototype, ClashMixin);
 /* =========================================================
+   v3.30 INHERITANCE — the story start in the game state.
+   New game: phase 'intro' (state.intro.step: coach → cutscene → notebook → map) → 'wait' (16–20 Aug, no team: no squad
+   routine, one seeded diary line a day) → 'draft' on the trial Saturday (calendar.trial, 21 Aug 2004) → 'calendar'.
+   World generation and the Math.random order are untouched: the map re-draws the trial pool from a seeded stream only.
+   ========================================================= */
+GameState.PRE_SQUAD = ['intro', 'wait', 'draft'];
+/** ?nointro (or window.YAM_SKIP_INTRO): tests skip NEW_COACH, the intro, the notebook and the map → straight to the trial-day draft. */
+GameState.skipIntro = () => typeof window !== 'undefined' && (!!window.YAM_SKIP_INTRO || /[?&]nointro\b/.test(window.location?.search || ''));
+GameState.freshTut = (mode = 'newbie') => ({ mode: mode === 'veteran' ? 'veteran' : 'newbie', seen: {}, rules: {}, unlocked: [], log: [] });
+/** Old saves and test games: every hint counts as seen (`legacy` also covers hint rows added by later versions). */
+GameState.legacyTut = () => ({ mode: 'veteran', seen: Object.fromEntries(TUTORIAL_HINTS.map(h => [h.id, 'legacy'])), rules: {}, unlocked: [], log: [], legacy: true });
+GameState.validTut = t => t && typeof t === 'object' && t.seen && typeof t.seen === 'object'
+  ? { ...GameState.freshTut(t.mode), ...t, log: Array.isArray(t.log) ? t.log : [], unlocked: Array.isArray(t.unlocked) ? t.unlocked : [] } : null;
+GameState.worldSeedOf = world => world.map(p => p.id + ':' + p.name).join(',');
+/** The poster weight of one free kid for the chosen places (each factor ≥ MIN_W, the product too). */
+GameState.posterWeight = (p, places) => {
+  const f = x => Math.max(POSTER.MIN_W, x);
+  let w = 1;
+  if (places.includes('school')) w *= f(1 + POSTER.SCHOOL_K * (p.psych.discipline + p.tactical.decisions - 20));
+  if (places.includes('garages')) w *= f(1 + POSTER.GARAGES_K * (p.physical.speed + p.technical.dribbling - p.psych.discipline - 10));
+  if (places.includes('market') && p.wealth === 'poor') w *= POSTER.POOR_MULT;
+  return Math.max(POSTER.MIN_W, w);
+};
+/** The trial pool after the map: WORLD.DRAFT_POOL kids drawn without repeats from the free agents, weighted by the places,
+    stream seeded('poster#' + world + places). Twin pair 1 (both in the original pool) is always in; pair 2 stays out (elsewhere). */
+GameState.posterPool = (world, pool0, places) => {
+  const set = [...places].sort(), r = seeded('poster#' + GameState.worldSeedOf(world) + '#' + set.join('+'));
+  const in0 = new Set(pool0), pair1 = world.filter(p => p.twinId && in0.has(p.id) && in0.has(p.twinId)), keep = new Set(pair1.map(p => p.id));
+  const cand = world.filter(p => p.teamId === 'free_agent' && (!p.twinId || keep.has(p.id))).map(p => ({ p, w: GameState.posterWeight(p, set) }));
+  const out = [];
+  while (out.length < WORLD.DRAFT_POOL && cand.length) {
+    let x = r() * cand.reduce((a, c) => a + c.w, 0), i = 0;
+    while (i < cand.length - 1 && (x -= cand[i].w) > 0) i++;
+    out.push(cand.splice(i, 1)[0].p.id);
+  }
+  for (const t of pair1) {
+    if (out.includes(t.id)) continue;
+    for (let i = out.length - 1; i >= 0; i--) if (!keep.has(out[i])) { out.splice(i, 1); break; }
+    out.splice(Math.floor(r() * (out.length + 1)), 0, t.id);
+  }
+  return out;
+};
+
+const StoryMixin = {
+  get noSquad() { return GameState.PRE_SQUAD.includes(this.phase); },
+  /** NEW_COACH.EXE → the intro cutscene. */
+  setCoach(first, last, mode) {
+    first = String(first || '').trim().slice(0, 20); last = String(last || '').trim().slice(0, 20);
+    if (this.phase !== 'intro' || !first || !last) return false;
+    this.coach = { first, last };
+    this.tut = GameState.freshTut(mode);
+    this.intro = { step: 'cutscene' };
+    this.save();
+    return true;
+  },
+  introStep(step) { if (this.phase !== 'intro') return; this.intro = { step }; this.save(); },
+  /** The district map: exactly POSTER.PICK places → the trial pool, state.poster, phase 'wait'. */
+  applyPoster(places) {
+    if (!this.draft || !GameState.PRE_SQUAD.includes(this.phase)) return false;
+    const set = POSTER.PLACES.map(p => p.id).filter(id => places.includes(id));
+    if (set.length !== POSTER.PICK) return false;
+    this.draft.pool = GameState.posterPool(this.globalPlayers, this.draft.pool, set);
+    this.draft.signed = [];
+    this.poster = { places: set, date: this.calendar.date };
+    return true;
+  },
+  finishMap(places) {
+    if (this.phase !== 'intro' || !this.applyPoster(places)) return false;
+    this.addDiary({ date: this.calendar.date, key: 'poster.diary', vars: { p: { places: this.poster.places } }, cls: 'ev' });
+    this.phase = 'wait'; this.intro = null;
+    this.save();
+    return true;
+  },
+  /** 16–20 Aug: the day passes with no squad routine (no training, briefing, KASSA, events) — one seeded "waiting" line.
+      Returns false when the trial day has come (phase → 'draft'). */
+  waitDay() {
+    if (this.phase !== 'wait') return false;
+    const date = this.calendar.date, trial = this.calendar.trial;
+    if (date < trial) {
+      this.away ||= [];   // the lines also wait in "While you were away"
+      const k = 1 + Math.floor(seeded('wait#' + date + '#' + GameState.worldSeedOf(this.globalPlayers))() * POSTER.WAIT_LINES);
+      this.addDiary({ date, key: 'wait.' + k, cls: 'ev' });
+      this.calendar.date = isoAdd(date, 1);
+    }
+    if (this.calendar.date >= trial) { this.calendar.date = trial; this.phase = 'draft'; }
+    this.save();
+    return this.phase === 'wait';
+  },
+  /** ?nointro: coach "Test Coach", veteran (no hints), posters at the school + garages, the trial-day draft. */
+  skipToTrial() {
+    this.coach = { first: 'Test', last: 'Coach' };
+    this.tut = GameState.legacyTut();
+    this.applyPoster(['school', 'garages']);
+    this.calendar.date = this.calendar.trial;
+    this.phase = 'draft'; this.intro = null;
+  },
+  coachName() { return this.coach ? `${this.coach.first} ${this.coach.last}` : ''; },
+};
+Object.defineProperty(GameState.prototype, 'noSquad', Object.getOwnPropertyDescriptor(StoryMixin, 'noSquad'));
+for (const k of Object.keys(StoryMixin)) if (k !== 'noSquad') GameState.prototype[k] = StoryMixin[k];
+/* =========================================================
    MATCH ENGINE
    Zones are relative to the team in possession:
    0 = own defensive third, 1 = midfield, 2 = attacking third.
@@ -9662,8 +10063,24 @@ class RadarView {
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.29';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.30';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.30', name: { en: 'Inheritance', ru: 'Наследство' },
+    en: [
+      'A new game now starts with the story: NEW_COACH.EXE (your name, and whether you know football managers), a five-frame intro, your father\'s notebook and a map of the district.',
+      'Pick two of three places for your notices — the school, the garages or the market. It shifts who turns up on trial day: no guarantees, just who is likely to see the notice.',
+      'Monday 16 August: no team yet. [ TO SATURDAY ] lets the days pass; the trial is on Saturday 21 August, and the friendlies follow on 28.08, 4.09 and 11.09.',
+      'Margin notes: a newcomer gets a handwritten line in the window\'s status bar now and then; it also goes to the diary, and the "?" in the title bar lists the ones you have seen.',
+      'Your father\'s notebook stays in the Notebook header. Old saves play as before, with no intro and no margin notes.',
+    ],
+    ru: [
+      'Новая игра теперь начинается с истории: NEW_COACH.EXE (имя тренера и вопрос, знакомы ли вам футбольные менеджеры), интро из пяти кадров, тетрадь отца и карта района.',
+      'На карте выберите два места из трёх для объявлений — школу, гаражи или рынок. От этого зависит, кто придёт на просмотр: не гарантия, а только кто скорее увидит объявление.',
+      'Понедельник, 16 августа: команды ещё нет. [ ДО СУББОТЫ ] — и дни проходят сами; просмотр в субботу 21 августа, товарищеские матчи — 28.08, 4.09 и 11.09.',
+      'Заметки на полях: новичку иногда пишется рукописная строка в статус-баре окна; она же попадает в дневник, а «?» в заголовке окна показывает уже прочитанные.',
+      'Тетрадь отца остаётся в шапке Блокнота. Старые сохранения играют как раньше — без интро и заметок на полях.',
+    ],
+  },
   { v: '3.29', name: { en: 'Preseason', ru: 'Предсезонка' },
     en: [
       'A new game now starts on Monday 16 August 2004: season 2004/05, with four weeks of preseason before matchday 1 on Saturday 18 September.',
@@ -11059,6 +11476,33 @@ class Modal {
   }
 }
 
+
+/* =========================================================
+   v3.30 TYPER — the typewriter of the event dialogue (v3.17), shared with the cutscene player.
+   2 characters / 16 ms; instant with prefers-reduced-motion. onState(true) when typing starts, onState(false) when the line is complete.
+   ========================================================= */
+class Typer {
+  constructor(el, { onState } = {}) { this.el = el; this.t = null; this.full = ''; this.onState = onState; }
+  get busy() { return !!this.t; }
+  type(text, el = this.el) {
+    this.el = el;
+    clearInterval(this.t); this.t = null;
+    this.full = text || '';
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !text) { this.el.textContent = this.full; this.onState?.(false); return; }
+    let n = 0;
+    this.el.textContent = '';
+    this.t = setInterval(() => { n += 2; this.el.textContent = text.slice(0, n); if (n >= text.length) this.finish(); }, 16);
+    this.onState?.(true);
+  }
+  /** Completes the line at once. true = it was still typing. */
+  finish() {
+    const was = !!this.t;
+    clearInterval(this.t); this.t = null;
+    if (this.el) this.el.textContent = this.full;
+    if (was) this.onState?.(false);
+    return was;
+  }
+}
 /* =========================================================
    NOTEBOOK HELPERS (v1.0)
    ========================================================= */
@@ -11574,8 +12018,21 @@ class DebugConsole {
       ${btn('money', L.t('dbg.money') + ` <b class="dbg-flag">[${money(this.ui.state.budget)}]</b>`, L.t('dbg.moneyD'))}
       ${NARRATIVE_EVENTS.filter(e => e.when !== 'manual' && e.when !== 'bond' && e.id !== 'fightmum').map(e => btn('fire:' + e.id, L.t('dbg.fire', { e: L.t('dbg.ev.' + e.id) }), L.t('dbg.fireD'))).join('')}
       ${btn('events', L.t('dbg.events') + ` <b class="dbg-flag ${ev ? '' : 'on'}">[${L.t(ev ? 'dbg.forceOn' : 'dbg.forceOff')}]</b>`, L.t('dbg.eventsD'))}
+      ${this.tutHTML()}
       <div class="dbg-queue"><b>EVENT_QUEUE</b> ${this.ui.state.eventQueue.length ? this.ui.state.eventQueue.map(q => `<code>${esc(q.id)} @ ${q.due}${q.matchDay ? ' (match day)' : ''}${q.from ? ' ← ' + esc(q.from) : ''}</code>`).join(' ') : '<i>empty</i>'}</div>
     </div>`;
+  }
+
+  /** v3.30: TUTORIAL_HINTS — shown or not, [ Reset tutorial ], newbie / veteran. */
+  tutHTML() {
+    const t = this.ui.state.tut, mode = t?.legacy ? 'legacy' : t?.mode || '—';
+    const rows = TUTORIAL_HINTS.map(h => { const d = t?.seen?.[h.id]; return `<tr><td>${h.id}</td><td>${h.screen}</td><td>${h.mode}</td><td>${h.rule || '—'}</td><td>${h.prio}</td>
+      <td class="${d ? 'hi' : ''}">${d ? (t.legacy ? 'legacy' : L.t('dbg.tutShown', { d })) : '—'}</td><td>${esc(L.t(h.text))}</td></tr>`; }).join('');
+    return `<details class="dbg-tut" id="dbg-tut" open><summary><b>TUTORIAL</b> — ${L.t('dbg.tutMode')}: <b id="dbg-tut-mode">${mode}</b> · UNLOCKS ${UNLOCKS.length}</summary>
+      <div class="dbg-cheat"><span class="dbg-logbtns"><button class="btn" type="button" data-cheat="tutreset">${L.t('dbg.tutReset')}</button>
+        <button class="btn" type="button" data-cheat="tutmode:newbie">newbie</button><button class="btn" type="button" data-cheat="tutmode:veteran">veteran</button></span>
+        <span>${L.t('dbg.tutD')}</span></div>
+      <div class="dbg-scroll"><table class="dbg-pairs"><thead><tr><th>id</th><th>screen</th><th>mode</th><th>rule</th><th>prio</th><th>seen</th><th>text</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
   }
 
   /** v3.4 → v3.26: the duel-by-duel log of the last match (kept in memory only, not in the save). */
@@ -11611,6 +12068,12 @@ class DebugConsole {
       const e = s.forceWorldEvent(document.getElementById('dbg-world')?.value || null);
       this.msg = L.t('dbg.doneWorld', { e: e ? L.t('world.name.' + e.id) + ' · ' + e.days.join(', ') : L.t('dbg.worldNone') });
       if (ui.planner?.isOpen) ui.planner.render();
+    } else if (id === 'tutreset') {   // v3.30
+      ui.tutorial.reset();
+      this.msg = L.t('dbg.tutDone');
+    } else if (id.startsWith('tutmode:')) {
+      ui.tutorial.setMode(id.slice(8));
+      this.msg = L.t('dbg.tutMode') + ': ' + id.slice(8);
     } else if (id === 'money') {
       s.addMoney(500);
       this.msg = L.t('dbg.doneMoney', { b: money(s.budget) });
@@ -12561,7 +13024,7 @@ class DialogueView {
   constructor(ui, engine) {
     this.ui = ui; this.engine = engine;
     this.layer = document.getElementById('talk-layer');
-    this.typer = null;
+    this.tw = new Typer(this.layer.querySelector('#talk-text'), { onState: on => this.setWaiting(on) });   // v3.30: the shared typer
     document.addEventListener('keydown', e => {
       if (this.layer.hidden) return;
       if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); }
@@ -12630,20 +13093,11 @@ class DialogueView {
     else if (!this.layer.hidden) this.layer.querySelector('.talk-btn:not([disabled])')?.focus();
   }
   /** Typewriter for the narrative line (click the text to skip; instant with reduced motion). */
-  type(text) {
-    const el = this.layer.querySelector('#talk-text');
-    clearInterval(this.typer);
-    this.full = text;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !text) { el.textContent = text; this.typer = null; this.setWaiting(false); return; }
-    let n = 0;
-    el.textContent = '';
-    this.typer = setInterval(() => { n += 2; el.textContent = text.slice(0, n); if (n >= text.length) this.finishTyping(); }, 16);
-    this.setWaiting(true);
-  }
+  get typer() { return this.tw.busy ? this.tw.t : null; }
+  get full() { return this.tw.full; }   // (truthy while a line is typing — v3.17 callers)
+  type(text) { this.tw.type(text); }
   finishTyping() {
-    const was = !!this.typer;
-    clearInterval(this.typer); this.typer = null; this.layer.querySelector('#talk-text').textContent = this.full || '';
-    if (was || this.layer.classList.contains('talk-typing')) this.setWaiting(false);
+    if (!this.tw.finish() && this.layer.classList.contains('talk-typing')) this.setWaiting(false);
   }
   close() { this.finishTyping(); this.layer.hidden = true; this.choices = null; }
 }
@@ -13190,8 +13644,8 @@ class DraftView {
       ] });
     return true;
   }
-  open() { this.render(); this.layer.hidden = false; }
-  close() { this.layer.hidden = true; }
+  open() { this.layer.hidden = false; this.render(); }
+  close() { this.layer.hidden = true; this.ui.tutorial?.refresh('draft'); }
   render() {
     const s = this.ui.state;
     if (s.phase !== 'draft' || !s.draft) { this.close(); return; }
@@ -13214,6 +13668,7 @@ class DraftView {
     const btn = document.getElementById('dr-start');
     btn.disabled = !full;
     btn.innerHTML = L.t(full ? 'draft.start' : 'draft.startNeed', { n: WORLD.DRAFT_SIGN - signed.length });
+    this.ui.tutorial?.refresh('draft');   // v3.30: margin notes
   }
   start() {
     const ui = this.ui, s = ui.state;
@@ -13943,6 +14398,323 @@ NARRATIVE_EVENTS.push(
   },
 );
 /* =========================================================
+   v3.30 INHERITANCE — the story start (UI).
+   StoryFlow drives state.intro.step: NEW_COACH.EXE → Cutscene('intro') → FatherNotebook → DistrictMap → the Dashboard
+   (phase 'wait', [ TO SATURDAY ]) → the trial-day draft. Every view is its own layer just under the boot screen
+   (z-index --z-boot − 1) and is known to the Escape manager (only the cutscene and the read-only notebook react to Esc).
+   No Math.random anywhere here: the random coach name and every roll are seeded.
+   ========================================================= */
+const storyReduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Loads an <img>; a missing / broken file adds `no-art` to the view (each screen has a CSS fallback). */
+function storyArt(img, src, view) {
+  view.classList.remove('no-art');
+  img.onerror = () => view.classList.add('no-art');
+  img.onload = () => view.classList.remove('no-art');
+  if (img.getAttribute('src') !== src) img.src = src;
+  else if (img.complete && !img.naturalWidth) view.classList.add('no-art');
+}
+
+/* ---------- NEW_COACH.EXE ---------- */
+class CoachSetup {
+  constructor(story) {
+    this.story = story;
+    this.view = document.getElementById('nc-view');
+    this.first = document.getElementById('nc-first'); this.last = document.getElementById('nc-last');
+    this.btn = document.getElementById('nc-start');
+    this.rolls = 0;
+    for (const el of [this.first, this.last]) {
+      el.addEventListener('input', () => this.sync());
+      el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); this.start(); } });
+    }
+    document.getElementById('nc-random').addEventListener('click', () => this.random());
+    this.btn.addEventListener('click', () => this.start());
+  }
+  get isOpen() { return !this.view.hidden; }
+  get mode() { return this.view.querySelector('input[name="nc-mode"]:checked')?.value || 'newbie'; }
+  open() { this.view.hidden = false; this.sync(); this.first.focus(); }
+  close() { this.view.hidden = true; }
+  sync() {
+    const ok = !!(this.first.value.trim() && this.last.value.trim());
+    this.btn.disabled = !ok;
+    this.btn.innerHTML = L.t('nc.start');
+    document.getElementById('nc-status').textContent = L.t(ok ? 'nc.ready' : 'nc.need', { c: L.team(CLUB_NAME) });
+  }
+  /** Seeded by the world + a click counter: the same world offers the same names, Math.random is never touched. */
+  random() {
+    const r = seeded('coach#' + GameState.worldSeedOf(this.story.ui.state.globalPlayers || []) + '#' + this.rolls++);
+    this.first.value = L.name(COACH_FIRST[Math.floor(r() * COACH_FIRST.length)]);
+    this.last.value = L.name(LAST[Math.floor(r() * LAST.length)]);
+    this.sync();
+  }
+  start() {
+    if (this.btn.disabled) return;
+    if (!this.story.ui.state.setCoach(this.first.value, this.last.value, this.mode)) return;
+    this.close();
+    this.story.ui.renderCoach(); this.story.ui.renderReadme();
+    this.story.resume();
+  }
+}
+
+/* ---------- CUTSCENE PLAYER: CUTSCENES rows → full-canvas frames, slow pan, typed lines ---------- */
+class Cutscene {
+  constructor(story) {
+    this.story = story;
+    this.view = document.getElementById('cs-view');
+    this.art = document.getElementById('cs-art'); this.img = document.getElementById('cs-img');
+    this.box = document.getElementById('cs-text');
+    this.typer = new Typer(this.box);
+    this.view.addEventListener('click', e => { if (e.target.closest('#cs-skip')) return; this.next(); });
+    document.getElementById('cs-skip').addEventListener('click', e => { e.stopPropagation(); this.skip(); });
+    document.addEventListener('keydown', e => {   // capture: Space / Enter belong to the cutscene while it plays
+      if (!this.isOpen || (e.key !== ' ' && e.key !== 'Enter')) return;
+      e.preventDefault(); e.stopImmediatePropagation(); this.next();
+    }, true);
+  }
+  get isOpen() { return !this.view.hidden; }
+  play(id, onDone) {
+    this.scene = CUTSCENES[id]; this.id = id; this.fi = 0; this.li = 0; this.onDone = onDone;
+    if (!this.scene) { onDone?.(); return; }
+    this.view.hidden = false;
+    this.frame();
+  }
+  frame() {
+    const f = this.scene.frames[this.fi];
+    this.art.className = 'cs-art';
+    void this.art.offsetWidth;   // restart the pan
+    this.art.className = 'cs-art pan-' + (storyReduced() ? 'none' : f.pan || 'in');
+    this.art.style.setProperty('--cs-pan', CUTSCENE.PAN_MS + 'ms');
+    storyArt(this.img, f.img, this.view);
+    this.view.dataset.frame = this.fi + 1;
+    this.box.innerHTML = '';
+    this.line();
+  }
+  line() {
+    const p = document.createElement('p');
+    p.className = 'cs-line';
+    this.box.appendChild(p);
+    this.typer.type(L.t(this.scene.frames[this.fi].text[this.li]), p);
+  }
+  /** Click / Space / Enter: finish the line first, then the next line, then the next frame. */
+  next() {
+    if (!this.isOpen) return;
+    if (this.typer.finish()) return;
+    const f = this.scene.frames[this.fi];
+    if (this.li + 1 < f.text.length) { this.li++; this.line(); return; }
+    if (this.fi + 1 < this.scene.frames.length) { this.fi++; this.li = 0; this.frame(); return; }
+    this.end();
+  }
+  skip() { this.end(); }
+  end() {
+    if (!this.isOpen) return;
+    this.typer.finish();
+    this.view.hidden = true;
+    const done = this.onDone; this.onDone = null;
+    done?.();
+  }
+}
+
+/* ---------- THE FATHER'S NOTEBOOK (the manifesto; later read-only from the Notebook) ---------- */
+class FatherNotebook {
+  constructor(story) {
+    this.story = story;
+    this.view = document.getElementById('fn-view');
+    this.img = document.getElementById('fn-img');
+    this.btn = document.getElementById('fn-close');
+    this.btn.addEventListener('click', e => { e.stopPropagation(); this.close(); });
+    this.view.addEventListener('click', () => this.revealAll());
+    const box = (el, r) => Object.assign(document.getElementById(el).style, { left: r.x + '%', top: r.y + '%', width: r.w + '%', height: r.h + '%' });
+    box('fn-left', FATHER_NOTEBOOK.LEFT); box('fn-right', FATHER_NOTEBOOK.RIGHT);
+    document.getElementById('fn-art').style.setProperty('--fn-line', FATHER_NOTEBOOK.LINE);
+  }
+  get isOpen() { return !this.view.hidden; }
+  /** intro: lines appear one by one, [ CLOSE THE NOTEBOOK ] goes on to the map. readOnly: everything at once, Esc closes. */
+  open({ readOnly = false, onDone = null } = {}) {
+    this.readOnly = readOnly; this.onDone = onDone;
+    storyArt(this.img, FATHER_NOTEBOOK.IMG, this.view);
+    const R = FATHER_NOTEBOOK.RULES, li = (k, i) => `<li class="fn-line" data-n="${i + 1}">${esc(L.t(k))}</li>`;
+    document.getElementById('fn-left').innerHTML = `<ol class="fn-rules">${R.slice(0, 2).map(li).join('')}</ol>`;
+    document.getElementById('fn-right').innerHTML = `<ol class="fn-rules" start="3">${R.slice(2).map((k, i) => li(k, i + 2)).join('')}</ol>`
+      + `<p class="fn-line fn-hero">${esc(L.t(FATHER_NOTEBOOK.HERO))}</p>`;
+    this.lines = [...this.view.querySelectorAll('.fn-line')];
+    this.shown = 0;
+    this.btn.innerHTML = L.t('fn.close');
+    this.view.hidden = false;
+    clearTimeout(this.t);
+    if (readOnly || storyReduced()) this.revealAll(); else { this.btn.hidden = true; this.reveal(); }
+    this.view.classList.toggle('ro', readOnly);
+  }
+  reveal() {
+    if (this.shown >= this.lines.length) { this.btn.hidden = false; this.btn.focus(); return; }
+    this.lines[this.shown++].classList.add('on');
+    this.t = setTimeout(() => this.reveal(), FATHER_NOTEBOOK.REVEAL_MS);
+  }
+  revealAll() {
+    clearTimeout(this.t);
+    for (const l of this.lines || []) l.classList.add('on');
+    this.shown = this.lines?.length || 0;
+    this.btn.hidden = false;
+  }
+  close() {
+    if (!this.isOpen || this.shown < this.lines.length) return;
+    clearTimeout(this.t);
+    this.view.hidden = true;
+    const done = this.onDone; this.onDone = null;
+    done?.();
+  }
+}
+
+/* ---------- THE DISTRICT MAP: exactly POSTER.PICK places ---------- */
+class DistrictMap {
+  constructor(story) {
+    this.story = story;
+    this.view = document.getElementById('dm-view');
+    this.img = document.getElementById('dm-img');
+    this.picks = [];
+    this.view.addEventListener('click', e => {
+      const b = e.target.closest('[data-place]');
+      if (b && !b.disabled) { this.toggle(b.dataset.place); return; }
+      if (e.target.closest('#dm-go')) this.confirm();
+    });
+  }
+  get isOpen() { return !this.view.hidden; }
+  open(onDone) {
+    this.onDone = onDone; this.picks = [];
+    storyArt(this.img, POSTER.IMG, this.view);
+    this.view.hidden = false;
+    this.render();
+  }
+  toggle(id) {
+    const i = this.picks.indexOf(id);
+    if (i >= 0) this.picks.splice(i, 1); else if (this.picks.length < POSTER.PICK) this.picks.push(id);
+    this.render();
+  }
+  render() {
+    const full = this.picks.length >= POSTER.PICK;
+    const st = id => `${this.picks.includes(id) ? ' on' : ''}${full && !this.picks.includes(id) ? ' off' : ''}`;
+    document.getElementById('dm-spots').innerHTML = POSTER.PLACES.map(p => `<button type="button" class="dm-spot${st(p.id)}" data-place="${p.id}"
+      style="left:${p.x - p.rx}%;top:${p.y - p.ry}%;width:${2 * p.rx}%;height:${2 * p.ry}%" aria-pressed="${this.picks.includes(p.id)}"
+      aria-label="${esc(L.t('dm.place.' + p.id))}"${full && !this.picks.includes(p.id) ? ' disabled' : ''}>
+      <svg class="dm-ring" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M8 52 C 6 22, 40 6, 62 9 S 97 34, 92 58 S 58 95, 34 90 S 3 70, 12 40"/></svg></button>`).join('');
+    document.getElementById('dm-cards').innerHTML = POSTER.PLACES.map(p => `<button type="button" class="dm-card${st(p.id)}" data-place="${p.id}"
+      aria-pressed="${this.picks.includes(p.id)}"${full && !this.picks.includes(p.id) ? ' disabled' : ''}>
+      <span class="dm-ico" aria-hidden="true">${p.icon}</span><b>${esc(L.t('dm.place.' + p.id))}</b><small>${esc(L.t('dm.line.' + p.id))}</small></button>`).join('');
+    document.getElementById('dm-count').textContent = L.t('dm.count', { n: this.picks.length, m: POSTER.PICK });
+    const go = document.getElementById('dm-go');
+    go.disabled = !full; go.innerHTML = L.t('dm.go');
+    document.getElementById('dm-status').textContent = L.t(full ? 'dm.ready' : 'dm.need');
+    this.story.ui.tutorial.refresh('map');
+  }
+  confirm() {
+    if (this.picks.length !== POSTER.PICK) return;
+    if (!this.story.ui.state.finishMap([...this.picks])) return;
+    this.view.hidden = true;
+    this.story.ui.tutorial.refresh('map');
+    const done = this.onDone; this.onDone = null;
+    done?.();
+  }
+}
+
+/* ---------- THE FLOW ---------- */
+class StoryFlow {
+  constructor(ui) {
+    this.ui = ui;
+    this.coach = new CoachSetup(this);
+    this.cutscene = new Cutscene(this);
+    this.notebook = new FatherNotebook(this);
+    this.map = new DistrictMap(this);
+  }
+  /** Where the game stands → the right screen (new game, reload mid-story, New Academy). */
+  resume() {
+    const ui = this.ui, s = ui.state;
+    for (const v of [this.coach, this.cutscene, this.notebook, this.map]) v.view.hidden = true;
+    if (s.phase === 'intro') {
+      const step = s.intro?.step || 'coach';
+      if (step === 'coach' || !s.coach) this.coach.open();
+      else if (step === 'cutscene') this.cutscene.play('intro', () => { s.introStep('notebook'); this.resume(); });
+      else if (step === 'notebook') this.notebook.open({ onDone: () => { s.introStep('map'); this.resume(); } });
+      else this.map.open(() => this.toWait());
+      return;
+    }
+    if (s.phase === 'draft') { ui.draft.open(); return; }
+    if (s.phase === 'wait') { ui.renderAll(); ui.show('dash'); }
+  }
+  toWait() { const ui = this.ui; ui.calMonth = null; ui.renderAll(); ui.show('dash'); }
+  get isOpen() { return [this.coach, this.cutscene, this.notebook, this.map].some(v => v.isOpen); }
+}
+/* =========================================================
+   v3.30 TUTORIAL FRAMEWORK — margin notes as data (TUTORIAL_HINTS in 00-utils-data.js), state.tut in the save.
+   One note per screen at most: a handwritten line in the window's status-bar slot (#tut-<screen>); click or HINT.AUTO_HIDE_MS
+   → seen, copied to the diary (type 'margin'). The "?" title-bar button (#help-<screen>) lists the notes this screen has shown.
+   veteran sees only mode 'all'; legacy (old saves, ?nointro test games) sees none. UNLOCKS is declared, empty until v3.33.
+   ========================================================= */
+class Tutorial {
+  static SCREENS = { dashboard: '#win-dash > .statusbar', map: '#dm-view .statusbar', draft: '.dr-status' };
+  constructor(ui) {
+    this.ui = ui; this.cur = {}; this.timers = {};
+    for (const screen of Object.keys(Tutorial.SCREENS)) {
+      const slot = document.getElementById('tut-' + screen);
+      slot?.addEventListener('click', e => { e.stopPropagation(); if (slot.dataset.hint) this.markSeen(slot.dataset.hint, screen); });
+      document.getElementById('help-' + screen)?.addEventListener('click', e => { e.stopPropagation(); this.toggleHelp(screen); });
+    }
+  }
+  static byId(id) { return TUTORIAL_HINTS.find(h => h.id === id) || null; }
+  /** The note this screen should show now (or null). */
+  pick(screen) {
+    const s = this.ui.state, t = s.tut;
+    if (!t || t.legacy) return null;
+    const ok = h => { try { return !!h.when(s); } catch (e) { return false; } };
+    return TUTORIAL_HINTS.filter(h => h.screen === screen && !t.seen[h.id] && (h.mode === 'all' || t.mode === 'newbie')
+      && (h.after || []).every(a => t.seen[a]) && ok(h)).sort((a, b) => a.prio - b.prio)[0] || null;
+  }
+  refresh(screen) {
+    const slot = document.getElementById('tut-' + screen), bar = document.querySelector(Tutorial.SCREENS[screen]);
+    if (!slot) return null;
+    const h = this.visible(screen) ? this.pick(screen) : null;
+    if (h && this.cur[screen] === h.id && !slot.hidden) return h;
+    clearTimeout(this.timers[screen]);
+    this.cur[screen] = h?.id || null;
+    slot.hidden = !h; bar?.classList.toggle('has-tut', !!h);
+    if (!h) { delete slot.dataset.hint; return null; }
+    slot.textContent = L.t(h.text); slot.dataset.hint = h.id; slot.title = L.t('tut.clickTip');
+    this.timers[screen] = setTimeout(() => this.markSeen(h.id, screen), HINT.AUTO_HIDE_MS);
+    return h;
+  }
+  markSeen(id, screen = Tutorial.byId(id)?.screen) {
+    const s = this.ui.state, t = s.tut, h = Tutorial.byId(id);
+    if (!t || !h || t.seen[id]) return;
+    const date = s.calendar?.date || null;
+    t.seen[id] = date;
+    t.log.push({ id, date, screen });
+    s.addDiary({ date, key: h.text, cls: 'margin', type: 'margin' });
+    s.save();
+    clearTimeout(this.timers[screen]); this.cur[screen] = null;
+    this.refresh(screen);
+    if (!this.ui.state.noSquad || this.ui.state.phase === 'wait') this.ui.renderTicker?.();
+    if (!document.getElementById('tut-help-' + screen)?.hidden) this.toggleHelp(screen, true);
+  }
+  /** The ids this screen has shown (in order). */
+  shownOn(screen) { return [...new Set((this.ui.state.tut?.log || []).filter(e => e.screen === screen).map(e => e.id))]; }
+  toggleHelp(screen, keep = false) {
+    const box = document.getElementById('tut-help-' + screen);
+    if (!box) return;
+    if (!keep && !box.hidden) { box.hidden = true; return; }
+    const ids = this.shownOn(screen);
+    box.innerHTML = `<b>${esc(L.t('tut.help'))}</b>` + (ids.length ? `<ul>${ids.map(id => `<li>${esc(L.t(Tutorial.byId(id).text))}</li>`).join('')}</ul>` : `<p>${esc(L.t('tut.helpNone'))}</p>`);
+    box.hidden = false;
+  }
+  /** DEBUG.EXE: forget every note (keeps the mode) / switch newbie ↔ veteran. */
+  reset() { const s = this.ui.state; s.tut = GameState.freshTut(s.tut?.mode || 'newbie'); s.save(); this.refreshAll(); }
+  setMode(mode) { const s = this.ui.state; s.tut = { ...(s.tut && !s.tut.legacy ? s.tut : GameState.freshTut()), mode, legacy: false }; s.save(); this.refreshAll(); }
+  refreshAll() { for (const k of Object.keys(Tutorial.SCREENS)) this.refresh(k); }
+  /** A note is only shown (and its timer only runs) while its screen is actually on top. */
+  visible(screen) {
+    const ui = this.ui, story = ui.story;
+    if (screen === 'map') return !!story?.map.isOpen;
+    if (screen === 'draft') return !!ui.draft?.isOpen;
+    return ui.view === 'dash' && !story?.isOpen && !ui.draft?.isOpen;
+  }
+}
+/* =========================================================
    UI CONTROLLER
    ========================================================= */
 class UIController {
@@ -13980,6 +14752,8 @@ class UIController {
     this.kassa = new CashDesk(this);             // v3.15: KASSA.EXE (monthly fees)
     this.reviewView = new ReviewView(this);      // v3.19: REVIEW.EXE (the pick after a win / draw)
     this.afterView = new AfterGameView(this);    // v3.20: AFTER_GAME.EXE (remarks after a loss, praise / listen after a draw)
+    this.tutorial = new Tutorial(this);          // v3.30: margin notes (TUTORIAL_HINTS)
+    this.story = new StoryFlow(this);            // v3.30: NEW_COACH.EXE → intro → father's notebook → district map → wait
     this.state.onBudget = d => this.renderBudget(d);
     this.setupCalendar();
     this.bind();
@@ -13989,7 +14763,7 @@ class UIController {
     this.renderAll();
     this.show('dash');
     this.autoOpenedFor = this.state.phase === 'post' && !this.state.talkPending ? this.state.lastReport : null;   // v3.23: a reload never re-opens a post-match window by itself (the Notebook button is the way back)
-    if (this.state.phase === 'draft') this.draft.open();   // v3.1: a new academy starts at the Yard Match
+    if (this.state.noSquad) this.story.resume();   // v3.30: a new academy starts with the story (v3.1: the draft on the trial day)
     if (this.state.pendingEvent) this.events.open();   // v1.9: an unanswered dilemma survives a reload
     else if (this.state.talkPending && !this.state.lastReport.instant) this.summary.open(this.state.lastReport);   // v3.5: reload before the team talk → back to the Match Summary (v3.9: not for Quick Sim)
     this.checkUpdateNotice();
@@ -14046,7 +14820,14 @@ class UIController {
   }
 
   renderAll() {
-    if (this.state.phase === 'draft') { this.draft?.render(); this.renderBudget?.(); return; }   // v3.1: no squad yet
+    document.body.classList.toggle('pre-squad', !!this.state.noSquad);   // v3.30: no team yet → only the Dashboard and ReadMe
+    this.renderCoach();
+    if (this.state.noSquad) {   // v3.1: no squad yet (v3.30: the story, the wait, the trial-day draft)
+      if (this.state.phase === 'draft') this.draft?.render();
+      if (this.state.phase === 'wait') this.renderWait();
+      this.renderReadme(); this.renderBudget?.(); this.syncLocks();
+      return;
+    }
     this.renderLiveRoster(); this.renderAssistant(this.engine);
     this.renderDash();
     this.renderTeam();
@@ -14094,6 +14875,7 @@ class UIController {
 
   v(x) {
     if (x instanceof Player) return this.logName(x);   // v3.17: "J. Fletcher" when the surname is on the pitch twice
+    if (x && typeof x === 'object' && Array.isArray(x.places)) return x.places.map(id => L.t('dm.place.' + id)).join(L.t('dm.and'));   // v3.30 diary
     if (x && typeof x === 'object' && 'plan' in x) return L.t('plan.' + x.plan);   // v2.5 diary
     if (x && typeof x === 'object' && 'talk' in x) return L.t('tt.name.' + x.talk);  // v3.5 diary
     if (x && typeof x === 'object' && 'talkReact' in x) return L.t('tt.react.' + x.talkReact);  // v3.9 diary
@@ -14216,12 +14998,16 @@ class UIController {
       this.state.reset(); this.cal.attach(this.state.calendar);
       this.engine = null; this.selected = null; this.tableMd = null;
       this.prepareMatch(); this.renderAll(); this.show('dash');
-      if (this.state.phase === 'draft') { this.draft.open(); return; }   // v3.1: back to the Yard Match
+      if (this.state.noSquad) { this.story.resume(); return; }   // v3.1: back to the Yard Match (v3.30: to the story)
     });
     /* v2.7: ONE Escape manager. Window capture runs before every other key handler: Esc closes only the
        top-most open layer (highest computed z-index, later in the DOM on a tie) and stops there, so a profile
        opened over the Locker Room closes without closing the room. Event dialogues swallow Esc (forced choice). */
     const layers = () => [
+      { el: this.story.coach.view, close: null },   // v3.30: the story screens (only the cutscene and the read-only notebook react)
+      { el: this.story.cutscene.view, close: () => this.story.cutscene.skip() },
+      { el: this.story.notebook.view, close: () => { if (this.story.notebook.readOnly) this.story.notebook.close(); } },
+      { el: this.story.map.view, close: null },
       { el: this.events.view.layer, close: null },
       { el: this.reviewView.layer, close: null },   // v3.19: REVIEW.EXE closes only through a choice
       { el: this.afterView.layer, close: null },    // v3.20: AFTER_GAME.EXE too
@@ -14356,6 +15142,7 @@ class UIController {
     this.$('notes-body').addEventListener('click', e => {
       if (e.target.closest('#btn-back')) { this.closeMatchday(); return; }
       if (e.target.closest('#btn-nb-msum')) { this.summary.open(this.state.lastReport); return; }   // v3.9
+      if (e.target.closest('#btn-fnote')) { this.story.notebook.open({ readOnly: true }); return; }   // v3.30: the father's notebook (read only)
       const tab = e.target.closest('[data-nbtab]'); if (tab) { this.nbTab = tab.dataset.nbtab; this.renderNotebook(); return; }   // v3.25
       const b = e.target.closest('[data-rmrole]'); if (!b || b.disabled) return;   // v3.19: the Notebook only takes roles away
       this.state.removeRole(b.dataset.id, b.dataset.rmrole);
@@ -14525,7 +15312,7 @@ class UIController {
   get matchOpen() { return this.live || this.state.phase === 'matchday' || this.state.phase === 'post'; }
   get notesOpen() { return this.state.phase === 'post' && this.state.notebookUnlocked && !!this.state.lastReport; }
   /** v3.25: the Notebook's "Locker room" tab is there between matches too (the match tab stays locked). */
-  get notesAvail() { return this.notesOpen || (!!this.state.bonds && this.state.phase !== 'draft'); }
+  get notesAvail() { return this.notesOpen || (!!this.state.bonds && !this.state.noSquad); }
 
   show(view) {
     if (this.swapHoverId) { this.swapHoverId = null; this.applySwapHover(); }   // v3.10: switching screens clears the swap hover
@@ -14589,9 +15376,10 @@ class UIController {
     const lang = L.code;
     const line = '='.repeat(52);
     this.$('btn-ver').textContent = 'v' + APP_VERSION;
+    const coach = this.state.coachName?.();   // v3.30
     this.$('readme-body').innerHTML = `
       <div class="np-head">YOUTH ACADEMY MANAGER — ${L.t('readme.head')}
-${L.t('readme.current', { v: APP_VERSION })}
+${L.t('readme.current', { v: APP_VERSION })}${coach ? '\n' + esc(L.t('readme.coach', { n: coach, c: L.team(this.state.clubName || CLUB_NAME) })) : ''}
 ${line}</div>` + PATCH_NOTES.map((n, i) => `
       <section class="np-ver${i === 0 ? ' latest' : ''}">
         <h3>v${n.v} — “${esc(n.name[lang])}”${i === 0 ? ` <span class="np-new">${L.t('readme.new')}</span>` : ''}</h3>
@@ -14604,7 +15392,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   checkUpdateNotice() {
     let seen = null;
     try { seen = localStorage.getItem('yam_seen_version'); localStorage.setItem('yam_seen_version', APP_VERSION); } catch (e) {}
-    if (seen === APP_VERSION) return;
+    if (seen === APP_VERSION || this.state.phase === 'intro') return;   // v3.30: a new game starts with the story, not the patch notes
     this.alert(L.t('update.text', { v: APP_VERSION }), L.t('update.title'), 'info', [
       { label: L.t('update.open'), primary: true, onClick: () => this.show('readme') },
       { label: L.t('modal.later') },
@@ -14615,7 +15403,8 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   seasonVars() { return { y: this.state.season, z: String(this.state.season + 1).slice(2) }; }
 
   renderDash() {
-    if (this.state.phase === 'draft') return;   // v3.1
+    if (this.state.phase === 'wait') { this.renderWait(); return; }   // v3.30
+    if (this.state.noSquad) return;   // v3.1
     const s = this.state, lg = s.league, phase = s.phase;
     const date = this.cal.date;
 
@@ -14643,7 +15432,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     } else {
       this.$('next-event').innerHTML = `<div class="ne-row">${emblemHTML(lg.team(0), 'lg')}</div><div class="ev-title">${L.t('dash.none')}</div>`;
     }
-    this.$('cal-legend').innerHTML = [...(s.calendar.events.some(e => e.type === 'friendly') ? ['friendly'] : []), 'match', 'W', 'D', 'L', 'training', 'rest', 'today']
+    this.$('cal-legend').innerHTML = [...(s.calendar.trial ? ['trial'] : []), ...(s.calendar.events.some(e => e.type === 'friendly') ? ['friendly'] : []), 'match', 'W', 'D', 'L', 'training', 'rest', 'today']
       .map(k => `<li><i class="sw sw-${k}"></i>${L.t('cal.lg.' + k)}</li>`).join('');
 
     // club panel
@@ -14707,6 +15496,8 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
       return { kind: 'match', ev, f, opp, venue: home ? 'home' : 'away', res };
     }
     if (ev?.type === 'friendly') return { kind: 'friendly', ev, opp: lg.team(ev.opp), venue: 'home', res: ev.res || null };   // v3.29 (the score only in the diary)
+    if (iso === s.calendar.trial) return { kind: 'trial' };   // v3.30: the trial Saturday (circled in marker)
+    if (s.noSquad) return { kind: 'off' };
     const start = s.seasonStartDate();
     const end = s.calendar.events[s.calendar.events.length - 1]?.date;
     if (!(start && iso >= start && iso <= end)) return { kind: 'off' };
@@ -14741,6 +15532,8 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
         const tag = d.res ? `${d.res.gf}-${d.res.ga}` : `${L.t('cal.md')}${d.ev.md}`;
         body = `<div class="cd-ev">${emblemHTML(d.opp, 'xs')}<span class="cd-tag ${d.res ? 't-' + d.res.r : 't-match'}">${tag}</span></div>
           <div class="cd-opp">${esc(L.team(d.opp.name))}</div>`;
+      } else if (d.kind === 'trial') {   // v3.30
+        body = `<svg class="cd-ring" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M10 55 C 6 22, 42 5, 64 10 S 98 38, 90 62 S 55 96, 32 90 S 2 68, 14 36"/></svg><div class="cd-trial">${L.t('cal.trial')}</div>`;
       } else if (d.kind === 'rest') body = '<div class="cd-rest"></div>';
       else if (d.kind === 'training') body = `<div class="cd-cone" aria-hidden="true"></div><div class="cd-tr">${L.t('cal.trShort')}</div>`;
       cells += `<div class="${cls}" data-date="${iso}" role="gridcell" tabindex="-1" title="${esc(this.dayText(iso, d))}"><span class="cd-n">${n}</span>${body}</div>`;
@@ -14754,6 +15547,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   dayText(iso, d = this.dayInfo(iso)) {
     const when = fmtDate(iso, { weekday: 'short', day: 'numeric', month: 'short' });
     if (d.kind === 'friendly') return `${when}: ` + L.t('cal.info.friendly', { o: L.team(d.opp.name) });   // v3.29
+    if (d.kind === 'trial') return `${when}: ` + L.t('cal.info.trial');   // v3.30
     if (d.kind === 'match') return `${when}: ` + L.t(d.res ? 'cal.info.played' : 'cal.info.match',
       { md: d.ev.md, o: L.team(d.opp.name), v: L.t('venue.' + d.venue), x: d.res?.gf, y: d.res?.ga });
     return `${when}: ` + L.t({ rest: 'cal.info.rest', training: 'cal.info.training' }[d.kind] || 'cal.info.off', { n: ENERGY.DAILY_REST, d: TRAINING.DRAIN, s: TRAINING.SHARP });
@@ -14795,6 +15589,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   /** The one big button on the Dashboard changes with the phase of the matchday loop. */
   onDashAction() {
     const phase = this.state.phase;
+    if (phase === 'wait') { this.toSaturday(); return; }   // v3.30: [ TO SATURDAY ]
     if (phase === 'matchday') { if (!this.state.dayState().locker?.done) this.locker.open(); else this.show('match'); return; }   // v2.6
     if (phase === 'post') { this.closeMatchday(); return; }
     if (phase === 'seasonEnd') {
@@ -15076,7 +15871,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   }
   /** v3.25: why [ Have a word ] is greyed (busy like the office, 0 AP, talked this week) — or null. */
   talkBlock(id) {
-    if (this.events.active || (this.engine && !this.engine.finished) || this.cal.running || this.state.phase === 'draft') return 'office.blk.busy';
+    if (this.events.active || (this.engine && !this.engine.finished) || this.cal.running || this.state.noSquad) return 'office.blk.busy';
     return this.state.talkBlock(id);
   }
   /** v3.25 the talk one-on-one: 1 AP for TALK.QUESTIONS questions, then the window closes. */
@@ -15596,7 +16391,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   }
 
   prepareMatch() {
-    if (this.state.phase === 'draft') return;   // v3.1
+    if (this.state.noSquad) return;   // v3.1 (v3.30: the story / the wait)
     this.$('sb-score').textContent = '0 - 0';
     this.$('sb-min').textContent = "00'";
     this.$('sb-bar').style.width = '0%';
@@ -15938,16 +16733,65 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     if (!sd) return '';
     return `<p class="bn-twoside${sd.two ? ' differ' : ''}">${esc(L.t('bn.sides', { a: L.name(s.player(a).name), wa: L.t('bn.band.' + sd.a), b: L.name(s.player(b).name), wb: L.t('bn.band.' + sd.b) }))}</p>`;
   }
+  /** v3.30: the father's notebook from the Notebook header (read only). */
+  fatherBtn() { return `<div class="nb-father"><button class="btn" type="button" id="btn-fnote">&#9998; ${L.t('fn.btn')}</button></div>`; }
+  /** v3.30: the coach's name in the Start menu header. */
+  renderCoach() {
+    const el = this.$('sm-coach'), n = this.state.coachName?.();
+    if (!el) return;
+    el.hidden = !n; el.textContent = n ? L.t('sm.coach', { n }) : '';
+  }
+  /** v3.30: the Dashboard before the team exists (16–20 Aug): the trial Saturday circled, one button [ TO SATURDAY ]. */
+  renderWait() {
+    const s = this.state, lg = s.league, date = this.cal.date, trial = s.calendar.trial, n = daysBetween(date, trial);
+    const when = n <= 0 ? `<span class="today">${L.t('dash.today')}</span>` : n === 1 ? L.t('dash.tomorrow') : L.t('dash.inDays', { n });
+    this.$('next-event').innerHTML = `
+      <div class="ne-row">${emblemHTML(lg.team(0), 'lg')}<div class="ne-date"><div class="ev-when">${when}</div>
+        <div class="ne-day">${fmtDate(trial, { day: 'numeric' })}</div>
+        <div class="ne-month">${fmtDate(trial, { weekday: 'short', month: 'short' })}</div></div></div>
+      <div class="ev-title">${L.t('wait.title')}</div>
+      <div class="ev-sub">${L.t('wait.sub', { date: fmtDate(trial, { weekday: 'short', day: 'numeric', month: 'short' }) })}</div>`;
+    this.$('today-box').innerHTML = `<div class="td-head"><b>${fmtDate(date, { weekday: 'long', day: 'numeric', month: 'short' })}</b>
+      <span class="td-kind k-off">${L.t('today.kind.off')}</span></div><div class="td-note">${L.t('wait.today')}</div>`;
+    this.$('cal-legend').innerHTML = ['trial', 'friendly', 'match', 'today'].map(k => `<li><i class="sw sw-${k}"></i>${L.t('cal.lg.' + k)}</li>`).join('');
+    this.$('club-kv').innerHTML = `${s.coach ? `<dt>${L.t('dash.coach')}</dt><dd>${esc(s.coachName())}</dd>` : ''}
+      <dt>${L.t('dash.budget')}</dt><dd class="money${s.budget < 0 ? ' debt' : ''}">${money(s.budget)}</dd>
+      <dt>${L.t('dash.squad')}</dt><dd>${L.t('wait.noTeam')}</dd>`;
+    const btn = this.$('btn-sim');
+    btn.disabled = !!this.waitT; btn.classList.add('pulse');
+    btn.innerHTML = L.t(this.waitT ? 'dash.simming' : 'wait.btn');
+    this.$('sim-hint').innerHTML = L.t('wait.hint');
+    this.renderCalendar();
+    this.renderTicker();
+    this.$('md-fx-label').textContent = L.t('dash.thisMd', { md: 1 });
+    this.$('md-fixtures').innerHTML = lg.fixturesOf(1).map(f => this.fixtureHTML(f)).join('');
+    this.renderMiniTable();
+    this.$('dash-status').textContent = L.t('dash.status.wait');
+    this.$('dash-season').textContent = `${L.t('dash.season', this.seasonVars())} · v${APP_VERSION}`;
+    this.$('tray-date').textContent = fmtDate(this.cal.date, { day: 'numeric', month: 'short', year: 'numeric' });
+    this.tutorial.refresh('dashboard');
+  }
+  /** v3.30: [ TO SATURDAY ] — 16–20 Aug pass one by one (no squad routine: GameState.waitDay), then the trial-day draft opens.
+      waitMs = 0 (tests / scripted coaches) runs them at once. */
+  toSaturday() {
+    const s = this.state;
+    if (this.waitT || s.phase !== 'wait') return;
+    const ms = this.autoPolicy ? 0 : this.waitMs ?? 260;
+    const done = () => { clearInterval(this.waitT); this.waitT = null; this.calMonth = null; this.renderAll(); if (s.phase === 'draft') this.draft.open(); };
+    if (!ms) { while (s.waitDay()); done(); return; }
+    this.waitT = setInterval(() => { this.calMonth = null; if (s.waitDay()) this.renderWait(); else done(); }, ms);
+    this.renderWait();
+  }
   renderNotebook() {
     const body = this.$('notes-body');
     const rep = this.state.lastReport;
     if (this.state.bonds && this.nbTab === 'locker') {   // v3.25 (between matches show() opens this tab; the Match tab then shows the lock)
-      body.innerHTML = this.nbTabs() + `<p class="nb-hint">${L.t('bn.hint')}</p>` + this.renderLockerTab();
+      body.innerHTML = this.fatherBtn() + this.nbTabs() + `<p class="nb-hint">${L.t('bn.hint')}</p>` + this.renderLockerTab();
       this.$('notes-status').textContent = L.t('bn.status');
       return;
     }
     if (!this.state.notebookUnlocked || !rep) {
-      body.innerHTML = this.nbTabs() + `<div class="locked-msg">${L.t('notes.lockedMsg')}</div>`;
+      body.innerHTML = this.fatherBtn() + this.nbTabs() + `<div class="locked-msg">${L.t('notes.lockedMsg')}</div>`;
       this.$('notes-status').textContent = L.t('notes.locked');
       return;
     }
@@ -15998,7 +16842,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
         <span class="pos ${p.position || 'none'}">${L.pos(p.position)}</span>${p.tags.map(t => this.tagChip(t, p.id, false)).join('')}${this.clueBadge(p)}</summary>
         ${this.cluesBlock(p)}</details>`).join('')}</fieldset>` : '';
     const back = this.state.phase === 'post' ? `<div class="row-btns"><button class="btn go big" id="btn-back">${L.t(this.state.afterPending ? 'notes.backAfter' : this.state.reviewPending ? 'notes.backReview' : 'notes.back')}</button></div>` : '';
-    body.innerHTML = this.nbTabs() + `
+    body.innerHTML = this.fatherBtn() + this.nbTabs() + `
       <div class="nb-head">
         <h2>${L.t(rep.friendly ? 'notes.headFr' : 'notes.head', { n: rep.md, o: esc(L.team(rep.opponent)) })}</h2>
         <span class="res ${rep.result}">${L.t('res.' + rep.result)} &nbsp;${rep.gf} - ${rep.ga}</span>

@@ -52,3 +52,30 @@ class Modal {
   }
 }
 
+
+/* =========================================================
+   v3.30 TYPER — the typewriter of the event dialogue (v3.17), shared with the cutscene player.
+   2 characters / 16 ms; instant with prefers-reduced-motion. onState(true) when typing starts, onState(false) when the line is complete.
+   ========================================================= */
+class Typer {
+  constructor(el, { onState } = {}) { this.el = el; this.t = null; this.full = ''; this.onState = onState; }
+  get busy() { return !!this.t; }
+  type(text, el = this.el) {
+    this.el = el;
+    clearInterval(this.t); this.t = null;
+    this.full = text || '';
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !text) { this.el.textContent = this.full; this.onState?.(false); return; }
+    let n = 0;
+    this.el.textContent = '';
+    this.t = setInterval(() => { n += 2; this.el.textContent = text.slice(0, n); if (n >= text.length) this.finish(); }, 16);
+    this.onState?.(true);
+  }
+  /** Completes the line at once. true = it was still typing. */
+  finish() {
+    const was = !!this.t;
+    clearInterval(this.t); this.t = null;
+    if (this.el) this.el.textContent = this.full;
+    if (was) this.onState?.(false);
+    return was;
+  }
+}

@@ -11,7 +11,7 @@ const fs = require('fs');
 const { chromium } = require('playwright');
 
 const BASE = 'file://' + path.resolve(__dirname, '..', 'index.html');
-const FILE = BASE + '?noboot';   // v2.1: the boot screen is tested once, separately
+const FILE = BASE + '?noboot&nointro';   // v2.1: the boot screen is tested once, separately; v3.30: ?nointro = straight to the trial-day draft (the story has its own checks)
 const SHOTS = process.argv.includes('--shots');
 const results = [];
 const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, info }); };
@@ -112,6 +112,214 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     check('boot screen: z 9999, logo, phases cycle, 5–8 s bar, then removed', b1.vis && b1.z === '9999' && b1.logo && b1.dur >= 5000 && b1.dur <= 8000
       && b2.phase !== b1.phase && b2.w > 0 && b2.w < 100 && b3.el >= 5000 && b3.el < 8600 && b3.ui, JSON.stringify({ b1, b2, b3 }));
 
+    /* ---------- v3.30 INHERITANCE: NEW_COACH.EXE → intro → father's notebook → district map → wait → trial-day draft; margin notes ---------- */
+    {
+      const sp = await browser.newPage({ viewport: { width: 1440, height: 860 } });
+      sp.on('pageerror', e => errors.push('v3.30: ' + e.message));
+      sp.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) errors.push('v3.30: ' + m.text()); });
+      sp.on('dialog', d => { errors.push('native dialog: ' + d.message()); d.dismiss(); });
+      await sp.addInitScript(() => {   // a seeded, counted Math.random (the same world per ?seed; the intro must not consume a single call)
+        const q = new URLSearchParams(location.search), seed = parseInt(q.get('seed'), 10);
+        let a = ((Number.isFinite(seed) ? seed : 1) * 2654435761) >>> 0;
+        window.__mr = 0;
+        Math.random = () => { window.__mr++; a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      });
+      const fresh = async q => { await sp.goto(BASE + q); await sp.evaluate(() => localStorage.clear()); await sp.reload(); await sp.waitForFunction(() => window.YAM && window.YAM.ui); };
+      const worldSig = () => sp.evaluate(() => JSON.stringify(YAM.game.globalPlayers.map(p => [p.id, p.name, p.teamId, p.twinId || '', p.archetype, JSON.stringify(p.physical), JSON.stringify(p.technical), JSON.stringify(p.psych)])));
+      // (1) NEW_COACH.EXE
+      await fresh('?noboot&seed=11');
+      const nc0 = await sp.evaluate(() => ({ phase: YAM.game.phase, step: YAM.game.intro?.step, open: !document.getElementById('nc-view').hidden, dis: document.getElementById('nc-start').disabled,
+        z: getComputedStyle(document.getElementById('nc-view')).zIndex, modal: YAM.ui.modal.isOpen, date: YAM.game.calendar.date, mr: window.__mr }));
+      await sp.fill('#nc-first', 'Oleg');
+      const nc1 = await sp.evaluate(() => document.getElementById('nc-start').disabled);
+      await sp.click('#nc-random');
+      const nc2 = await sp.evaluate(() => ({ dis: document.getElementById('nc-start').disabled, f: document.getElementById('nc-first').value, l: document.getElementById('nc-last').value, mr: window.__mr }));
+      await sp.fill('#nc-first', 'Oleg'); await sp.fill('#nc-last', 'Egorychev');
+      await sp.click('#nc-start');
+      const nc3 = await sp.evaluate(() => ({ coach: YAM.game.coach, mode: YAM.game.tut?.mode, step: YAM.game.intro?.step, cs: YAM.ui.story.cutscene.isOpen, nc: !document.getElementById('nc-view').hidden,
+        sm: document.getElementById('sm-coach').textContent, smShown: !document.getElementById('sm-coach').hidden, readme: document.getElementById('readme-body').textContent.includes('Oleg Egorychev'),
+        saved: JSON.parse(localStorage.getItem(GameState.KEY)).tut?.mode }));
+      check('v3.30 NEW_COACH.EXE: a new game opens it (phase intro, 16 Aug, above the UI, no update notice); [ START ] disabled until first AND last name; "Random name" fills both (seeded, 0 Math.random); newbie by default → state.coach, state.tut.mode saved; the name in the Start menu header and ReadMe',
+        nc0.phase === 'intro' && nc0.step === 'coach' && nc0.open && nc0.dis && +nc0.z === 9998 && !nc0.modal && nc0.date === '2004-08-16' && nc1 && !nc2.dis && nc2.f && nc2.l && nc2.mr === nc0.mr
+        && nc3.coach.first === 'Oleg' && nc3.coach.last === 'Egorychev' && nc3.mode === 'newbie' && nc3.saved === 'newbie' && nc3.step === 'cutscene' && nc3.cs && !nc3.nc
+        && /Oleg Egorychev/.test(nc3.sm) && nc3.smShown && nc3.readme, JSON.stringify({ nc0, nc1, nc2, nc3 }));
+      if (SHOTS) await sp.screenshot({ path: path.join(__dirname, 'shots', '30-cutscene-1.png') });
+      // (2) the cutscene: 5 frames, a click first finishes the line, then the next line / frame; pan on transform
+      const cs0 = await sp.evaluate(() => { const c = YAM.ui.story.cutscene, img = document.getElementById('cs-img');
+        return { frames: CUTSCENES.intro.frames.length, f: c.view.dataset.frame, typing: c.typer.busy, pan: document.getElementById('cs-art').className, anim: getComputedStyle(img).animationName,
+          z: getComputedStyle(c.view).zIndex, skip: !!document.getElementById('cs-skip').offsetParent }; });
+      await sp.click('#cs-view', { position: { x: 700, y: 400 } });
+      const cs1 = await sp.evaluate(() => { const c = YAM.ui.story.cutscene; return { f: c.view.dataset.frame, li: c.li, typing: c.typer.busy, full: document.querySelector('.cs-line').textContent === L.t('cs.intro.1a') }; });
+      await sp.keyboard.press('Space');
+      const cs2 = await sp.evaluate(() => { const c = YAM.ui.story.cutscene; return { f: c.view.dataset.frame, li: c.li, lines: document.querySelectorAll('.cs-line').length }; });
+      const cs3 = await sp.evaluate(() => { const c = YAM.ui.story.cutscene, seen = new Set(), lines = []; let g = 0;
+        while (c.isOpen && g++ < 100) { seen.add(c.view.dataset.frame); c.typer.finish(); lines.push(c.scene.frames[c.fi].text[c.li]); c.next(); }
+        return { seen: [...seen].join(), n: new Set(lines).size, step: YAM.game.intro?.step, nb: YAM.ui.story.notebook.isOpen }; });
+      check('v3.30 cutscene: CUTSCENES.intro = 5 frames (full-canvas art, CSS pan on transform, typed line); a click first completes the line, the next click / Space the next line; every frame shown in order (11 lines: 2 by hand, 9 more) → the father\'s notebook; layer under --z-boot, "Skip ▸▸" from frame 1',
+        cs0.frames === 5 && cs0.f === '1' && cs0.typing && /pan-in/.test(cs0.pan) && cs0.anim === 'csPanIn' && +cs0.z === 9998 && cs0.skip
+        && cs1.f === '1' && cs1.li === 0 && !cs1.typing && cs1.full && cs2.f === '1' && cs2.li === 1 && cs2.lines === 2
+        && cs3.seen === '1,2,3,4,5' && cs3.n === 9 && cs3.step === 'notebook' && cs3.nb, JSON.stringify({ cs0, cs1, cs2, cs3 }));
+      // (3) the father's notebook: 4 rules + the hero's line, one by one, then [ CLOSE THE NOTEBOOK ]
+      const fn0 = await sp.evaluate(() => ({ lines: document.querySelectorAll('#fn-view .fn-line').length, rules: document.querySelectorAll('#fn-view .fn-rules .fn-line').length, on: document.querySelectorAll('#fn-view .fn-line.on').length,
+        btn: document.getElementById('fn-close').hidden,
+        keys: ['fn.rule.1', 'fn.rule.2', 'fn.rule.3', 'fn.rule.4', 'fn.hero'].every(k => I18N.en[k] && I18N.ru[k] && document.getElementById('fn-view').textContent.includes(L.t(k))) }));
+      await sp.waitForTimeout(2900);
+      const fn1 = await sp.evaluate(() => document.querySelectorAll('#fn-view .fn-line.on').length);
+      await sp.click('#fn-view', { position: { x: 200, y: 200 } });   // a click reveals the rest
+      if (SHOTS) await sp.screenshot({ path: path.join(__dirname, 'shots', '31-father-notebook.png') });
+      const fn2 = await sp.evaluate(() => ({ on: document.querySelectorAll('#fn-view .fn-line.on').length, btn: !document.getElementById('fn-close').hidden }));
+      await sp.keyboard.press('Escape');   // the intro notebook ignores Esc
+      const fnEsc = await sp.evaluate(() => YAM.ui.story.notebook.isOpen);
+      await sp.click('#fn-close');
+      const fn3 = await sp.evaluate(() => ({ step: YAM.game.intro?.step, map: YAM.ui.story.map.isOpen }));
+      check('v3.30 father\'s notebook: 4 rules + the hero\'s line (EN + RU), revealed one by one (a click shows the rest), Esc ignored, [ CLOSE THE NOTEBOOK ] → the district map',
+        fn0.lines === 5 && fn0.rules === 4 && fn0.on <= 1 && fn0.btn && fn1 >= 2 && fn1 < 5 && fn2.on === 5 && fn2.btn && fnEsc && fn3.step === 'map' && fn3.map
+       
+        && fn0.keys, JSON.stringify({ fn0, fn1, fn2, fnEsc, fn3 }));
+      // (4) the district map: exactly 2 of 3, the third greys out, a second click unpicks; the margin note map.two (newbie)
+      const pool0 = await sp.evaluate(() => [...YAM.game.draft.pool]);
+      const dm0 = await sp.evaluate(() => ({ hint: document.getElementById('tut-map').textContent, shown: !document.getElementById('tut-map').hidden, go: document.getElementById('dm-go').disabled, spots: document.querySelectorAll('.dm-spot').length, want: L.t('tut.map.two') }));
+      await sp.click('.dm-spot[data-place="school"]'); await sp.click('.dm-spot[data-place="market"]');
+      const dm1 = await sp.evaluate(() => ({ third: document.querySelector('.dm-spot[data-place="garages"]').disabled, card3: document.querySelector('.dm-card[data-place="garages"]').disabled, go: document.getElementById('dm-go').disabled,
+        ring: getComputedStyle(document.querySelector('.dm-spot.on .dm-ring')).opacity, on: document.querySelectorAll('.dm-spot.on').length }));
+      await sp.click('.dm-card[data-place="market"]');   // unpick
+      await sp.click('.dm-spot[data-place="garages"]');
+      if (SHOTS) await sp.screenshot({ path: path.join(__dirname, 'shots', '32-district-map.png') });
+      await sp.click('#tut-map');   // a click puts the note away
+      const dm2 = await sp.evaluate(() => { const s = YAM.game; return { seen: !!s.tut.seen['map.two'], diary: s.diary.some(d => d.key === 'tut.map.two' && d.cls === 'margin' && d.type === 'margin'), hidden: document.getElementById('tut-map').hidden,
+        picks: YAM.ui.story.map.picks.slice().sort().join(), go: document.getElementById('dm-go').disabled, mr: window.__mr }; });
+      await sp.click('#dm-go');
+      const dm3 = await sp.evaluate(p0 => { const s = YAM.game, w = s.globalPlayers, pool = s.draft.pool, pair1 = w.filter(p => p.twinId && p0.includes(p.id) && p0.includes(p.twinId));
+        return { phase: s.phase, poster: s.poster, saved: JSON.parse(localStorage.getItem(GameState.KEY)).poster?.places?.join(), n: pool.length, uniq: new Set(pool).size, free: pool.every(id => w.find(p => p.id === id).teamId === 'free_agent'),
+          twins: pair1.length === 2 && pair1.every(p => pool.includes(p.id)), changed: pool.join() !== p0.join(), pool: pool.join(), mr: window.__mr }; }, pool0);
+      check('v3.30 district map: 3 hotspots, exactly 2 places (the third greys out, a click unpicks), red marker ring, [ PUT UP THE NOTICES ] only at 2; map.two shown to a newbie in the status-bar slot, a click → seen + diary (margin); → state.poster saved, the 30-kid pool re-drawn from free agents (twin pair 1 inside), 0 Math.random calls',
+        dm0.spots === 3 && dm0.shown && dm0.hint === dm0.want && dm0.go && dm1.third && dm1.card3 && !dm1.go && +dm1.ring > 0.5 && dm1.on === 2
+        && dm2.seen && dm2.diary && dm2.hidden && dm2.picks === 'garages,school' && !dm2.go && dm2.mr === nc0.mr
+        && dm3.phase === 'wait' && dm3.poster.places.join() === 'school,garages' && dm3.saved === 'school,garages' && dm3.n === 30 && dm3.uniq === 30 && dm3.free && dm3.twins && dm3.mr === nc0.mr, JSON.stringify({ dm0, dm1, dm2, dm3: { ...dm3, pool: null } }));
+      // (5) the wait: Dashboard on 16 Aug, 21 Aug circled, one button; 16–20 Aug without the squad routine; 21 Aug → the trial-day draft
+      const wt0 = await sp.evaluate(() => { const s = YAM.game, cell = document.querySelector('.cal-day[data-date="2004-08-21"]');
+        return { wantBtn: L.t('wait.btn'), wantHint: L.t('tut.cal.wait'), date: s.calendar.date, view: YAM.ui.view, dash: document.getElementById('win-dash').classList.contains('open'), btn: document.getElementById('btn-sim').textContent, ring: !!cell?.querySelector('.cd-ring'), trial: cell?.classList.contains('trial'),
+          tag: cell?.textContent.includes(L.t('cal.trial')), next: document.getElementById('next-event').textContent.includes(L.t('wait.title')), hint: document.getElementById('tut-dashboard').textContent, hintOn: !document.getElementById('tut-dashboard').hidden,
+          team: getComputedStyle(document.querySelector('#taskbar .tk[data-view="team"]')).display, story: YAM.ui.story.isOpen,
+          rep: JSON.stringify(s.rep), budget: s.budget, diary: s.diary.length, ev: s.eventLog.length, q: s.eventQueue.length, ledger: JSON.stringify(s.ledger), week: JSON.stringify(s.week) }; });
+      if (SHOTS) await sp.screenshot({ path: path.join(__dirname, 'shots', '33-wait-dashboard.png') });
+      await sp.click('#tut-dashboard');   // read the note (else it waits for the next visit)
+      await sp.evaluate(() => { YAM.ui.waitMs = 20; });
+      await sp.click('#btn-sim');
+      await sp.waitForFunction(() => YAM.game.phase === 'draft' && YAM.ui.draft.isOpen, null, { timeout: 10000 });
+      const wt1 = await sp.evaluate(w0 => { const s = YAM.game, add = s.diary.slice(w0.diary), wl = add.filter(d => /^wait\.\d$/.test(d.key));
+        return { date: s.calendar.date, days: wl.map(d => d.date).join(), keys: wl.every(d => I18N.en[d.key] && I18N.ru[d.key]), other: add.filter(d => !/^wait\.\d$/.test(d.key) && d.cls !== 'margin').map(d => d.key),
+          away: (s.away || []).filter(d => /^wait\./.test(d.key)).length, rep: JSON.stringify(s.rep) === w0.rep, budget: s.budget === w0.budget, ev: s.eventLog.length === w0.ev, q: s.eventQueue.length === w0.q,
+          ledger: JSON.stringify(s.ledger) === w0.ledger, week: JSON.stringify(s.week) === w0.week, squad: s.squad.length, title: document.getElementById('dr-title').textContent,
+          fr: s.calendar.events.filter(e => e.type === 'friendly').map(e => e.date).join(), cardN: document.querySelectorAll('#dr-grid .dr-card').length, mr: window.__mr }; }, wt0);
+      check('v3.30 wait: the Dashboard on Mon 16 Aug, Sat 21 Aug circled in marker ("TRIAL"), next event "TRIAL 10:00", one button [ TO SATURDAY ], cal.wait in the status-bar slot, Team / League hidden; 16–20 Aug: one seeded "waiting" diary line a day (also in "While you were away"), no routine (rep, budget, ledger, week, events, queue untouched); Sat 21 Aug → the draft titled "Trial day", no friendly that day (3: 28.08 / 4.09 / 11.09)',
+        wt0.date === '2004-08-16' && wt0.view === 'dash' && wt0.dash && wt0.btn === wt0.wantBtn && wt0.ring && wt0.trial && wt0.tag && wt0.next && wt0.hintOn && wt0.hint === wt0.wantHint && wt0.team === 'none' && !wt0.story
+        && wt1.date === '2004-08-21' && wt1.days === '2004-08-16,2004-08-17,2004-08-18,2004-08-19,2004-08-20' && wt1.keys && !wt1.other.length && wt1.away === 5 && wt1.rep && wt1.budget && wt1.ev && wt1.q && wt1.ledger && wt1.week
+        && wt1.squad === 0 && /Просмотр|Trial day/.test(wt1.title) && wt1.fr === '2004-08-28,2004-09-04,2004-09-11' && wt1.cardN === 30, JSON.stringify({ wt0: { ...wt0, week: null, ledger: null }, wt1: { ...wt1, other: wt1.other.join() } }));
+      // (6) margin notes on the draft: one at a time (draft.notes, then the newbie draft.15), "?" lists the shown ones
+      const tn0 = await sp.evaluate(() => ({ w1: L.t('tut.draft.notes'), w2: L.t('tut.draft.15'), t: document.getElementById('tut-draft').textContent, on: !document.getElementById('tut-draft').hidden, n: document.querySelectorAll('#intro-draft-view .tut-line:not([hidden])').length }));
+      await sp.click('#tut-draft');
+      const tn1 = await sp.evaluate(() => ({ t: document.getElementById('tut-draft').textContent, seen: Object.keys(YAM.game.tut.seen).sort().join() }));
+      await sp.click('#help-draft');
+      const tn2 = await sp.evaluate(() => ({ open: !document.getElementById('tut-help-draft').hidden, txt: document.getElementById('tut-help-draft').textContent }));
+      await sp.click('#help-draft');
+      await sp.waitForFunction(() => YAM.game.tut.seen['draft.15'], null, { timeout: 9000 });   // the second one puts itself away after HINT.AUTO_HIDE_MS
+      const tn3 = await sp.evaluate(() => ({ hidden: document.getElementById('tut-draft').hidden, margin: YAM.game.diary.filter(d => d.type === 'margin').map(d => d.key).join(), log: YAM.game.tut.log.map(e => e.id).join(),
+        texts: TUTORIAL_HINTS.every(h => ['en', 'ru'].every(l => { const t = I18N[l][h.text]; return t && t.length <= HINT.MAX_LEN && !/\d/.test(t); })),
+        rows: TUTORIAL_HINTS.every(h => h.id && h.screen && typeof h.when === 'function' && Array.isArray(h.after) && ['all', 'newbie'].includes(h.mode) && Number.isFinite(h.prio)), unlocks: Array.isArray(UNLOCKS) && UNLOCKS.length === 0,
+        help: ['dashboard', 'map', 'draft'].every(k => !!document.getElementById('help-' + k)) }));
+      check('v3.30 margin notes: one per screen (draft.notes first, the newbie draft.15 only after it is seen), a click or HINT.AUTO_HIDE_MS → seen, copied to the diary (type margin); "?" lists the shown ones; every TUTORIAL_HINTS row EN + RU, ≤ 90 chars, no digits; UNLOCKS declared, empty',
+        tn0.on && tn0.n === 1 && tn0.t === tn0.w1 && tn1.t === tn0.w2 && tn1.seen === 'cal.wait,draft.notes,map.two' && tn2.open && tn2.txt.includes(tn0.w1)
+        && tn3.hidden && tn3.margin === 'tut.map.two,tut.cal.wait,tut.draft.notes,tut.draft.15' && tn3.log === 'map.two,cal.wait,draft.notes,draft.15' && tn3.texts && tn3.rows && tn3.unlocks && tn3.help, JSON.stringify({ tn0, tn1, tn2, tn3 }));
+      const introSig = await worldSig(), introMr = wt1.mr, introPool = dm3.pool;
+      // (7) the father's notebook later: read-only from the Notebook header (Esc closes); DEBUG.EXE tutorial tools
+      await sp.evaluate(() => { const s = YAM.game; for (const id of s.draft.pool.slice(0, 15)) s.toggleDraft(id); YAM.ui.modal.close(); YAM.ui.draft.start(); YAM.ui.modal.close(); YAM.ui.show('notes'); });
+      await sp.click('#btn-fnote');
+      const ro = await sp.evaluate(() => ({ open: YAM.ui.story.notebook.isOpen, on: document.querySelectorAll('#fn-view .fn-line.on').length, btn: !document.getElementById('fn-close').hidden }));
+      await sp.keyboard.press('Escape');
+      const ro2 = await sp.evaluate(() => ({ open: YAM.ui.story.notebook.isOpen, view: YAM.ui.view, phase: YAM.game.phase }));
+      const dbg = await sp.evaluate(() => { const ui = YAM.ui; ui.debug.tab = 'god'; ui.debug.open();
+        const rows = document.querySelectorAll('#dbg-tut tbody tr').length, shown = [...document.querySelectorAll('#dbg-tut tbody tr')].filter(r => r.children[5].textContent !== '—').length;
+        document.querySelector('[data-cheat="tutreset"]').click(); const reset = Object.keys(YAM.game.tut.seen).length;
+        document.querySelector('[data-cheat="tutmode:veteran"]').click(); const mode = YAM.game.tut.mode;
+        ui.debug.close(); return { rows, shown, reset, mode, txt: document.getElementById('dbg-tut') ? true : false }; });
+      check('v3.30 the father\'s notebook from the Notebook header (read-only: every line at once, Esc closes); DEBUG.EXE: the hint list (shown / not), [ Reset tutorial ], newbie / veteran',
+        ro.open && ro.on === 5 && ro.btn && !ro2.open && ro2.view === 'notes' && ro2.phase === 'calendar' && dbg.rows === 4 && dbg.shown === 4 && dbg.reset === 0 && dbg.mode === 'veteran', JSON.stringify({ ro, ro2, dbg }));
+      // (8) ?nointro (smoke / policy.js): Test Coach, veteran, school + garages, straight to the 21 Aug draft — the same world, the same pool, the same Math.random count
+      await fresh('?noboot&nointro&seed=11');
+      const ni = await sp.evaluate(() => { const s = YAM.game; return { phase: s.phase, date: s.calendar.date, coach: s.coachName(), tut: s.tut.legacy && s.tut.mode === 'veteran', places: s.poster.places.join(), draft: YAM.ui.draft.isOpen,
+        story: YAM.ui.story.isOpen, hint: document.getElementById('tut-draft').hidden, pool: s.draft.pool.join(), mr: window.__mr, fr: s.calendar.events.filter(e => e.type === 'friendly').length }; });
+      const niSig = await worldSig();
+      check('v3.30 ?nointro: coach "Test Coach", veteran with every note seen, posters at school + garages, the trial-day draft on 21 Aug (3 friendlies); the world, the trial pool and the Math.random call count are identical to the full intro on the same seed (the story consumes none)',
+        ni.phase === 'draft' && ni.date === '2004-08-21' && ni.coach === 'Test Coach' && ni.tut && ni.places === 'school,garages' && ni.draft && !ni.story && ni.hint && ni.fr === 3
+        && niSig === introSig && ni.pool === introPool && ni.mr === introMr, JSON.stringify({ ...ni, pool: ni.pool === introPool, introMr, sig: niSig === introSig }));
+      // (9) the poster weights on 500 seeds: school raises discipline + decisions, garages speed + dribbling, the market the share of poor kids; seeded, twins in, no Math.random
+      const pw = await sp.evaluate(() => {
+        const R = Math.random, mul = seed => { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+        const C = { SG: ['school', 'garages'], SM: ['school', 'market'], GM: ['garages', 'market'] }, acc = { SG: [0, 0, 0, 0], SM: [0, 0, 0, 0], GM: [0, 0, 0, 0] };
+        let twins = true, det = true, calls = 0;
+        for (let seed = 1; seed <= 500; seed++) {
+          Math.random = mul(seed);
+          const world = GameState.buildWorld(new Set()), pool0 = shuffle(world.filter(p => p.teamId === 'free_agent')).slice(0, WORLD.DRAFT_POOL).map(p => p.id);
+          makeTwins(world, pool0);
+          let n = 0; Math.random = () => { n++; return 0.5; };
+          const pair1 = world.filter(p => p.twinId && pool0.includes(p.id) && pool0.includes(p.twinId)).map(p => p.id);
+          for (const [k, pl] of Object.entries(C)) {
+            const ids = GameState.posterPool(world, pool0, pl), kids = ids.map(id => world.find(p => p.id === id));
+            if (seed <= 20 && GameState.posterPool(world, pool0, [...pl].reverse()).join() !== ids.join()) det = false;
+            if (!pair1.every(id => ids.includes(id)) || ids.length !== 30) twins = false;
+            acc[k][0] += kids.reduce((a, p) => a + p.psych.discipline + p.tactical.decisions, 0) / 30;
+            acc[k][1] += kids.reduce((a, p) => a + p.physical.speed + p.technical.dribbling, 0) / 30;
+            acc[k][2] += kids.filter(p => p.wealth === 'poor').length / 30; acc[k][3]++;
+          }
+          calls += n;
+        }
+        Math.random = R;
+        const m = (k, i) => acc[k][i] / acc[k][3], r2 = x => Math.round(x * 100) / 100;
+        return { school: [r2((m('SG', 0) + m('SM', 0)) / 2), r2(m('GM', 0))], garages: [r2((m('SG', 1) + m('GM', 1)) / 2), r2(m('SM', 1))], market: [r2((m('SM', 2) + m('GM', 2)) / 2), r2(m('SG', 2))], twins, det, calls };
+      });
+      check('v3.30 poster weights (500 seeds): with the school the pool\'s discipline + decisions is higher, with the garages speed + dribbling, with the market the share of poor kids; order of places irrelevant, twin pair 1 always in, no Math.random',
+        pw.school[0] > pw.school[1] && pw.garages[0] > pw.garages[1] && pw.market[0] > pw.market[1] && pw.twins && pw.det && pw.calls === 0, JSON.stringify(pw));
+      // (10) veteran: the mode survives a reload (mid-intro resume); no newbie notes (map.two, draft.15); the 'all' ones still show
+      await fresh('?noboot&seed=12');
+      await sp.fill('#nc-first', 'Ann'); await sp.fill('#nc-last', 'Lee'); await sp.check('input[name="nc-mode"][value="veteran"]'); await sp.click('#nc-start');
+      await sp.reload(); await sp.waitForFunction(() => window.YAM && window.YAM.ui);
+      const vt0 = await sp.evaluate(() => ({ mode: YAM.game.tut.mode, cs: YAM.ui.story.cutscene.isOpen, step: YAM.game.intro.step }));
+      await sp.keyboard.press('Escape');   // Esc = skip the whole cutscene
+      const vt1 = await sp.evaluate(() => ({ cs: YAM.ui.story.cutscene.isOpen, nb: YAM.ui.story.notebook.isOpen }));
+      await sp.evaluate(() => { YAM.ui.story.notebook.revealAll(); YAM.ui.story.notebook.close(); });
+      const vt2 = await sp.evaluate(() => ({ map: YAM.ui.story.map.isOpen, hint: document.getElementById('tut-map').hidden, pick: YAM.ui.tutorial.pick('map') }));
+      await sp.click('.dm-spot[data-place="school"]'); await sp.click('.dm-spot[data-place="market"]'); await sp.click('#dm-go');
+      const vt3 = await sp.evaluate(() => ({ dash: !document.getElementById('tut-dashboard').hidden }));
+      await sp.evaluate(() => { YAM.ui.waitMs = 0; YAM.ui.toSaturday(); });
+      await sp.evaluate(() => YAM.ui.tutorial.markSeen('draft.notes', 'draft'));
+      const vt4 = await sp.evaluate(() => ({ draft: YAM.ui.draft.isOpen, hint: document.getElementById('tut-draft').hidden, pick: YAM.ui.tutorial.pick('draft'), mr: window.__mr }));
+      check('v3.30 veteran: the answer is saved (a reload mid-intro resumes the cutscene); Esc skips the cutscene; no newbie notes (map.two, draft.15), the "all" ones (cal.wait, draft.notes) still show',
+        vt0.mode === 'veteran' && vt0.cs && vt0.step === 'cutscene' && !vt1.cs && vt1.nb && vt2.map && vt2.hint && !vt2.pick && vt3.dash && vt4.draft && vt4.hint && !vt4.pick, JSON.stringify({ vt0, vt1, vt2, vt3, vt4 }));
+      // (11) reduced motion: no pan, lines appear at once; (12) a missing picture → the dark fallback with the text; Skip button
+      await sp.emulateMedia({ reducedMotion: 'reduce' });
+      const rm = await sp.evaluate(() => { const c = YAM.ui.story.cutscene; window.__csDone = 0; c.play('intro', () => { window.__csDone++; });
+        const r = { pan: document.getElementById('cs-art').className, anim: getComputedStyle(document.getElementById('cs-img')).animationName, typing: c.typer.busy, text: document.querySelector('.cs-line').textContent === L.t('cs.intro.1a') };
+        return r; });
+      await sp.click('#cs-skip');
+      const rm2 = await sp.evaluate(() => ({ done: window.__csDone, open: YAM.ui.story.cutscene.isOpen }));
+      await sp.emulateMedia({ reducedMotion: 'no-preference' });
+      await sp.evaluate(() => { CUTSCENES.__t = { frames: [{ img: 'assets/no-such-frame.webp', pan: 'in', text: ['cs.intro.3a'] }] }; YAM.ui.story.cutscene.play('__t', () => { window.__csDone++; }); });
+      await sp.waitForTimeout(400);
+      const fb = await sp.evaluate(() => ({ noArt: document.getElementById('cs-view').classList.contains('no-art'), bg: getComputedStyle(document.getElementById('cs-art')).backgroundImage, img: getComputedStyle(document.getElementById('cs-img')).display }));
+      await sp.keyboard.press('Escape');
+      const fb2 = await sp.evaluate(() => { delete CUTSCENES.__t; return { done: window.__csDone, open: YAM.ui.story.cutscene.isOpen, txt: true }; });
+      check('v3.30 cutscene: prefers-reduced-motion → no pan, the line at once; "Skip ▸▸" ends the scene; a picture that fails to load → dark background + the text; Esc skips',
+        /pan-none/.test(rm.pan) && rm.anim === 'none' && !rm.typing && rm.text && rm2.done === 1 && !rm2.open && fb.noArt && /gradient/.test(fb.bg) && fb.img === 'none' && fb2.done === 2 && !fb2.open, JSON.stringify({ rm, rm2, fb, fb2 }));
+      // (13) an old save (v3.29: no coach / tut / poster) → no intro, no notes
+      const os = await sp.evaluate(() => { const s = YAM.game; for (const id of s.draft.pool.slice(0, 15)) s.toggleDraft(id); YAM.ui.draft.start(); s.save();
+        const d = JSON.parse(localStorage.getItem(GameState.KEY)); delete d.coach; delete d.tut; delete d.poster; delete d.intro; localStorage.setItem(GameState.KEY, JSON.stringify(d)); return true; });
+      await sp.reload(); await sp.waitForFunction(() => window.YAM && window.YAM.ui);
+      const os2 = await sp.evaluate(() => ({ phase: YAM.game.phase, story: YAM.ui.story.isOpen, legacy: !!YAM.game.tut.legacy, pick: ['dashboard', 'map', 'draft'].map(k => YAM.ui.tutorial.pick(k)).filter(Boolean).length, coach: YAM.game.coach, sm: document.getElementById('sm-coach').hidden }));
+      check('v3.30 old save (no coach / tut / poster): no intro, every note counts as seen, no coach line in the Start menu', os && os2.phase === 'calendar' && !os2.story && os2.legacy && os2.pick === 0 && os2.coach === null && os2.sm, JSON.stringify(os2));
+      await sp.close();
+    }
+
     await page.goto(FILE);
     await page.evaluate(() => localStorage.clear());
     await page.reload();
@@ -175,17 +383,17 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
 
     // calendar → matchday (random narrative events off here; they are tested at the end)
     await page.evaluate(() => { YAM.ui.events.enabled = false; YAM.game.excusesOff = true; YAM.game.squad.forEach(p => { p.psych.discipline = 20; }); });   // v2.6: everyone turns up (deterministic)
-    /* ---------- v3.29 PRESEASON: season 2004/05, four friendlies, the honeymoon rules ---------- */
+    /* ---------- v3.29 PRESEASON: season 2004/05, four Saturdays — v3.30: the first is the trial day (the draft), three friendlies ---------- */
     const ps0 = await page.evaluate(() => {
       const s = YAM.game, c = s.calendar, dow = d => new Date(d + 'T00:00:00Z').getUTCDay(), fr = c.events.filter(e => e.type === 'friendly'), md = c.events.filter(e => e.type === 'match');
-      const opp = fr.map(e => s.league.team(e.opp)), weakest = s.league.teams.filter(t => !t.user).map(t => t.strength).sort((a, b) => a - b).slice(0, 4);
+      const opp = fr.map(e => s.league.team(e.opp)), weakest = s.league.teams.filter(t => !t.user).map(t => t.strength).sort((a, b) => a - b).slice(0, 3);
       const years = []; for (let y = 2000; y <= 2040; y++) { const l = leagueStartOf(y), st = seasonStartOf(y); years.push(dow(l) === 6 && l >= `${y}-09-15` && l <= `${y}-09-21` && dow(st) === 1 && daysBetween(st, l) === 33); }
       const g = Object.assign(Object.create(GameState.prototype), { clubName: s.clubName, squad: [], globalPlayers: [], league: null, save() {} });
       g.newSeason(2005);
       const g5 = { start: g.calendar.start, date: g.calendar.date, fr: g.calendar.events.filter(e => e.type === 'friendly').map(e => e.date), md1: g.leagueStartDate(), sats: g.calendar.events.every(e => dow(e.date) === 6),
         n: g.calendar.events.filter(e => e.type === 'match').length };
       const en = L.code === 'en' ? null : (() => { const k = L.code; L.code = 'en'; const t = YAM.ui.entryText({ ...s.diary.find(d => d.key === 'pre.diary'), r: 0 }); L.code = k; return t; })();
-      return { year: SEASON.FIRST_YEAR, season: s.season, start: c.start, date: c.date, md1: s.leagueStartDate(), fr: fr.map(e => e.date), frN: fr.length, mdN: md.length, mdSat: md.every(e => dow(e.date) === 6),
+      return { year: SEASON.FIRST_YEAR, season: s.season, start: c.start, date: c.date, trial: c.trial, md1: s.leagueStartDate(), fr: fr.map(e => e.date), frN: fr.length, mdN: md.length, mdSat: md.every(e => dow(e.date) === 6),
         mdStep: md.every((e, i) => i === 0 || daysBetween(md[i - 1].date, e.date) === 7), distinct: new Set(fr.map(e => e.opp)).size, weak: opp.map(t => t.strength).join() === weakest.join(),
         order: opp.every((t, i) => i === 0 || t.strength >= opp[i - 1].strength), years: years.every(Boolean), g5,
         diary: s.diary.some(d => d.key === 'pre.diary'), ru: I18N.ru['pre.diary'].includes('Предсезонка'), enText: en || YAM.ui.entryText({ ...s.diary.find(d => d.key === 'pre.diary'), r: 0 }),
@@ -193,9 +401,9 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         keys: ['ev.friendly.label', 'cal.lg.friendly', 'cal.arriveFr', 'cal.closedFr', 'dlg.friendly', 'dlg.friendlyTitle', 'match.titleFr', 'ms.fr', 'notes.headFr', 'notes.statusFr', 'pi.noteFromFr', 'pl.friendly',
           'mb.agenda.friendly', 'clue.src.friendly', 'sus.redFr', 'week.emptyPre', 'office.kickNo.preseason', 'pre.diary', 'cal.fr', 'fr.tag', 'ev.friendly.sub', 'cal.info.friendly'].every(k => I18N.en[k] && I18N.ru[k]) };
     });
-    check('v3.29 season dates: 2004/05 starts Mon 16 Aug, friendlies on the 4 Saturdays (21.08 / 28.08 / 4.09 / 11.09), matchday 1 Sat 18 Sep, 18 matchdays a week apart on Saturdays; 2005: Mon 15 Aug → Sat 17 Sep; the rule holds 2000–2040; diary line; labels EN + RU',
-      ps0.year === 2004 && ps0.season === 2004 && ps0.start === '2004-08-16' && ps0.date === '2004-08-16' && ps0.md1 === '2004-09-18' && ps0.fr.join() === '2004-08-21,2004-08-28,2004-09-04,2004-09-11'
-      && ps0.frN === 4 && ps0.mdN === 18 && ps0.mdSat && ps0.mdStep && ps0.distinct === 4 && ps0.weak && ps0.order && ps0.years
+    check('v3.29 season dates: 2004/05 starts Mon 16 Aug, 4 preseason Saturdays — v3.30: Sat 21.08 is the trial day (the draft is played on it), friendlies 28.08 / 4.09 / 11.09 against the 3 weakest; matchday 1 Sat 18 Sep, 18 matchdays a week apart on Saturdays; 2005 (no trial day): Mon 15 Aug, 4 friendlies → Sat 17 Sep; the rule holds 2000–2040; diary line; labels EN + RU',
+      ps0.year === 2004 && ps0.season === 2004 && ps0.start === '2004-08-16' && ps0.trial === '2004-08-21' && ps0.date === '2004-08-21' && ps0.md1 === '2004-09-18' && ps0.fr.join() === '2004-08-28,2004-09-04,2004-09-11'
+      && ps0.frN === 3 && ps0.mdN === 18 && ps0.mdSat && ps0.mdStep && ps0.distinct === 3 && ps0.weak && ps0.order && ps0.years
       && ps0.g5.start === '2005-08-15' && ps0.g5.date === '2005-08-15' && ps0.g5.md1 === '2005-09-17' && ps0.g5.fr.join() === '2005-08-20,2005-08-27,2005-09-03,2005-09-10' && ps0.g5.sats && ps0.g5.n === 18
       && ps0.diary && ps0.ru && ps0.enText === 'Preseason: four Saturdays until matchday 1 (18 September).' && ps0.pre && ps0.moneyOff && !ps0.kassa
       && ps0.kind === 'friendly' && /Товарищеский|Friendly/.test(ps0.label) && /Товарищеский|Friendly/.test(ps0.title) && ps0.keys, JSON.stringify(ps0));
@@ -276,13 +484,13 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     await page.evaluate(() => YAM.ui.onInstantSim());   // Quick Sim
     const f1b = await frState();
     const f1c = await page.evaluate(() => { const s = YAM.game, rep = s.lastReport, t = s.league.team(window.__frOpp);
-      return { oppEn: JSON.stringify(t.squad.map(k => k.en)), clues: rep.players.filter(pr => !pr.gk).every(pr => s.player(pr.id).clues.some(c => c.source === 'friendly' && c.date === s.calendar.date)), log: !!YAM.ui.lastMatchLog?.friendly,
+      return { oppEn: JSON.stringify(t.squad.map(k => k.en)), clues: rep.players.filter(pr => !pr.gk && !(s.player(pr.id).twinId && s.player(s.player(pr.id).twinId))).every(pr => s.player(pr.id).clues.some(c => c.source === 'friendly' && c.date === s.calendar.date))   /* v3.30: twins excluded (the coach may file a note under the brother) */, log: !!YAM.ui.lastMatchLog?.friendly,
         energy: s.squad.some(p => p.energy < 100), nbHead: document.getElementById('notes-body')?.textContent.includes(L.t('notes.headFr', { o: L.team(rep.opponent) }).split(':')[0]) }; }).catch(e => ({ err: e.message }));
     await page.evaluate(() => YAM.ui.closeMatchday());   // Quick Sim: the Coach's Word may be skipped (as in the league)
     const f1d = await page.evaluate(() => { const s = YAM.game, ev = s.calendar.events.find(e => e.id === 'fr1');
       return { done: ev.done, res: ev.res, closed: s.diary.some(d => d.key === 'cal.closedFr'), skipped: s.diary.some(d => d.key === 'tt.skipped'), phase: s.phase, next: s.nextMatchEvent()?.id }; });
-    check('v3.29 friendly 1 (Quick Sim): the calendar stops on Sat 21 Aug, friendly labels (match title, briefing, next event, diary); no fixture / season stats / AI kids stats / leaders / REVIEW / AFTER_GAME / role matches; the Coach\'s Word is owed; Notebook clues (source friendly), DEBUG log, energy; the AI club keeps its energy; closing → the score in the diary, next = friendly 2',
-      f1a.fr && f1a.ev === 'fr1' && f1a.date === '2004-08-21' && /Товарищеский|Friendly/.test(f1a.title) && /ТОВАРИЩЕСКИЙ|FRIENDLY/.test(f1a.agenda) && /Товарищеский|Friendly/.test(f1a.next) && f1a.arrive
+    check('v3.29 friendly 1 (Quick Sim): the calendar stops on Sat 28 Aug (v3.30: 21 Aug is the trial day), friendly labels (match title, briefing, next event, diary); no fixture / season stats / AI kids stats / leaders / REVIEW / AFTER_GAME / role matches; the Coach\'s Word is owed; Notebook clues (source friendly), DEBUG log, energy; the AI club keeps its energy; closing → the score in the diary, next = friendly 2',
+      f1a.fr && f1a.ev === 'fr1' && f1a.date === '2004-08-28' && /Товарищеский|Friendly/.test(f1a.title) && /ТОВАРИЩЕСКИЙ|FRIENDLY/.test(f1a.agenda) && /Товарищеский|Friendly/.test(f1a.next) && f1a.arrive
       && f1b.phase === 'post' && f1b.played === 0 && f1b.pm === 0 && f1b.stats === 0 && f1b.kidsMp === 0 && f1b.leaders === 0 && !f1b.review && !f1b.after && f1b.talk && f1b.roleM === 0 && f1b.rep.friendly && f1b.rep.md === null
       && f1c.oppEn === f1a.oppEn && f1c.clues && f1c.log && f1c.energy
       && f1d.done && f1d.res && f1d.closed && f1d.skipped && f1d.phase === 'calendar' && f1d.next === 'fr2', JSON.stringify({ f1a, f1b: { ...f1b, rep: !!f1b.rep }, f1c, f1d }));
@@ -312,15 +520,15 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     check('v3.29 friendly 2 (visual): Match Summary titled "Friendly", nothing in the table / stats / leaders, no REVIEW / AFTER_GAME; a red card → diary line, no ban; a knock ≤ 3 days; closing waits for the Coach\'s Word',
       f2a.played === 0 && f2a.stats === 0 && f2a.leaders === 0 && !f2a.review && !f2a.after && f2a.talk && f2a.sus === 0 && /Товарищеский|Friendly/.test(f2b.msum) && f2b.sub
       && f2b.red === 0 && f2b.redLine && f2b.inj >= 1 && f2b.inj <= 3 && f2b.stillPost && f2b.msumOpen && f2c.phase === 'calendar' && f2c.talk && f2c.next === 'fr3', JSON.stringify({ f2a: { ...f2a, rep: null }, f2b, f2c }));
-    for (const id of ['fr3', 'fr4']) {   // the last two friendlies: Quick Sim + the Coach's Word
+    for (const id of ['fr3']) {   // the last friendly (v3.30: 3 in all): Quick Sim + the Coach's Word
       await toFriendly();
       await page.evaluate(() => { YAM.ui.onInstantSim(); const s = YAM.game; if (s.talkPending) s.applyTeamTalk('praise'); YAM.ui.closeMatchday(); });
     }
     const f4 = await page.evaluate(() => { const s = YAM.game, lg = s.league;
       return { date: s.calendar.date, phase: s.phase, next: s.nextMatchEvent()?.id, played: lg.fixtures.filter(f => lg.played(f)).length, stats: Object.keys(s.seasonStats).length, fr: s.calendar.events.filter(e => e.type === 'friendly' && e.done).length,
         pre: s.inPreseason(), closed: s.diary.filter(d => d.key === 'cal.closedFr').length, kassa: s.kassaDue(), fees: s.fees, led: Object.values(s.ledger).reduce((a, m) => a + (m.fee || 0) + (m.rent || 0), 0) }; });
-    check('v3.29 after the 4 friendlies: Sun 12 Sep, next = matchday 1, still nothing in the table / season stats, 4 score lines in the diary, no KASSA / fees / rent so far',
-      f4.date === '2004-09-12' && f4.phase === 'calendar' && f4.next === 'md1' && f4.played === 0 && f4.stats === 0 && f4.fr === 4 && f4.pre && f4.closed === 4 && !f4.kassa && !f4.fees && f4.led === 0, JSON.stringify(f4));
+    check('v3.29 after the friendlies (v3.30: 3): Sun 12 Sep, next = matchday 1, still nothing in the table / season stats, 3 score lines in the diary, no KASSA / fees / rent so far',
+      f4.date === '2004-09-12' && f4.phase === 'calendar' && f4.next === 'md1' && f4.played === 0 && f4.stats === 0 && f4.fr === 3 && f4.pre && f4.closed === 3 && !f4.kassa && !f4.fees && f4.led === 0, JSON.stringify(f4));
 
     // v3.29: an old save (no calendar.start, season 2002/03, no friendlies) keeps the v3.28 dates and rules
     const old = await page.evaluate(() => {
@@ -1820,7 +2028,8 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       out.share = WEALTH.KEYS.map(k => +(ws.filter(w => w === k).length / ids.length).toFixed(2));
       out.det = ids.slice(0, 50).every((id, i) => Player.rollWealth(id) === ws[i]);
       out.all = [...s.globalPlayers, ...s.league.teams.filter(t => !t.user).flatMap(t => s.league.roster(t, new Set()))].every(p => WEALTH.KEYS.includes(p.wealth) && (p.wealth === Player.rollWealth(p.id) || (p.twinId && p.wealth === Player.rollWealth(p.twinId))));   // v3.25: a twin shares his brother's family
-      const raw = JSON.parse(JSON.stringify(s.squad[0])); delete raw.wealth; out.migrate = new Player({ ...raw, tags: [] }).wealth === s.squad[0].wealth;
+      const k0 = s.squad.find(p => !p.twinId) || s.squad[0];   // v3.30: not a twin (a twin's family wealth is his brother's, not seeded by his own id)
+      const raw = JSON.parse(JSON.stringify(k0)); delete raw.wealth; out.migrate = new Player({ ...raw, tags: [] }).wealth === k0.wealth;
       out.kept = new Player({ ...JSON.parse(JSON.stringify(s.squad[0])), wealth: 'rich', tags: [] }).wealth === 'rich';
       const gp = s.globalPlayers, avg = w => { const l = gp.filter(p => p.wealth === w); return l.reduce((a, p) => a + p.overall, 0) / Math.max(1, l.length); };
       out.gap = +Math.abs(avg('rich') - avg('poor')).toFixed(2);
@@ -2108,7 +2317,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       out.migrate = Array.isArray(old.clues) && old.clues.length === 0 && Array.isArray(old.roles) && rt.clues.length === CLUES.MAX_PER_KID;
       // 📝: a new clue shows on the roster row (+ the board dot for a starter) with a tooltip; opening his card in the Notebook clears it
       k.clues = keep.map(c => ({ ...c, seen: true }));
-      const st = s.starters().find(p => p.archetype !== 'GK') || k;
+      const st = s.starters().find(p => p.archetype !== 'GK' && !p.twinId) || s.starters().find(p => p.archetype !== 'GK') || k;   // v3.30: not a twin (the coach may mix twins' notes up)
       st.clues = (st.clues || []).map(c => ({ ...c, seen: true }));
       s.addClue(st, { date: '2003-03-30', source: 'training', ref: '2003-03-30', signal: 'pass', textKey: 'clue.pass.1' });
       ui.renderTeam();
@@ -2154,7 +2363,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         && kn(2, 0) === 'note.gkOk' && kn(0, 1) === 'note.gkBeaten' && kn(0, 0) === 'note.gkQuiet' && keeperNote({ saves: 2 }) === 'note.gkOk'
         && ['gkRough', 'gkShaky', 'gkMixed', 'gkBeaten'].every(k => I18N.en['note.' + k] && I18N.ru['note.' + k]);
       const row = s.league.table().find(x => x.team.user);
-      out.conceded = Object.values(s.seasonStats).reduce((a, st) => a + (st.conceded || 0), 0) === row.ga && row.ga > 0;
+      out.conceded = Object.values(s.seasonStats).reduce((a, st) => a + (st.conceded || 0), 0) === row.ga && s.league.playedMatchdays() > 0;   // v3.30: a clean sheet in the first matchdays (0 = 0) is a valid sum
       if (!out.conceded) out.concededWhy = Object.values(s.seasonStats).reduce((a, st) => a + (st.conceded || 0), 0) + ' vs ' + row.ga + ' md ' + s.league.playedMatchdays();   // (smoke swaps kids in and out: count every kid with season stats)
       s.save();
       return out;
@@ -2283,7 +2492,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       // weights: lots of passes → a pass role shows up more often (base weight 1 keeps everything possible)
       k.roles = []; k.banned = [];
       let pm = 0, pm0 = 0;
-      for (let d = 0; d < 200; d++) { const date = '2004-' + d;
+      for (let d = 0; d < 600; d++) { const date = '2004-' + d;   // v3.30: 600 rolls (true ratio ≈ 1.8; with 200 a new trial pool put one kid at 1.57)
         if (s.rollReviewCards(k, { date, md: 1, pid: k.id, n: 1, stats: { passOk: 30 } })[0].role === 'Playmaker') pm++;
         if (s.rollReviewCards(k, { date, md: 1, pid: k.id, n: 1, stats: {} })[0].role === 'Playmaker') pm0++; }
       Object.assign(k, keep);
@@ -3004,7 +3213,8 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         btns: [...document.querySelectorAll('#talk-choices .talk-btn')].map(b => b.className.match(/tone-(\w+)/)[1]) }; });
     await pick(0);
     const p1b = await page.evaluate(k => ({ mor: YAM.game.player(k)?.dyn.morale, par: YAM.game.rep.parents, here: !!YAM.game.player(k), closed: !YAM.game.pendingEvent }), p1.k);
-    const p2 = await poach(() => { const s = YAM.game, k = s.bench().find(p => p.position !== 'GK') || s.squad.find(p => p.position !== 'GK' && p.id !== s.lineup[0]);
+    const p2 = await poach(() => { const s = YAM.game, ok = p => p.position !== 'GK' && !(p.twinId && s.player(p.twinId));   // v3.30: not a twin (his brother may leave with him)
+      const k = s.bench().find(ok) || s.squad.find(p => ok(p) && p.id !== s.lineup[0]) || s.bench().find(p => p.position !== 'GK');
       s.rep.parents = 50; s.rep.squad = 50; const r = { k: k.id, n: s.squad.length, b: s.budget, blk: s.expelBlock(k.id) };
       YAM.ui.events.fire('scoutpoach', s.calendar.date, { cast: { kid: k.id } }); return r; });
     await pick(2);
@@ -3909,8 +4119,10 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         C.play('fight', { kid: a, b }, 'ev.fight.e'); out.noMumE = !s.eventQueue.some(q => q.id === 'fightmum') || s.clashMeta().fights.slice(-1)[0].mark === 0 && false;
         C.restore(keep); C.setV(a, b, -70);
         const f = s.fightFacts(a, b, s.calendar.date), wrong = f.inst === a ? 'ev.fight.d' : 'ev.fight.c';
+        s.player(a).suspensionMatches = 0; s.player(b).suspensionMatches = 0;   // v3.30: isolated (the snapshot may hold a real ban from an earlier match)
         C.play('fight', { kid: a, b }, wrong);
         out.unfair = s.bond(a, b).cause === 'unfair' && (s.player(a).suspensionMatches === 1) !== (s.player(b).suspensionMatches === 1);
+        if (!out.unfair) out.unfairInfo = { cause: s.bond(a, b)?.cause, sa: s.player(a).suspensionMatches, sb: s.player(b).suspensionMatches, inst: f.inst === a ? 'a' : 'b' };
         const tw = all.find(p => p.twinId && s.player(p.twinId));
         if (tw) { C.restore(keep); s.bonds = {}; s.bondMeta.clash = null; C.setV(tw.id, tw.twinId, -70); s.clashForceP = 1; out.twins = s.clashRoll(d0, [tw, s.player(tw.twinId)]) === null; } else out.twins = true;
         C.restore(keep);

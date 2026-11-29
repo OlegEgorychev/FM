@@ -568,3 +568,38 @@ function bondNeighbours(f) {
     if (Math.hypot(pos[i].x - pos[j].x, pos[i].y - pos[j].y) < BOND.ADJ_DIST) out.push([i, j]);
   return (_bondNbrCache[key] = out);
 }
+
+/* =========================================================
+   v3.30 INHERITANCE — the story start + the tutorial framework. Every number is a TEST value [П].
+   CUTSCENES: data, not script — a future flashback = one more row + its art. pan: in | out | left | right (CSS transform only).
+   ========================================================= */
+const CUTSCENES = {
+  intro: { frames: [
+    { img: 'assets/intro-call.webp', pan: 'in', text: ['cs.intro.1a', 'cs.intro.1b'] },
+    { img: 'assets/intro-funeral.webp', pan: 'left', text: ['cs.intro.2a', 'cs.intro.2b'] },
+    { img: 'assets/flash-father-pitch.webp', pan: 'out', text: ['cs.intro.3a'] },
+    { img: 'assets/intro-office-night.webp', pan: 'right', text: ['cs.intro.4a', 'cs.intro.4b'] },
+    { img: 'assets/intro-gate.webp', pan: 'in', text: ['cs.intro.5a', 'cs.intro.5b', 'cs.intro.5c'] },
+  ] },
+};
+const CUTSCENE = { PAN_MS: 10000 };
+/** The father's notebook: the text boxes on father-notebook.webp in % of the image (left page: rules 1–2, right: 3–4 + the hero's line). */
+const FATHER_NOTEBOOK = { IMG: 'assets/father-notebook.webp', RULES: ['fn.rule.1', 'fn.rule.2', 'fn.rule.3', 'fn.rule.4'], HERO: 'fn.hero',
+  LEFT: { x: 30, y: 30, w: 20, h: 54 }, RIGHT: { x: 53, y: 30, w: 21, h: 54 }, LINE: 3.1, REVEAL_MS: 1300 };
+/** The district map: pick POSTER.PICK places → the 30-kid trial pool is re-drawn from the free agents with these weights (seeded only).
+    Hotspots in % of district-map.webp (centre ± half size); the academy pitch (FIELD) is not clickable. */
+const POSTER = { PICK: 2, SCHOOL_K: 0.04, GARAGES_K: 0.04, POOR_MULT: 1.75, MIN_W: 0.2, IMG: 'assets/district-map.webp',
+  PLACES: [{ id: 'school', x: 32, y: 28, rx: 8, ry: 12, icon: '▦' }, { id: 'garages', x: 71, y: 48, rx: 9, ry: 11, icon: '▤' },
+    { id: 'market', x: 31, y: 74, rx: 10, ry: 12, icon: '☖' }],
+  FIELD: { x: 49, y: 51 }, WAIT_LINES: 3 };
+const HINT = { MAX_LEN: 90, AUTO_HIDE_MS: 6000 };
+/** Margin notes: at most one per screen — the first by prio whose `when` holds, all `after` seen, itself unseen, mode fits
+    (veteran sees only 'all'). rule: 0 none · 1 numbers lie · 2 observations can be wrong · 3 decisions change relationships (v3.33). */
+const TUTORIAL_HINTS = [
+  { id: 'map.two', screen: 'map', when: s => s.phase === 'intro', after: [], text: 'tut.map.two', rule: 0, mode: 'newbie', prio: 1 },
+  { id: 'cal.wait', screen: 'dashboard', when: s => s.phase === 'wait', after: [], text: 'tut.cal.wait', rule: 0, mode: 'all', prio: 1 },
+  { id: 'draft.notes', screen: 'draft', when: s => s.phase === 'draft', after: [], text: 'tut.draft.notes', rule: 2, mode: 'all', prio: 1 },
+  { id: 'draft.15', screen: 'draft', when: s => s.phase === 'draft', after: ['draft.notes'], text: 'tut.draft.15', rule: 0, mode: 'newbie', prio: 2 },
+];
+const UNLOCKS = [];   // v3.30: declared only — the full registry ({ id, when: s => bool }) comes in v3.33
+const COACH_FIRST = ['Mark', 'Steve', 'Paul', 'Gary', 'Neil', 'Ian', 'Andy', 'Martin', 'Simon', 'Graham', 'Colin', 'Keith', 'Alan', 'Rob', 'Phil', 'Tony'];
