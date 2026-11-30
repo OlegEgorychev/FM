@@ -7,6 +7,13 @@
 GameState.PRE_SQUAD = ['intro', 'wait', 'draft', 'arrival'];   // v3.31: 'arrival' = the trial-day desk (the camp); 'draft' = a v3.30 save only
 /** ?nointro (or window.YAM_SKIP_INTRO): tests skip NEW_COACH, the intro, the notebook and the map → straight to the trial-day draft. */
 GameState.skipIntro = () => typeof window !== 'undefined' && (!!window.YAM_SKIP_INTRO || /[?&]nointro\b/.test(window.location?.search || ''));
+/** v3.31.1 test hook: ?nointro&posters=SG|SM|GM → the two places of the map (else null = the default school + garages). */
+GameState.testPosters = () => {
+  const m = typeof window !== 'undefined' && /[?&]posters=([SGM]{2})\b/.exec(window.location?.search || '');
+  if (!m) return null;
+  const p = [...new Set([...m[1]].map(c => ({ S: 'school', G: 'garages', M: 'market' })[c]))];
+  return p.length === POSTER.PICK ? p : null;
+};
 GameState.freshTut = (mode = 'newbie') => ({ mode: mode === 'veteran' ? 'veteran' : 'newbie', seen: {}, rules: {}, unlocked: [], log: [] });
 /** Old saves and test games: every hint counts as seen (`legacy` also covers hint rows added by later versions). */
 GameState.legacyTut = () => ({ mode: 'veteran', seen: Object.fromEntries(TUTORIAL_HINTS.map(h => [h.id, 'legacy'])), rules: {}, unlocked: [], log: [], legacy: true });
@@ -91,7 +98,7 @@ const StoryMixin = {
   skipToTrial() {
     this.coach = { first: 'Test', last: 'Coach' };
     this.tut = GameState.legacyTut();
-    this.applyPoster(['school', 'garages']);
+    this.applyPoster(GameState.testPosters() || ['school', 'garages']);   // v3.31.1: ?posters=SM (test/policy.js --posters) — S school, G garages, M market
     this.calendar.date = this.calendar.trial;
     this.intro = null;
     this.enterArrival();

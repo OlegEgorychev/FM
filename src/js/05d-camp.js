@@ -27,8 +27,9 @@ const CampMixin = {
   /* ---------- the trial day ---------- */
   /** Who comes on 21 Aug: { arrive: [CAMP.ARRIVE ids in desk order], late: [CAMP.LATE ids], gems: { loud, quiet }, raised }.
       The poster pool's own seeded order; a twin of pair 1 who came brings his brother (the last non-twin stays at home);
-      the latecomers from the rest of the pool (seeded 'camp#' + world, no twins); then the two gems (see DESIGN.md "Camp"). */
-  campPlan() {
+      the latecomers from the rest of the pool (seeded 'camp#' + world, no twins); then the two gems (see DESIGN.md "Camp");
+      v3.31.1: then the keeper guarantee (no GK archetype among the 16 → the best free GK by the Save composite). */
+  campPlan({ guarantee = true } = {}) {   // guarantee: false = the v3.31 plan (smoke: the other worlds' arrivals are unchanged)
     const w = this.globalPlayers, byId = id => w.find(p => p.id === id), pool = [...(this.draft?.pool || [])];
     const twin = id => !!byId(id)?.twinId;
     const arrive = pool.slice(0, CAMP.ARRIVE);
@@ -60,7 +61,15 @@ const CampMixin = {
       if (quiet) raised = quiet.id;
     }
     if (quiet) place(quiet.id, loud ? [loud.id] : []);
-    return { arrive: all.slice(0, arrive.length), late: all.slice(arrive.length), gems: { loud: loud?.id || null, quiet: quiet?.id || null }, raised };
+    // v3.31.1 the keeper guarantee: no GK archetype among the 16 → the free agent with the GK archetype and the best Save composite
+    // (not a twin, not already among the 18) takes the place of the last non-twin, non-gem kid at the desk. His "About me" is untouched.
+    let keeper = null;
+    const gems = [loud?.id, quiet?.id].filter(Boolean);
+    if (guarantee && !all.slice(0, arrive.length).some(id => byId(id)?.archetype === 'GK')) {
+      const gk = free.filter(p => p.archetype === 'GK' && !all.includes(p.id)).sort((a, b) => b.rating('Save') - a.rating('Save') || (a.id < b.id ? -1 : 1))[0];
+      for (let i = arrive.length - 1; gk && i >= 0; i--) if (!twin(all[i]) && !gems.includes(all[i])) { all[i] = gk.id; keeper = gk.id; break; }
+    }
+    return { arrive: all.slice(0, arrive.length), late: all.slice(arrive.length), gems: { loud: loud?.id || null, quiet: quiet?.id || null }, raised, keeper };
   },
   /** The wait is over / ?nointro: phase 'arrival', the plan is drawn once and saved with the draft (a reload shows the same kids). */
   enterArrival() {
@@ -71,6 +80,16 @@ const CampMixin = {
       const q = this.draft.camp.raised && this.globalPlayers.find(p => p.id === this.draft.camp.raised);
       if (q) q.psych.potential = Math.max(q.psych.potential, CAMP.GEM.QUIET_RAISE);
     }
+    for (const id of [...this.draft.camp.arrive, ...this.draft.camp.late]) {   // v3.31.1: before the desk shows "About me" (the market lies less)
+      const p = this.globalPlayers.find(x => x.id === id);
+      if (p && !p.campFrom) p.campFrom = this.campFromOf(p);
+    }
+  },
+  /** v3.31.1: the place a 21 Aug kid came from — the chosen place with his highest poster factor (a tie → seeded). */
+  campFromOf(p, places = this.poster?.places || ['school', 'garages']) {
+    const f = { school: GameState.posterWeight(p, ['school']), garages: GameState.posterWeight(p, ['garages']), market: GameState.posterWeight(p, ['market']) };
+    const set = [...places].sort(), top = Math.max(...set.map(k => f[k])), best = set.filter(k => Math.abs(f[k] - top) < 1e-9);
+    return best.length > 1 ? best[Math.floor(seeded('campfrom#' + p.id)() * best.length)] : best[0];
   },
   /** The arrival kids in desk order (Player objects). */
   campArrivals() { const c = this.draft?.camp; return c ? c.arrive.map(id => this.globalPlayers.find(p => p.id === id)).filter(Boolean) : []; },
@@ -86,7 +105,8 @@ const CampMixin = {
     this.initBonds(date);
     this.draftBondNotes(date);
     this.camp = { open: true, arrived: Object.fromEntries(plan.arrive.map(id => [id, date])), order: [...plan.arrive, ...plan.late], late: [...plan.late],
-      lateDone: null, cut: [], registered: null, deadline: isoAdd(this.leagueStartDate(), -1), games: [], news: [], gems: { ...plan.gems } };
+      lateDone: null, cut: [], registered: null, deadline: isoAdd(this.leagueStartDate(), -1), games: [], news: [], gems: { ...plan.gems }, start: date, keeper: plan.keeper || null };
+    this.camp.nb = this.campNewbiePlan();   // v3.31.1 word of mouth
     this.draft = null;
     if (!this.calendar.events.some(e => e.id === 'fr0')) {   // the trial day's internal match (the calendar stays sorted by date)
       this.calendar.events.push({ id: 'fr0', type: 'friendly', fr: 0, opp: null, date, done: false, intra: true });
@@ -114,17 +134,107 @@ const CampMixin = {
       this.squad.push(p); c.arrived[id] = date; out.push(p);
       this.addYardClues(p, date);
     }
-    if (out.length) {   // their yard / school / twin links (the same seeded table; nothing else changed on the trial day)
-      const keep = this.bonds || {};
-      this.initBonds(date);
-      const fresh = this.bonds;
-      this.bonds = keep;
-      for (const [k, e] of Object.entries(fresh)) if (!keep[k] && k.split('|').some(id => c.late.includes(id))) keep[k] = e;
-    }
+    if (out.length) this.campBondsFor(c.late, date);   // their yard / school / twin links (the same seeded table; nothing else changed on the trial day)
     c.lateDone = { date, mode };
     this.addDiary({ date, key: mode === 'play' ? 'camp.late.play' : 'camp.late.watch', vars: { s: { list: out.map(p => ({ pid: p.id })) } }, cls: 'ev' });
     this.save();
     return out;
+  },
+
+  /** The starting bonds of kids who joined late (latecomers, v3.31.1 newcomers): the v3.25 seeded table, only their pairs are added. */
+  campBondsFor(ids, date) {
+    const keep = this.bonds || {};
+    this.initBonds(date);
+    const fresh = this.bonds;
+    this.bonds = keep;
+    for (const [k, e] of Object.entries(fresh)) if (!keep[k] && k.split('|').some(id => ids.includes(id))) keep[k] = e;
+  },
+
+  /* ---------- v3.31.1 word of mouth: newcomers in weeks 1–2 ---------- */
+  /** Lazy upgrades of a v3.31 camp save: campFrom of every camp kid, the newcomer plan (only if weeks 1–2 are still on). */
+  campEnsure() {
+    const c = this.camp;
+    if (!c?.open) return;
+    for (const p of this.squad) if (!p.campFrom) p.campFrom = this.campFromOf(p);
+    c.start ||= Object.values(c.arrived || {}).sort()[0] || this.calendar.date;
+    if (!c.nb) c.nb = this.campNewbiePlan();
+  },
+  /** The weekdays of camp weeks 1–2 (Mon 23 Aug – Fri 3 Sep for the 21 Aug trial day). */
+  campNewbieWindow(c = this.camp) { return [isoAdd(c.start, CAMP.NEWBIE_DAYS[0]), isoAdd(c.start, CAMP.NEWBIE_DAYS[1])]; },
+  /** How many newcomers and on which days (seeded('newbie#' + world), distinct weekdays, sorted). */
+  campNewbiePlan(c = this.camp) {
+    const [a, b] = this.campNewbieWindow(c), days = [];
+    for (let d = a; d <= b; d = isoAdd(d, 1)) { const w = new Date(d + 'T00:00:00Z').getUTCDay(); if (w >= 1 && w <= 5) days.push(d); }
+    const n = CAMP.NEWBIES + ((this.poster?.places || []).includes('market') ? CAMP.NEWBIES_MARKET : 0), r = seeded('newbie#' + GameState.worldSeedOf(this.globalPlayers)), pick = [];
+    while (pick.length < n && days.length) pick.push(days.splice(Math.floor(r() * days.length), 1)[0]);
+    return { n, days: pick.sort(), seen: [], sat: [] };
+  },
+  /** The k-th newcomer: the place (CAMP.UNPICKED → the place not chosen on the map, else one of the chosen), then a free agent weighted
+      by that place's poster factor. Never a twin, a kid who was here (cut, left, refused) or one already in the camp. → { id, from } | null */
+  campNewbieDraw(k) {
+    const c = this.camp, r = seeded('newbie#' + GameState.worldSeedOf(this.globalPlayers) + '#' + k);
+    const picked = [...(this.poster?.places || ['school', 'garages'])].sort(), un = POSTER.PLACES.map(x => x.id).filter(x => !picked.includes(x));
+    const x = r(), from = un.length && x < CAMP.UNPICKED ? un[Math.floor(r() * un.length)] : picked[Math.floor(r() * picked.length)];
+    const was = new Set([...(c.order || []), ...c.cut.map(x => x.id), ...c.nb.seen.map(x => x.id), ...c.nb.sat.map(x => x.id)]);
+    const cand = this.globalPlayers.filter(p => p.teamId === 'free_agent' && !p.twinId && !was.has(p.id)).map(p => ({ p, w: GameState.posterWeight(p, [from]) }));
+    if (!cand.length) return null;
+    let y = r() * cand.reduce((a, q) => a + q.w, 0), i = 0;
+    while (i < cand.length - 1 && (y -= cand[i].w) > 0) i++;
+    return { id: cand[i].p.id, from };
+  },
+  /** Training day roll call: a newcomer who is due (his day has come, ≤ 1 a day, weeks 1–2, before the registration) turns up in the
+      locker room → lk.newbie = { id, k, done }. No room (PEAK, the "Saturday" kids counted) → he doesn't come. */
+  campNewbieRoll(date) {
+    const c = this.camp;
+    if (!c?.open || c.registered || !c.nb) return null;
+    const nb = c.nb, [a, b] = this.campNewbieWindow(c);
+    if (date < a || date > b || nb.seen.some(x => x.date === date) || nb.seen.length >= nb.days.filter(d => d <= date).length) return null;
+    const k = nb.seen.length;
+    if (this.squad.length + nb.sat.length >= CAMP.PEAK) { nb.seen.push({ k, id: null, date, ans: 'full' }); return null; }
+    const d = this.campNewbieDraw(k);
+    if (!d) { nb.seen.push({ k, id: null, date, ans: 'none' }); return null; }
+    const p = this.globalPlayers.find(x => x.id === d.id);
+    p.campFrom = d.from;
+    nb.seen.push({ k, id: d.id, date, ans: null, from: d.from });
+    return { id: d.id, k, done: false };
+  },
+  /** Today's newcomer in the locker room (Player) or null. */
+  campNewbieToday() {
+    const n = this.today?.locker?.newbie;
+    return n && !n.done ? this.globalPlayers.find(p => p.id === n.id) || null : null;
+  },
+  /** He joins the camp now: the next shirt number, his yard notes → clues, his bonds; today he is here. */
+  campJoin(p, date = this.calendar.date) {
+    const c = this.camp;
+    p.teamId = 'player_team'; p.number = Math.max(0, ...this.squad.map(q => q.number)) + 1; p.tag = null; p.energy = 100; p.refreshPortrait();
+    this.squad.push(p); c.arrived[p.id] = date; if (!c.order.includes(p.id)) c.order.push(p.id);
+    this.addYardClues(p, date);
+    this.campBondsFor([p.id], date);
+  },
+  /** "Yes, get changed" (yes) / "Come on Saturday" (sat) / "No, we're full" (no). */
+  campNewbieAnswer(ans) {
+    const lk = this.today?.locker, n = lk?.newbie, p = this.campNewbieToday();
+    if (!p || !['yes', 'sat', 'no'].includes(ans)) return false;
+    const date = this.calendar.date, e = this.camp.nb.seen.find(x => x.id === p.id);
+    n.done = true; if (e) e.ans = ans;
+    if (ans === 'yes') { this.campJoin(p, date); this.addDiary({ date, key: 'camp.nb.d.yes', vars: { k: { pid: p.id } }, cls: 'ev' }); }
+    else if (ans === 'sat') { this.camp.nb.sat.push({ id: p.id, date }); this.addDiary({ date, key: 'camp.nb.d.sat', vars: { k: { name: p.name } }, cls: 'ev' }); }
+    else this.addDiary({ date, key: 'camp.nb.d.no', vars: { k: { name: p.name } }, cls: 'ev' });
+    this.save();
+    return true;
+  },
+  /** The internal match's roll call: the "Come on Saturday" kids turn up with CAMP.COME_SAT (seeded) — the rest never come. */
+  campSatArrive(date) {
+    const nb = this.camp?.nb;
+    if (!nb?.sat.length) return;
+    for (const x of nb.sat) {
+      const p = this.globalPlayers.find(q => q.id === x.id);
+      const ok = p && p.teamId === 'free_agent' && this.squad.length < CAMP.PEAK && seeded('newbie#sat#' + x.id + '#' + x.date)() < CAMP.COME_SAT;
+      const e = nb.seen.find(y => y.id === x.id);
+      if (ok) { this.campJoin(p, date); if (e) e.came = date; this.addDiary({ date, key: 'camp.nb.d.came', vars: { k: { pid: p.id } }, cls: 'ev' }); }
+      else { if (e) e.came = false; if (p) this.addDiary({ date, key: 'camp.nb.d.nocame', vars: { k: { name: p.name } }, cls: 'ev' }); }
+    }
+    nb.sat = [];
   },
 
   /* ---------- internal matches ---------- */
@@ -369,6 +479,8 @@ const CampMixin = {
     for (const p of leave) for (const q of this.campFriends(p)) if (keep.has(q.id)) sad.add(q);
     for (const p of leave) this.campDrop(p, 'reg', null);
     for (const q of sad) q.dyn.morale = clamp(q.dyn.morale + CAMP.REG_MORALE, 0, 100);
+    for (const x of this.camp.nb?.sat || []) { const p = this.globalPlayers.find(q => q.id === x.id); if (p) this.addDiary({ date, key: 'camp.nb.d.nocame', vars: { k: { name: p.name } }, cls: 'ev' }); }   // v3.31.1
+    if (this.camp.nb) this.camp.nb.sat = [];
     this.camp.registered = { date, ids: [...keep] };
     this.camp.open = false;
     this.camp.news = [];

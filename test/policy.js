@@ -14,7 +14,12 @@
  *                                            --bondset K=V,… overrides BOND.* constants in the page (tuning).
  *   node test/policy.js --clashset K=V,…     v3.27: overrides CLASH.* (dotted paths into CLASH.E; ESCALE=x scales every integer
  *                                            effect in CLASH.E) — tuning; gates reported, never fail.
- *   node test/policy.js --oracle             v3.31 diagnostic: the camp registration of every policy is replaced by the 15 best of the camp by
+ *   v3.31.1: the default run plays every seed TWICE — coaching mode (= --oracle below; ALL gates) and camp mode (each policy
+ *                                            registers its own 15; a report only: mean hidden overall of the 15, W %, reference − random),
+ *                                            so it takes about twice as long. --camp = camp mode only (no gate fails).
+ *   node test/policy.js --posters SG,SM,GM   v3.31.1: camp mode once per pair of map places (S school, G garages, M market): the market-upside
+ *                                            balance check — reference W % of no pair beats another's by more than 5 pp (exit 1 if it does)
+ *   node test/policy.js --oracle             v3.31 diagnostic (v3.31.1: = coaching mode only): the camp registration of every policy is replaced by the 15 best of the camp by
  *                                            HIDDEN overall (the v3.30 harness draft rule) — separates "who you register" from "how you coach"
  *   node test/policy.js --json
  *   node test/policy.js --no-force           v3.22: don't force the money offers (see below); --offers K = their chances × K
@@ -56,6 +61,11 @@
  *   After the registration the harness sets the XI by the hidden archetype, as it did after the v3.30 draft, and tags the keeper GK
  *   (no GK archetype among the 15 → the best hidden Save goes in goal; the tag keeps him there through knocks) (an older build with the
  *   draft still drafts the best of the pool by hidden overall — the "before" column).
+ * v3.31.1 NEWCOMERS (word of mouth, training days of camp weeks 1–2): reference / greedy / overload / random answer "Yes, get changed" while
+ *   the camp is < CAMP.YES_UNDER (20), then "Come on Saturday"; first / empty take the first button (Yes) — but they don't train, so
+ *   nobody turns up for them (a newcomer only comes to a training).
+ * v3.31.1 KEEPER BACK: reference / greedy / overload put their keeper (the one xiByArch put in goal) back in goal before kick-off
+ *   once he is available again; the game's one-day cover used to stay all season.
  * v3.29: W / D / L, "weeks 3–8" and every gate count LEAGUE matches only; the friendlies get their own line. Trainings per week =
  *   trainings / calendar weeks of the run (the preseason included).
  * Gates (exit 1): win share reference − first ≥ 15 pp; v3.31: empty weeks 3–8 win share ≤ reference weeks 3–8 − 20 pp AND ≤ 45 %
@@ -77,7 +87,17 @@ const SEEDS = parseInt(flag('--seeds', 40), 10);   // v3.31: 40 by default (the 
 const WEEKS = parseInt(flag('--weeks', 8), 10);
 const LOG = flag('--log', null);
 const BASELINE = argv.includes('--baseline');
-const ORACLE = argv.includes('--oracle');   // v3.31 diagnostic: every policy registers the camp's 15 best by HIDDEN overall (2 GK / 5 DEF / 5 MID / 3 FWD), at its own time
+// v3.31.1: one default run = two modes on the same seeds —
+//   coaching (`oracle`: every policy registers the camp's 15 best by HIDDEN overall, 2 GK / 5 DEF / 5 MID / 3 FWD, at its own time):
+//            "how you coach" on the same squad quality → ALL gates are computed here;
+//   camp     (each policy registers its own 15): "who you picked" → a report only (mean hidden overall of the 15, W %, reference − random).
+// --oracle = coaching only (the v3.31 diagnostic), --camp = camp only. --posters SG,SM,GM = camp mode once per pair of map places
+// (S school, G garages, M market; ?posters= in the page) → the market-upside balance check: reference W % of no pair beats another by > 5 pp.
+const ONLY_COACH = argv.includes('--oracle'), ONLY_CAMP = argv.includes('--camp');
+const POSTERS = flag('--posters', '') ? flag('--posters', '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean) : null;
+const MODES = POSTERS ? POSTERS.map(p => ({ id: 'camp ' + p, oracle: false, posters: p }))
+  : [...(ONLY_CAMP ? [] : [{ id: 'coaching', oracle: true }]), ...(ONLY_COACH ? [] : [{ id: 'camp', oracle: false }])];
+const ORACLE = MODES.length === 1 && MODES[0].oracle;   // (the old single-mode banner)
 const NOBONDS = argv.includes('--nobonds'), NOTWINS = argv.includes('--notwins');   // v3.25 "without" columns
 const BONDSET = flag('--bondset', '');   // v3.25 tuning: --bondset MAX=2,ATMOS_K=0.5 overrides BOND.* in the page
 const CLASHSET = flag('--clashset', '');   // v3.27 tuning: --clashset BASE=0.045,E.clash.a=-4.5,ESCALE=1.5 (ESCALE × every integer in CLASH.E)
@@ -89,8 +109,8 @@ const FILE = 'file://' + path.resolve(flag('--file', path.resolve(__dirname, '..
 const MONEY_IDS = ['dad', 'scout', 'pool'], TAKE = { dad: 'ev.dad.a', scout: 'ev.scout.a', pool: 'ev.pool.a' };
 
 /** One seed of one policy: returns the run's numbers (or throws). */
-async function playOne(page, policy, seed) {
-  await page.goto(`${FILE}?noboot&nointro${ORACLE ? '&oracle' : ''}&seed=${seed}&offers=${OFFERS}${FORCE ? '&force' : ''}${BASELINE ? '&baseline' : ''}${NOBONDS ? '&nobonds' : ''}${NOTWINS ? '&notwins' : ''}${BONDSET ? '&bondset=' + encodeURIComponent(BONDSET) : ''}${CLASHSET ? '&clashset=' + encodeURIComponent(CLASHSET) : ''}`);
+async function playOne(page, policy, seed, mode) {
+  await page.goto(`${FILE}?noboot&nointro${mode.oracle ? '&oracle' : ''}${mode.posters ? '&posters=' + mode.posters : ''}&seed=${seed}&offers=${OFFERS}${FORCE ? '&force' : ''}${BASELINE ? '&baseline' : ''}${NOBONDS ? '&nobonds' : ''}${NOTWINS ? '&notwins' : ''}${BONDSET ? '&bondset=' + encodeURIComponent(BONDSET) : ''}${CLASHSET ? '&clashset=' + encodeURIComponent(CLASHSET) : ''}`);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.waitForFunction(() => window.YAM && window.YAM.ui);
@@ -102,8 +122,16 @@ async function playOne(page, policy, seed) {
       if (i < 0 && sl.line === 'GK') i = free.indexOf([...free].sort((a, b) => b.rating('Save') - a.rating('Save'))[0]);
       return free.splice(i < 0 ? 0 : i, 1)[0]; });
       if (window.__campTag && xi[0]) s.setPosTag(xi[0].id, 'GK');   // v3.31: the camp's 15 carry no archetype guarantee — the coach tags his keeper (keeperPick tier 3)
-      s.lineup = xi.map(p => p.id); s.save(); ui.prepareMatch(); };
+      s.lineup = xi.map(p => p.id); window.__gk = xi[0]?.id || null; s.save(); ui.prepareMatch(); };
     window.__reg = null;
+    // v3.31.1: an attentive coach (reference / greedy / overload) puts his keeper back in goal once he is available again — before,
+    // the auto cover (keeperSwap: an outfielder in goal for the day) stayed for the rest of the season, a harness artefact that
+    // swung reference by ±10 pp per run. first / empty / random leave the lineup as the game made it.
+    { const eax = s.ensureAvailableXI.bind(s);
+      s.ensureAvailableXI = () => { const k = window.__gk && s.player(window.__gk);
+        if (k && k.available && s.lineup[0] !== k.id && ['reference', 'greedy', 'overload'].includes(ui.autoPolicy)) {
+          const i = s.lineup.indexOf(k.id); if (i > 0) s.lineup[i] = s.lineup[0]; s.lineup[0] = k.id; }
+        return eax(); }; }
     window.__campTag = s.phase === 'arrival';
     window.__oracle = /[?&]oracle\b/.test(location.search);
     if (s.phase === 'arrival') {   // v3.31: the camp — everyone who came is in; the policy registers 15 later (see the header)
@@ -142,6 +170,7 @@ async function playOne(page, policy, seed) {
     if (st.phase === 'seasonEnd' || (st.md >= WEEKS && st.phase === 'calendar')) break;
     await page.evaluate(p => {
       const s = YAM.game, before = s.lastReport;   // v3.31: the camp's internal matches (lastReport.intra) are not friendlies
+      window.__peak = Math.max(window.__peak || 0, s.squad.length);   // v3.31.1: the camp's peak (newcomers)
       YAM.ui.autoSim({ policy: p });
       if (s.lastReport && s.lastReport !== before && !s.lastReport.intra) window.__m.push({ md: s.lastReport.md, fr: !!s.lastReport.friendly, r: s.lastReport.result, gf: s.lastReport.gf, ga: s.lastReport.ga, coh: s.lastReport.coh, atmos: s.lastReport.atmos });
     }, policy);
@@ -161,6 +190,9 @@ async function playOne(page, policy, seed) {
       choices: window.__ch, rv: window.__rv || [], leaks: s.eventLog.filter(e => e.id === 'poolleak').length,
       camp: s.camp ? { reg: window.__reg?.date || null, n: window.__reg?.ids.length || 0, games: s.camp.games.length,   // v3.31
         loud: !!s.camp.gems?.loud && !!window.__reg?.ids.includes(s.camp.gems.loud), quiet: !!s.camp.gems?.quiet && !!window.__reg?.ids.includes(s.camp.gems.quiet),
+        nb: (() => { const nb = s.camp.nb; if (!nb) return null; const c = k => nb.seen.filter(x => x.ans === k).length;   // v3.31.1 newcomers
+          return { seen: nb.seen.filter(x => x.id).length, yes: c('yes'), sat: c('sat'), came: nb.seen.filter(x => x.came).length, no: c('no'), full: c('full'), peak: window.__peak || 0,
+            market: nb.seen.filter(x => x.from === 'market').length }; })(),
         ovr: window.__reg ? window.__reg.ids.map(id => s.globalPlayers.find(p => p.id === id)?.overall || 0).reduce((a, b) => a + b, 0) / window.__reg.ids.length : 0 } : null,
       firstShare: a ? a.first : null, clicks: a ? a.clicks : 0,
       bonds: (() => {   // v3.25: the squad's bonds at the end (hidden v) + what the coach knows
@@ -207,7 +239,8 @@ function summarise(runs) {
     dParents: avg(r => r.dParents), dSquad: avg(r => r.dSquad), dBoard: avg(r => r.dBoard), dBudget: avg(r => r.dBudget),
     perWeek: avg(r => r.perWeek), attend: avg(r => r.attend), coh: all.length ? all.reduce((a, m) => a + (m.coh ?? 50), 0) / all.length : 0,
     ledger: led, money, offers, firstShare: avg(r => r.firstShare), dRep: avg(r => r.dParents + r.dSquad + r.dBoard),
-    camp: runs.some(r => r.camp) ? { reg: avg(r => r.camp?.reg ? (Date.parse(r.camp.reg) - Date.parse('2004-08-21')) / 864e5 : 0), games: avg(r => r.camp?.games), loud: avg(r => r.camp?.loud ? 1 : 0), quiet: avg(r => r.camp?.quiet ? 1 : 0), ovr: avg(r => r.camp?.ovr) } : null,   // v3.31
+    camp: runs.some(r => r.camp) ? { reg: avg(r => r.camp?.reg ? (Date.parse(r.camp.reg) - Date.parse('2004-08-21')) / 864e5 : 0), games: avg(r => r.camp?.games), loud: avg(r => r.camp?.loud ? 1 : 0), quiet: avg(r => r.camp?.quiet ? 1 : 0), ovr: avg(r => r.camp?.ovr),
+      nb: runs.some(r => r.camp?.nb) ? Object.fromEntries(['seen', 'yes', 'sat', 'came', 'no', 'full', 'peak'].map(k => [k, avg(r => r.camp?.nb?.[k])])) : null } : null,   // v3.31 (v3.31.1: newcomers per run)
     rvN: avg(r => r.rv.length), rvAny: avg(r => r.rv.filter(x => x.any).length), rvGot: avg(r => r.rv.filter(x => x.got).length),
     bonds: Object.fromEntries(['best', 'mates', 'rivals', 'war', 'talkAP', 'known'].map(k => [k, avg(r => r.bonds?.[k])])),   // v3.25
     clash: (() => {   // v3.27
@@ -223,7 +256,7 @@ function summarise(runs) {
 (async () => {
   const t0 = Date.now();
   const browser = await chromium.launch();
-  const runs = Object.fromEntries(POLICIES.map(p => [p, []]));
+  const RUNS = Object.fromEntries(MODES.map(m => [m.id, Object.fromEntries(POLICIES.map(p => [p, []]))]));
   const errors = [];
   await Promise.all(POLICIES.map(async policy => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -278,15 +311,17 @@ function summarise(runs) {
     const page = await ctx.newPage();
     page.on('pageerror', e => errors.push(`${policy}: ${e.message}`));
     page.on('dialog', d => { errors.push(`${policy}: native dialog ${d.message()}`); d.dismiss(); });
-    for (let seed = 1; seed <= SEEDS; seed++) {
-      try { runs[policy].push(await playOne(page, policy, seed)); }
-      catch (e) { errors.push(`${policy} seed ${seed}: ${e.message.split('\n')[0]}`); }
+    for (const mode of MODES) for (let seed = 1; seed <= SEEDS; seed++) {
+      try { RUNS[mode.id][policy].push(await playOne(page, policy, seed, mode)); }
+      catch (e) { errors.push(`${mode.id} ${policy} seed ${seed}: ${e.message.split('\n')[0]}`); }
     }
     await ctx.close();
   }));
   await browser.close();
 
-  const sum = Object.fromEntries(POLICIES.map(p => [p, summarise(runs[p])]));
+  const SUMS = Object.fromEntries(MODES.map(m => [m.id, Object.fromEntries(POLICIES.map(p => [p, summarise(RUNS[m.id][p])]))]));
+  const GM = MODES.find(m => m.oracle) || MODES[0], GATED = !!GM.oracle;   // v3.31.1: the gates live in the coaching mode only
+  const runs = RUNS[GM.id], sum = SUMS[GM.id];
   const pct = v => (v * 100).toFixed(1).padStart(5) + '%';
   const sg = (v, d = 1) => (v >= 0 ? '+' : '') + v.toFixed(d);
   const gates = [];
@@ -327,9 +362,31 @@ function summarise(runs) {
     fs.writeFileSync(LOG, rows.join('\n') + '\n');
     fs.writeFileSync(LOG.replace(/(\.csv)?$/, '.weeks.csv'), wrows.join('\n') + '\n');
   }
-  if (JSON_OUT) console.log(JSON.stringify({ seeds: SEEDS, weeks: WEEKS, baseline: BASELINE, summary: sum, gates, errors }, null, 1));
+  // v3.31.1 camp mode(s): a report, no gate — "who you picked" (mean hidden overall of the 15), W %, reference − random
+  const campModes = MODES.filter(m => !m.oracle);
+  const campRows = Object.fromEntries(campModes.map(m => { const x = SUMS[m.id];
+    return [m.id, { refMinusRandom: x.reference && x.random ? (x.reference.W - x.random.W) * 100 : null,
+      rows: Object.fromEntries(POLICIES.map(p => [p, { W: x[p].W * 100, W38: x[p].W38 * 100, ovr: x[p].camp?.ovr ?? null, reg: x[p].camp?.reg ?? null, nb: x[p].camp?.nb || null }])) }]; }));
+  // --posters: reference W % (league) per pair of places; no pair may beat another by more than 5 pp
+  const posterCheck = POSTERS && sum.reference ? (() => {
+    const w = Object.fromEntries(campModes.map(m => [m.posters, SUMS[m.id].reference.W * 100])), k = Object.keys(w);
+    const diff = Math.max(...k.map(a => Math.max(...k.map(b => w[a] - w[b]))));
+    return { w, diff, ok: diff <= 5 };
+  })() : null;
+  if (JSON_OUT) console.log(JSON.stringify({ seeds: SEEDS, weeks: WEEKS, baseline: BASELINE, modes: MODES.map(m => m.id), gateMode: GATED ? GM.id : null, summary: sum, summaries: SUMS, camp: campRows, posters: posterCheck, gates, errors }, null, 1));
   else {
-    console.log(`Policy harness${BASELINE ? ' (BASELINE = v3.20 behaviour)' : ''}${ORACLE ? ' (ORACLE registration: the 15 best by hidden overall)' : ''}${NOBONDS ? ' (NO BOND EFFECTS)' : ''}${NOTWINS ? ' (NO TWINS)' : ''}: ${SEEDS} seeds × ${WEEKS} league weeks per policy (+ the preseason, if the build has one), offers ${FORCE ? 'forced once' : 'not forced'}${OFFERS !== 1 ? ' ×' + OFFERS : ''}, ${FILE.split('/').slice(-2).join('/')}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+    for (const m of campModes) {   // v3.31.1
+      const c = campRows[m.id];
+      console.log(`CAMP mode${m.posters ? ' (posters ' + m.posters + ')' : ''} — each policy registers its own 15 (report only, no gate): W % · W wk3-8 · mean hidden overall of the 15 · registration day · newcomers per run (came / "yes" / "Saturday" → came / "no" / no room) · peak`);
+      for (const p of POLICIES) { const r = c.rows[p], nb = r.nb;
+        console.log(`${p.padEnd(10)} | ${r.W.toFixed(1).padStart(5)}% · ${r.W38.toFixed(1).padStart(5)}% · ${r.ovr == null ? '  —  ' : r.ovr.toFixed(2)} · ${r.reg == null ? '—' : r.reg.toFixed(1)} · ${nb ? `${nb.seen.toFixed(2)} / ${nb.yes.toFixed(2)} / ${nb.sat.toFixed(2)} → ${nb.came.toFixed(2)} / ${nb.no.toFixed(2)} / ${nb.full.toFixed(2)} · ${nb.peak.toFixed(1)}` : '—'}`); }
+      if (c.refMinusRandom != null) console.log(`reference − random (camp, W %): ${c.refMinusRandom >= 0 ? '+' : ''}${c.refMinusRandom.toFixed(1)} pp`);
+      console.log('');
+    }
+    if (posterCheck) console.log(`${posterCheck.ok ? 'OK  ' : 'FAIL'} --posters: reference W % ${Object.entries(posterCheck.w).map(([k, v]) => k + ' ' + v.toFixed(1)).join(' · ')} — the largest gap between two pairs ${posterCheck.diff.toFixed(1)} pp (≤ 5)\n`);
+    if (!GATED) console.log('(no coaching mode in this run: the gates below are reported, never fail)\n');
+    else if (campModes.length) console.log('COACHING mode (oracle registration: every policy gets the same 15 best by hidden overall) — the gates:');
+    console.log(`Policy harness${BASELINE ? ' (BASELINE = v3.20 behaviour)' : ''}${GM.oracle ? ' (ORACLE registration: the 15 best by hidden overall)' : ''}${NOBONDS ? ' (NO BOND EFFECTS)' : ''}${NOTWINS ? ' (NO TWINS)' : ''}: ${SEEDS} seeds × ${WEEKS} league weeks per policy (+ the preseason, if the build has one), offers ${FORCE ? 'forced once' : 'not forced'}${OFFERS !== 1 ? ' ×' + OFFERS : ''}, ${FILE.split('/').slice(-2).join('/')}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
     console.log('Policy     | W      D      L     | W wk3-8 D wk3-8 L wk3-8 | GF   GA   | ΔParents ΔSquad ΔBoard  ΣRep | ΔBudget | Trn/wk Attend | Cohesion');
     for (const p of POLICIES) { const x = sum[p];
       console.log(`${p.padEnd(10)} | ${pct(x.W)} ${pct(x.D)} ${pct(x.L)} | ${pct(x.W38)}  ${pct(x.D38)}  ${pct(x.L38)}  | ${x.gf.toFixed(2)} ${x.ga.toFixed(2)} | ${sg(x.dParents).padStart(8)} ${sg(x.dSquad).padStart(6)} ${sg(x.dBoard).padStart(6)} ${sg(x.dRep).padStart(6)} | ${sg(x.dBudget, 0).padStart(7)} | ${x.perWeek.toFixed(2).padStart(6)} ${x.attend ? pct(x.attend) : '    —'} | ${x.coh.toFixed(1)}`); }
@@ -360,6 +417,6 @@ function summarise(runs) {
     if (gates.some(g => g.warn)) console.log('greedy gates are warnings until money sinks; v3.27 clash gates are warnings until the bond dynamics are retuned');
     if (errors.length) console.log('\nErrors:\n' + errors.slice(0, 20).join('\n'));
   }
-  const fail = errors.length > 0 || (!BASELINE && !ORACLE && !NOBONDS && !NOTWINS && !BONDSET && !CLASHSET && gates.some(g => !g.ok && !g.warn));
+  const fail = errors.length > 0 || (posterCheck && !posterCheck.ok) || (GATED && !BASELINE && !NOBONDS && !NOTWINS && !BONDSET && !CLASHSET && gates.some(g => !g.ok && !g.warn));
   process.exit(fail ? 1 : 0);
 })();

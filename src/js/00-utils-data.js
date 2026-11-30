@@ -604,6 +604,7 @@ const TUTORIAL_HINTS = [
   { id: 'draft.15', screen: 'arrival', when: s => s.phase === 'arrival', after: ['draft.notes'], text: 'tut.draft.15', rule: 0, mode: 'newbie', prio: 3 },
   { id: 'camp.pencil', screen: 'campmatch', when: s => !!s.camp?.open, after: [], text: 'tut.camp.pencil', rule: 0, mode: 'newbie', prio: 1 },
   { id: 'camp.cut', screen: 'profile', when: s => !!s.camp?.open && s.camp.games.length >= 1, after: [], text: 'tut.camp.cut', rule: 3, mode: 'newbie', prio: 1 },
+  { id: 'camp.newbie', screen: 'locker', when: s => !!s.camp?.open && (s.camp.nb?.seen || []).some(x => x.id), after: [], text: 'tut.camp.newbie', rule: 0, mode: 'all', prio: 1 },   // v3.31.1
   { id: 'camp.register', screen: 'dashboard', when: s => !!s.camp?.open && s.squad.length >= CAMP.MIN && s.camp.games.length >= 1, after: [], text: 'tut.camp.register', rule: 0, mode: 'all', prio: 2 },
 ];
 /* v3.31 CAMP ("Лагерь") — recruitment through the preseason camp instead of the draft. Every number is a TEST value [П].
@@ -619,6 +620,13 @@ const CAMP = { ARRIVE: 16, LATE: 2, MIN: 12, MAX: 15, SWAPS: 3, PENCIL: 3, CARD_
   REACT: { ACCEPT_COMPOSURE: 12, ARGUE_PASSION: 14, ARGUE_DISC: 8 },
   POLICY_AFTER: 2 /* reference / greedy / overload register on the Monday after this many internal matches */,
   GEM: { LOUD_ROOM: [4, 6], QUIET_AGE: 13, QUIET_ROOM: [9, 10], QUIET_RAISE: 9 },
-  KNOCK_DAYS: 3, MIN_SIDE: 5 /* fewer kids a side (keeper included) → no internal match that day */ };
+  KNOCK_DAYS: 3, MIN_SIDE: 5 /* fewer kids a side (keeper included) → no internal match that day */,
+  /* v3.31.1 "Newcomers" (all [П]): word of mouth on the weekdays of camp weeks 1–2 (training days, ≤ 1 a day), never above PEAK in
+     the camp (MAX stays the registration cap); UNPICKED = share of newcomers from the place not chosen on the map; COME_SAT = "Come on
+     Saturday" → he turns up at the next internal match; MARKET_WRONG = the "About me" lie rate of a market kid (YARD.WRONG for the rest);
+     GK_PROVEN = (saves − goals against) per match in goal that makes him a proven keeper of the auto lineup (keeperTier);
+     YES_UNDER = the scripted coaches say "Yes" while the camp is smaller than this, then "Come on Saturday" (test/policy.js). */
+  PEAK: 22, NEWBIES: 3, NEWBIES_MARKET: 1, UNPICKED: 0.6, COME_SAT: 0.7, MARKET_WRONG: 0.1, GK_PROVEN: -1, YES_UNDER: 20,
+  NEWBIE_DAYS: [2, 13] /* days after the trial day: Mon 23 Aug – Fri 3 Sep */ };
 const UNLOCKS = [];   // v3.30: declared only — the full registry ({ id, when: s => bool }) comes in v3.33
 const COACH_FIRST = ['Mark', 'Steve', 'Paul', 'Gary', 'Neil', 'Ian', 'Andy', 'Martin', 'Simon', 'Graham', 'Colin', 'Keith', 'Alan', 'Rob', 'Phil', 'Tony'];

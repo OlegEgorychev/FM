@@ -6,7 +6,7 @@
    ========================================================= */
 class Tutorial {
   static SCREENS = { dashboard: '#win-dash > .statusbar', map: '#dm-view .statusbar', draft: '.dr-status',
-    arrival: '.arr-status', campmatch: '#campm-layer .statusbar', profile: '#pinfo-layer .statusbar' };   // v3.31: the camp screens
+    arrival: '.arr-status', campmatch: '#campm-layer .statusbar', profile: '#pinfo-layer .statusbar', locker: '#locker-room-view .statusbar' };   // v3.31: the camp screens (v3.31.1: + locker)
   constructor(ui) {
     this.ui = ui; this.cur = {}; this.timers = {};
     for (const screen of Object.keys(Tutorial.SCREENS)) {
@@ -71,6 +71,7 @@ class Tutorial {
     if (screen === 'draft') return !!ui.draft?.isOpen;
     if (screen === 'arrival') return !!ui.arrival?.isOpen;   // v3.31
     if (screen === 'campmatch') return !!ui.campMatch?.isOpen;
+    if (screen === 'locker') return !!ui.locker?.isOpen && !ui.events.view.isOpen;   // v3.31.1
     if (screen === 'profile') return !!ui.profile?.isOpen && !!ui.state.camp?.open && !!ui.state.player(ui.profile.id);
     return ui.view === 'dash' && !story?.isOpen && !ui.draft?.isOpen && !ui.arrival?.isOpen;
   }

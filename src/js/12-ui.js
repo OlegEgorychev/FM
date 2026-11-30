@@ -1024,6 +1024,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   autoSim({ policy = null } = {}) {
     const s = this.state;
     this.autoPolicy = POLICY.NAMES.includes(policy) ? policy : null;
+    s.campNewbieAuto = this.autoPolicy ? () => this.campNewbiePolicy() : null;   // v3.31.1: a newcomer on a training day without the locker window
     if (this.autoPolicy) { this.policyStep(); return; }
     if (s.phase === 'post' && s.afterPending) { s.afterAuto(); this.afterView.close(); }   // v3.20: loss → first remark + keep, draw → praise
     if (s.phase === 'post' && s.reviewPending) { s.reviewPick(0); this.reviewView.close(); }   // v3.19: auto mode takes the first card
@@ -1123,6 +1124,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   }
   /** v3.21 reference choices per window (null = the first enabled button). */
   static POLICY_PICK = {
+    'camp.newbie': (o, s) => (s.squad.length < CAMP.YES_UNDER ? 0 : 1),   // v3.31.1: "Yes" while the camp is < 20, then "Come on Saturday"
     kassa: o => o.findIndex(x => x.key === FINANCE.DEFAULT_LEVEL),
     word: o => { const out = o[0]?.out; return o.findIndex(x => x.key === (out === 'heavy' ? 'tough' : 'praise')); },   // result-appropriate line
     review: o => { const i = o.findIndex(x => x.confirmed); return i < 0 ? 0 : i; },   // a role his confirmed clues point to, else the first card
@@ -1540,14 +1542,13 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     const row = (p, starter) => {
       const e = Math.round(p.energy);
       const line = starter ? slots[s.lineup.indexOf(p.id)].line : null;
-      const oop = false;   // v3.0: no native positions
-      const sub = starter
-        ? `<small class="r-slot${oop ? ' warn' : ''}">${oop ? L.t('squad.oop', { l: L.line(line) }) : L.t('team.slot', { l: L.line(line) })}</small>`
-        : `<small class="r-slot">${L.t('team.onBench')}</small>`;
+      // v3.31.1: one line per kid (≈ 28 px, 22 without scrolling) — the "in XI: …" line only when his tag doesn't match the slot (⚠)
+      const off = starter && p.tag && NATURAL_LINE[p.tag] !== line;
+      const sub = off ? `<small class="r-slot warn">&#9888; ${L.t('team.slot', { l: L.line(line) })}</small>` : '';
       const sel = this.selected === p.id;
       const hint = this.swapClass(p);
       const out = !p.available;   // v2.2: injured / suspended → locked out of the XI
-      return `<div class="r-row ${starter ? 'starter' : 'bench'}${sel ? ' sel' : ''}${hint ? ' ' + hint : ''}${live ? ' locked' : ''}${out ? ' unavail' : ''}" data-id="${p.id}"
+      return `<div class="r-row ${starter ? 'starter' : 'bench'}${off ? ' two' : ''}${sel ? ' sel' : ''}${hint ? ' ' + hint : ''}${live ? ' locked' : ''}${out ? ' unavail' : ''}" data-id="${p.id}"
           role="option" tabindex="0" aria-selected="${sel}" draggable="${!live}"${hint === 'suggested-swap' || hint === 'maybe-swap' ? ` aria-description="${esc(L.t(hint === 'maybe-swap' ? 'team.maybeAria' : 'team.suggestedAria'))}"` : ''}>
         <span class="num">${p.number}</span>
         <span class="r-name"><span class="r-line"><span class="pos ${p.position || 'none'}" title="${esc(L.t(p.position ? 'team.posTitle' : 'team.posNone', { p: L.pos(p.position) }))}">${L.pos(p.position)}</span><b>${esc(L.name(p.name))}</b>${this.dutyBadges(p)}${this.statusBadge(p)}${this.clueBadge(p)}${this.infoBtn(p)}</span>${sub}</span>

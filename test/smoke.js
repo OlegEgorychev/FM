@@ -437,6 +437,72 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       });
       check('v3.31 gems (150 worlds): the loud one (the best current fit among free agents with growth room 4–6) and the quiet one (13 years old, room 9–10 — raised to 9 when the world has none) are always among the 18; no Math.random, the world order untouched',
         gm.ok === gm.n && gm.calls === 0, JSON.stringify(gm));
+      /* ---------- v3.31.1 NEWCOMERS: the keeper guarantee, the newcomers' place, the market's honesty (500 worlds) ---------- */
+      const nw = await cp.evaluate(() => {
+        const R = Math.random, mul = seed => { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+        const out = { worlds: 0, calls: 0, gk: { seeds: [], ok: 0, other: 0, otherSame: 0 }, nb: { draws: 0, unpicked: 0, twin: 0, dup: 0, stable: true, none: 0 },
+          lie: { mk: 0, mkWrong: 0, rest: 0, restWrong: 0, sameRest: true }, from: { ok: 0, n: 0 } };
+        const trueTop = p => Object.keys(YARD.TRAITS).map(k => ({ k, v: YARD.TRAITS[k](p) })).sort((a, b) => b.v - a.v || a.k.localeCompare(b.k)).filter(t => t.v >= YARD.SHOW).slice(0, YARD.MAX).map(t => t.k);
+        for (let seed = 1; seed <= 500; seed++) {
+          Math.random = mul(seed);
+          const world = GameState.buildWorld(new Set()), pool0 = shuffle(world.filter(p => p.teamId === 'free_agent')).slice(0, WORLD.DRAFT_POOL).map(p => p.id);
+          makeTwins(world, pool0);
+          let c = 0; Math.random = () => { c++; return 0.5; };
+          const places = seed % 3 === 0 ? ['garages', 'market'] : seed % 3 === 1 ? ['school', 'garages'] : ['market', 'school'];
+          const pool = GameState.posterPool(world, pool0, places), by = id => world.find(p => p.id === id);
+          const g = Object.assign(Object.create(GameState.prototype), { globalPlayers: world, draft: { pool }, poster: { places: [...places].sort() } });
+          const plan = g.campPlan(), old = g.campPlan({ guarantee: false });
+          // (a) keeper: no GK archetype among the old 16 → exactly 1 now, he replaced one kid who was neither a twin nor a gem; else the same plan
+          const gk16 = ids => ids.filter(id => by(id).archetype === 'GK').length, gems = [plan.gems.loud, plan.gems.quiet];
+          if (!gk16(old.arrive)) {
+            const gone = old.arrive.filter(id => !plan.arrive.includes(id)), came = plan.arrive.filter(id => !old.arrive.includes(id));
+            const k = by(plan.keeper);
+            if (gk16(plan.arrive) === 1 && gone.length === 1 && came.length === 1 && came[0] === plan.keeper && !by(gone[0]).twinId && !gems.includes(gone[0])
+              && gems.every(id => !id || [...plan.arrive, ...plan.late].includes(id)) && plan.late.join() === old.late.join() && k.archetype === 'GK' && !k.twinId) out.gk.ok++;
+            out.gk.seeds.push(seed);
+          } else { out.gk.other++; if (JSON.stringify({ ...old, keeper: null }) === JSON.stringify(plan)) out.gk.otherSame++; }
+          // (b) campFrom of the 18: one of the chosen places, the one with his highest poster factor
+          for (const id of [...plan.arrive, ...plan.late]) { const p = by(id), f = g.campFromOf(p, places); out.from.n++;
+            const top = Math.max(...places.map(x => GameState.posterWeight(p, [x]))); if (places.includes(f) && Math.abs(GameState.posterWeight(p, [f]) - top) < 1e-9) out.from.ok++; }
+          // (c) the newcomers: CAMP.NEWBIES (+1 with the market) draws — the place (60 % the unpicked one), never a twin / a camp kid; seeded
+          g.camp = { order: [...plan.arrive, ...plan.late], cut: [], nb: { seen: [], sat: [] } };
+          const un = POSTER.PLACES.map(x => x.id).find(x => !places.includes(x));
+          for (let k = 0; k < CAMP.NEWBIES + 1; k++) {
+            const d = g.campNewbieDraw(k), d2 = g.campNewbieDraw(k);
+            if (!d) { out.nb.none++; continue; }
+            if (JSON.stringify(d) !== JSON.stringify(d2)) out.nb.stable = false;
+            out.nb.draws++; if (d.from === un) out.nb.unpicked++;
+            if (by(d.id).twinId) out.nb.twin++;
+            if (g.camp.order.includes(d.id) || g.camp.nb.seen.some(x => x.id === d.id)) out.nb.dup++;
+            g.camp.nb.seen.push({ k, id: d.id });
+          }
+          // (d) the market's honesty: every free kid's notes as a market kid vs as anyone else (the same seeded stream per kid).
+          // The notes are seeded by the kid's id and the world ids repeat (g1…g100), so the kids are relabelled per world —
+          // 500 independent note streams test the rate itself, not the same 100 streams again.
+          for (const p0 of world.filter(q => q.teamId === 'free_agent')) {
+            const p = Object.assign(Object.create(Object.getPrototypeOf(p0)), p0, { id: 'w' + seed + '_' + p0.id });
+            const top = trueTop(p); if (!top.length) continue;
+            p.campFrom = 'market'; const nm = DraftView.notes(p);
+            p.campFrom = 'school'; const ns = DraftView.notes(p);
+            delete p.campFrom; const n0 = DraftView.notes(p);
+            if (JSON.stringify(ns) !== JSON.stringify(n0)) out.lie.sameRest = false;
+            out.lie.mk += top.length; out.lie.mkWrong += top.filter(k => !nm.includes(k)).length;
+            out.lie.rest += top.length; out.lie.restWrong += top.filter(k => !n0.includes(k)).length;
+          }
+          out.calls += c; out.worlds++;
+          Math.random = R;
+        }
+        out.gk.n = out.gk.seeds.length; out.gk.seeds = out.gk.seeds.slice(0, 5);
+        out.nb.share = out.nb.unpicked / Math.max(1, out.nb.draws);
+        out.lie.wrong = YARD.WRONG; out.lie.mkRate = out.lie.mkWrong / out.lie.mk; out.lie.restRate = out.lie.restWrong / out.lie.rest;
+        return out;
+      });
+      check('v3.31.1 keeper guarantee (500 worlds): with no GK archetype among the 16, the best free GK (Save composite, not a twin) takes the place of the last non-twin, non-gem kid at the desk — exactly 1 GK, twins / gems / latecomers kept; every other world\'s arrivals unchanged; 0 Math.random',
+        nw.gk.n >= 3 && nw.gk.ok === nw.gk.n && nw.gk.otherSame === nw.gk.other && nw.calls === 0, JSON.stringify(nw.gk));
+      check('v3.31.1 newcomers (500 worlds × 4 draws): ' + (nw.nb.share * 100).toFixed(1) + ' % from the place not chosen on the map (spec 60 %, 55–65 accepted), never a twin or a kid already in the camp / seen before, seeded (the same draw twice); campFrom of the 18 = his highest chosen factor',
+        nw.nb.share >= 0.55 && nw.nb.share <= 0.65 && nw.nb.twin === 0 && nw.nb.dup === 0 && nw.nb.stable && nw.nb.draws > 1900 && nw.from.ok === nw.from.n, JSON.stringify({ nb: nw.nb, from: nw.from }));
+      check('v3.31.1 market honesty (500 worlds): a market kid\'s "About me" is wrong ' + (nw.lie.mkRate * 100).toFixed(1) + ' % of traits (CAMP.MARKET_WRONG 10 %), anyone else ' + (nw.lie.restRate * 100).toFixed(1) + ' % (YARD.WRONG 20 %); a non-market kid\'s notes are exactly the same as before',
+        Math.abs(nw.lie.mkRate - CAMP.MARKET_WRONG) < 0.02 && Math.abs(nw.lie.restRate - nw.lie.wrong) < 0.02 && nw.lie.sameRest, JSON.stringify(nw.lie));
       // (3) the arrival → the split: two equal sides of our kids (8 + 8 with 16 here → 3 empty shirts each), keepers by "hands" (else the tallest)
       const sp0 = await cp.evaluate(() => {
         const s = YAM.game, ui = YAM.ui, m0 = window.__mr; ui.arrival.revealAll(); s.finishArrival(); const calls = window.__mr - m0;   // the state: 0 calls (the pitch preview below animates with its own randomness)
@@ -651,6 +717,130 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         return { n: keys.length, ru: keys.every(k => I18N.ru[k]), names: !/\{k\}а|\{b\}а|\{k\}у|\{b\}у/.test(keys.map(k => I18N.ru[k]).join(' ')), argue: I18N.ru['camp.react.argue'].includes('{b}') };
       });
       check('v3.31 texts: every camp line EN + RU (names stay nominative in Russian)', tx.n > 60 && tx.ru && tx.names && tx.argue, JSON.stringify(tx));
+      /* ---------- v3.31.1 NEWCOMERS in the game: weeks 1–2, training days, ≤ 1 a day, three answers, the Saturday, the peak ---------- */
+      await cfresh('?noboot&nointro&seed=23');
+      await campDay1(cp);
+      const nb1 = await cp.evaluate(() => {
+        const s = YAM.game, ui = YAM.ui, c = s.camp, nb = c.nb, out = { n: nb.n, days: nb.days.join(), log: [] };
+        const [a, b] = s.campNewbieWindow();
+        out.win = a === '2004-08-23' && b === '2004-09-03';
+        out.daysOk = nb.days.length === CAMP.NEWBIES && nb.days.every(d => d >= a && d <= b && [1, 2, 3, 4, 5].includes(new Date(d + 'T00:00:00Z').getUTCDay())) && new Set(nb.days).size === nb.days.length;
+        out.from = s.squad.every(p => ['school', 'garages'].includes(p.campFrom));
+        s.tut = GameState.freshTut('veteran');   // camp.newbie is an 'all' row
+        const ev0 = s.calendar.events.find(e => e.id === 'fr0'); if (ev0) ev0.done = true;
+        const plan = ['yes', 'sat', 'no'], seen = [];
+        for (let d = isoAdd(a, -1); d <= isoAdd(b, 1); d = isoAdd(d, 1)) {
+          s.calendar.date = d; s.today = null;
+          const wd = new Date(d + 'T00:00:00Z').getUTCDay();
+          if (wd === 6) {   // Saturday: the internal match's roll call — the "Come on Saturday" kid turns up with COME_SAT (seeded)
+            const ev = s.nextMatchEvent(), sat = [...nb.sat], n0 = s.squad.length;
+            if (ev?.date === d) s.runLocker(false, d);
+            for (const x of sat) out.sat = { id: x.id, want: seeded('newbie#sat#' + x.id + '#' + x.date)() < CAMP.COME_SAT, came: !!s.player(x.id), n: s.squad.length - n0, left: nb.sat.length,
+              diary: s.diary.some(e => e.date === d && e.key === (s.player(x.id) ? 'camp.nb.d.came' : 'camp.nb.d.nocame')) };
+            if (ev?.date === d) ev.done = true;
+            continue;
+          }
+          if (wd === 0) continue;
+          const m0 = window.__mr; s.runLocker(false, d); const lk0 = s.dayState().locker; out.matchDayNone = (out.matchDayNone ?? true) && !lk0.newbie;   // not a training → no newcomer
+          s.today = null;
+          const lk = s.runLocker(true, d), nbk = lk.newbie;
+          out.log.push(d + (nbk ? ':' + nbk.k : ''));
+          if (!nbk) continue;
+          seen.push(d);
+          const p = s.campNewbieToday(), ans = plan[nbk.k] || 'yes';
+          if (nbk.k === 0) {   // the first through the UI: the talk box, "On the touchline", no budget, his portrait, three buttons in order
+            ui.locker.render(); ui.locker.layer.hidden = false;
+            ui.campNewbieAsk(); ui.events.view.finishTyping();
+            const btns = [...document.querySelectorAll('#talk-choices .talk-btn')].map(x => x.querySelector('.tb-label').textContent);
+            out.ui = { open: !document.getElementById('talk-layer').hidden, strip: document.querySelector('.talk-strip > span').textContent === L.t('talk.strip.touch'),
+              budget: document.getElementById('talk-budget').textContent === '', face: !!document.querySelector('#talk-face svg'), name: document.getElementById('talk-name').textContent === L.name(p.name),
+              btns: btns.join('|') === ['camp.nb.yes', 'camp.nb.sat', 'camp.nb.no'].map(k => L.t(k)).join('|'),
+              text: document.getElementById('talk-text').textContent.includes(L.t('camp.nb.line.' + p.campFrom)) };
+            const num = Math.max(...s.squad.map(q => q.number)) + 1, m1 = window.__mr;
+            document.querySelector('#talk-choices .talk-btn').click();
+            out.yes = { calls: window.__mr - m1, in: !!s.player(p.id), num: p.number === num, yard: p.yardDone && Array.isArray(p.yardNotes), from: !!p.campFrom, arrived: c.arrived[p.id] === d,
+              order: c.order.includes(p.id), closed: document.getElementById('talk-layer').hidden, diary: s.diary.at(-1).key === 'camp.nb.d.yes', here: !lk.absent[p.id] };
+            ui.tutorial.refresh('locker');
+            out.tut = !document.getElementById('tut-locker').hidden && document.getElementById('tut-locker').textContent === L.t('tut.camp.newbie');
+            ui.locker.layer.hidden = true;
+          } else {
+            const m1 = window.__mr; s.campNewbieAnswer(ans); out['calls' + nbk.k] = window.__mr - m1;
+            out[ans] = { in: !!s.player(p.id), free: p.teamId === 'free_agent', diary: s.diary.at(-1).key, sat: nb.sat.some(x => x.id === p.id) };
+          }
+        }
+        out.seen = seen; out.perDay = new Set(seen).size === seen.length; out.inWin = seen.every(d => d >= a && d <= b);
+        out.total = nb.seen.length; out.after = seen.every((d, i) => d >= nb.days[i]);
+        return out;
+      });
+      check('v3.31.1 newcomers: 3 (no market) on seeded weekdays of camp weeks 1–2 (Mon 23 Aug – Fri 3 Sep), only on a training day (a match-day roll call never), ≤ 1 a day, never before his day; the 21 Aug kids carry campFrom',
+        nb1.win && nb1.daysOk && nb1.n === CAMP.NEWBIES && nb1.from && nb1.matchDayNone && nb1.perDay && nb1.inWin && nb1.after && nb1.total === CAMP.NEWBIES, JSON.stringify({ ...nb1, ui: undefined, yes: undefined }));
+      check('v3.31.1 newcomer dialogue: his portrait, "On the touchline" without the budget, "Coach, can I join you?" + his place\'s line, [ Yes, get changed ] / [ Come on Saturday ] / [ No, we\'re full ]; Yes → in the camp now (the next shirt number, yard clues, here today, a diary line, 0 Math.random); the camp.newbie margin note in the locker room',
+        !!nb1.ui && Object.values(nb1.ui).every(Boolean) && !!nb1.yes && nb1.yes.calls === 0 && Object.entries(nb1.yes).every(([k, v]) => k === 'calls' || v) && nb1.tut, JSON.stringify({ ui: nb1.ui, yes: nb1.yes, tut: nb1.tut }));
+      check('v3.31.1 "Come on Saturday" → he turns up at the next internal match with COME_SAT (seeded: ' + (nb1.sat?.want ? 'came' : 'stayed away') + '), else "never came" in the diary; "No, we\'re full" → a free agent, a diary line; 0 Math.random in the answers',
+        !!nb1.sat && nb1.sat.came === nb1.sat.want && nb1.sat.n === (nb1.sat.want ? 1 : 0) && nb1.sat.left === 0 && nb1.sat.diary && nb1.sat && nb1.no && nb1.no.free && nb1.no.diary === 'camp.nb.d.no' && nb1.calls1 === 0 && nb1.calls2 === 0, JSON.stringify({ sat: nb1.sat, no: nb1.no, satAns: nb1.sat }));
+      // the market: +1 newcomer; COME_SAT ≈ 70 % over 500 seeded rolls; the peak (no room → he doesn't come); none after the registration
+      const nb2 = await cp.evaluate(() => {
+        const s = YAM.game, c = s.camp, out = {};
+        const keep = s.poster; s.poster = { ...keep, places: ['market', 'school'] }; out.market = s.campNewbiePlan().n; s.poster = keep;
+        let k = 0; for (let i = 0; i < 500; i++) if (seeded('newbie#sat#k' + i + '#2004-08-24')() < CAMP.COME_SAT) k++; out.sat = k / 500;
+        const [a] = s.campNewbieWindow(); c.nb = { n: 4, days: [a, isoAdd(a, 1), isoAdd(a, 2), isoAdd(a, 3)], seen: [], sat: [] };
+        const free = s.globalPlayers.filter(p => p.teamId === 'free_agent' && !p.twinId);
+        while (s.squad.length < CAMP.PEAK) s.campJoin(free.shift(), a);
+        s.calendar.date = a; s.today = null; const lk = s.runLocker(true, a);
+        out.full = !lk.newbie && c.nb.seen.at(-1)?.ans === 'full' && s.squad.length === CAMP.PEAK;
+        s.campDrop(s.squad.at(-1), 'phone', 'kid');
+        s.calendar.date = isoAdd(a, 1); s.today = null; out.room = !!s.runLocker(true, s.calendar.date).newbie;
+        c.registered = { date: s.calendar.date, ids: [] };
+        s.calendar.date = isoAdd(a, 2); s.today = null; out.afterReg = !s.runLocker(true, s.calendar.date).newbie;
+        c.registered = null;
+        return out;
+      });
+      check('v3.31.1 newcomers: the market brings one more (4); "Come on Saturday" turns up ' + (nb2.sat * 100).toFixed(1) + ' % (COME_SAT 70 %, seeded); with ' + CAMP.PEAK + ' in the camp nobody comes, with a free place the next one does; none after the registration',
+        nb2.market === CAMP.NEWBIES + CAMP.NEWBIES_MARKET && Math.abs(nb2.sat - CAMP.COME_SAT) < 0.05 && nb2.full && nb2.room && nb2.afterReg, JSON.stringify(nb2));
+      // the camp of 22 on screen: the locker room (hard at 1440×900 and 1366×768) and Team in one line (hard at 1440×900, WARN at 1366×768), the bench of 11
+      const fit22 = async (root, sizes) => { const r = {}; for (const [w, h] of sizes) { await cp.setViewportSize({ width: w, height: h }); await cp.waitForTimeout(160);
+        r[w + 'x' + h] = await cp.evaluate(root => { const box = document.querySelector(root), out = []; for (const el of [box, ...box.querySelectorAll('*')]) { if (!el.getClientRects().length) continue;
+          const oy = getComputedStyle(el).overflowY; if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight + 2) out.push((el.id || el.className) + ' +' + (el.scrollHeight - el.clientHeight)); } return out; }, root); }
+        await cp.setViewportSize({ width: 1440, height: 860 }); return r; };
+      await cp.evaluate(() => { const s = YAM.game, ui = YAM.ui, free = s.globalPlayers.filter(p => p.teamId === 'free_agent' && !p.twinId); s.calendar.date = s.camp.nb.days[0]; s.today = null;
+        while (s.squad.length < CAMP.PEAK) s.campJoin(free.shift()); s.runLocker(true); ui.prepareMatch(); ui.renderAll(); ui.show('dash'); ui.locker.render(); ui.locker.layer.hidden = false; });
+      const lk22 = await cp.evaluate(() => ({ n: document.querySelectorAll('#lr-grid .lk').length, packed: document.getElementById('lr-grid').classList.contains('packed'), sq: YAM.game.squad.length }));
+      const lkFit = await fit22('#locker-room-view', [[1440, 900], [1366, 768]]);
+      if (SHOTS) await cp.screenshot({ path: path.join(__dirname, 'shots', '47-camp-locker-22.png') });
+      check('v3.31.1 locker room with 22 camp kids: 11 columns, two rows — no scrolling at 1440×900 and 1366×768 (hard)', lk22.n === CAMP.PEAK && lk22.sq === CAMP.PEAK && lk22.packed && Object.values(lkFit).every(x => !x.length), JSON.stringify({ lk22, lkFit }));
+      await cp.evaluate(() => { const s = YAM.game, ui = YAM.ui; ui.locker.layer.hidden = true; const p = s.player(s.lineup[3]); s.setPosTag(p.id, 'FWD'); ui.show('team'); ui.renderTeam(); });
+      const tm22 = await cp.evaluate(() => { const rows = [...document.querySelectorAll('#roster .r-row')], h = rows.filter(r => !r.classList.contains('two')).map(r => r.getBoundingClientRect().height);
+        return { rows: rows.length, h: Math.max(...h), two: rows.filter(r => r.classList.contains('two')).length, warn: !!document.querySelector('#roster .r-row.two .r-slot.warn'),
+          bench: rows.filter(r => r.classList.contains('bench')).length, scale: document.getElementById('screen').getBoundingClientRect().height / 900 }; });
+      const tmFit = await fit22('#win-team', [[1440, 900], [1366, 768]]);
+      if (SHOTS) await cp.screenshot({ path: path.join(__dirname, 'shots', '48-camp-team-22.png') });
+      if (tmFit['1366x768'].length) fitWarn.push(`team (22 camp kids) ${tmFit['1366x768'].join(', ')} at 1366x768`);
+      check('v3.31.1 Team with 22: one line per kid (≈ 28 px), the "in XI" line only for a tag that doesn\'t match his slot (⚠); 11 on the bench; no scrolling at 1440×900 (hard; 1366×768 → WARN)',
+        tm22.rows === CAMP.PEAK && tm22.h / tm22.scale <= 30 && tm22.two === 1 && tm22.warn && tm22.bench === CAMP.PEAK - 11 && !tmFit['1440x900'].length, JSON.stringify({ tm22, tmFit }));
+      // the cut in person: "On the touchline", no budget in the header
+      const ct = await cp.evaluate(() => { const s = YAM.game, ui = YAM.ui; ui.show('dash'); const p = s.squad.find(q => !s.campKeeperCand(q) && s.campHere(q.id));
+        if (!p) return { none: true };
+        ui.campCutDo(p.id, 'person'); ui.events.view.finishTyping();
+        const out = { open: !document.getElementById('talk-layer').hidden, strip: document.querySelector('.talk-strip > span').textContent === L.t('talk.strip.touch'), budget: document.getElementById('talk-budget').textContent === '' };
+        document.querySelector('#talk-choices .talk-btn').click(); return out; });
+      check('v3.31.1 the cut in person opens as "On the touchline", without the budget', ct.open && ct.strip && ct.budget, JSON.stringify(ct));
+      // keeperTier: tag GK → proven in goal ((saves − goals against) / match ≥ −1, internal or league) → "hands" → stood in goal → nothing
+      const kt = await cp.evaluate(() => { const s = YAM.game, [a, b, c, d] = s.squad.filter(p => !p.tag && p.position !== 'GK' && !s.inGoal(p.id).n).slice(0, 4);
+        a.yardNotes = ['hands']; for (const p of [b, c, d]) p.yardNotes = ['pace'];
+        s.camp.games.push({ date: '2004-08-28', score: [0, 0], pencil: [], late: null, rows: [{ id: b.id, gk: true, saves: 4, conceded: 3, rating: 6 }, { id: c.id, gk: true, saves: 0, conceded: 5, rating: 5 }] });
+        s.seasonStats[d.id] = { ...MatchEngine.blankStats(), apps: 2, kept: 2, saves: 5, conceded: 6 };
+        const t = [a, b, c, d].map(p => s.keeperTier(p)); const pick = s.keeperPick([a, c, b]); const e = s.squad.find(p => p.tag === 'GK'); s.camp.games.pop(); delete s.seasonStats[d.id];
+        return { t: t.join(), pick: pick === b, gk: e ? s.keeperTier(e) === 4 : true }; });
+      check('v3.31.1 keeperTier: a kid who kept goal in an internal match ((saves − goals against)/match ≥ −1) or the league now beats a "hands" note (which can be false); a bad day in goal stays below "hands"; tag GK first',
+        kt.t === '2,3,1,3' && kt.pick && kt.gk, JSON.stringify(kt));
+      // an old v3.31 save in the open camp: campFrom and the newcomer plan come lazily; the keeper guarantee is never applied after the fact
+      const os = await cp.evaluate(() => { const raw = JSON.parse(localStorage.getItem(GameState.KEY)); delete raw.camp.nb; delete raw.camp.start; delete raw.camp.keeper;
+        for (const p of [...(raw.squad || []), ...(raw.pool || [])]) if (p) delete p.campFrom;
+        const ids = (raw.squad || []).map(p => p.id).join(); localStorage.setItem(GameState.KEY, JSON.stringify(raw)); return { ids }; });
+      await cp.reload(); await cp.waitForFunction(() => window.YAM && window.YAM.ui);
+      const os2 = await cp.evaluate(() => { const s = YAM.game; return { ids: s.squad.map(p => p.id).join(), nb: !!s.camp.nb && Array.isArray(s.camp.nb.days), from: s.squad.every(p => !!p.campFrom), start: s.camp.start === '2004-08-21' }; });
+      check('v3.31.1 an old v3.31 save in the open camp: campFrom and the newcomer plan are added on load (newcomers can still come in weeks 1–2), the squad is untouched (no keeper guarantee after the fact)',
+        os2.ids === os.ids && os2.nb && os2.from && os2.start, JSON.stringify(os2));
       await cp.close();
     }
 

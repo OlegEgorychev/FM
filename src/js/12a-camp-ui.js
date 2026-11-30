@@ -146,17 +146,35 @@ Object.assign(UIController.prototype, {
     };
     if (how === 'person') {
       this.campTalk({ face, name: L.name(r.name), role: L.t('camp.chip'), text: L.t('camp.react.' + r.react, { b: L.name(r.other || '') }),
-        choices: [{ key: 'camp.react.ok', tone: 'neutral' }] }, after);
+        choices: [{ key: 'camp.react.ok', tone: 'neutral' }], strip: 'talk.strip.touch' }, after);   // v3.31.1: "On the touchline", no budget
       return;
     }
     const who = L.t('camp.call.who.' + r.who, { k: L.name(r.name) });
     this.modal.show({ title: L.t('camp.call.title'), icon: 'info', html: `<p class="call-who">${esc(who)}</p><p class="call-line">— ${esc(L.t('camp.call.' + r.line))}</p>`, buttons: [{ label: L.t('camp.call.hang'), primary: true, onClick: after }] });
   },
-  /** A one-line dialogue in the v3.17 talk box (the event engine is not involved). */
+  /** A one-line dialogue in the v3.17 talk box (the event engine is not involved). done(choice) after the click. */
   campTalk(d, done) {
     const view = this.events.view, eng = view.engine;
-    view.engine = { choose: () => { view.engine = eng; view.close(); done?.(); } };
+    view.engine = { choose: c => { view.engine = eng; view.close(); done?.(c); } };
     view.show(d);
+  },
+  /** v3.31.1 word of mouth: "Coach, can I join you?" in the locker room — his portrait, "On the touchline", no budget.
+      [ Yes, get changed ] / [ Come on Saturday ] / [ No, we're full ]. */
+  campNewbieAsk() {
+    const s = this.state, p = s.campNewbieToday();
+    if (!p || this.events.view.isOpen) return;
+    const from = p.campFrom || 'school', keys = ['yes', 'sat', 'no'];
+    const answer = c => { s.campNewbieAnswer(c?.ans || 'yes'); this.renderAll(); if (this.locker.isOpen) { this.locker.render(); this.locker.maybeRequest(300); } this.tutorial?.refresh('locker'); };
+    if (this.autoPolicy) { answer({ ans: this.campNewbiePolicy() }); return; }
+    this.campTalk({ face: p.portraitSvg, name: L.name(p.name), role: L.t('camp.nb.role', { p: L.t('camp.nb.place.' + from) }),
+      text: L.t('camp.nb.ask', { line: L.t('camp.nb.line.' + from) }), strip: 'talk.strip.touch',
+      choices: keys.map((k, i) => ({ key: 'camp.nb.' + k, ans: k, tone: ['green', 'gray', 'gray'][i] })) }, answer);
+  },
+  /** The scripted coaches: reference / greedy / overload / random "Yes" while the camp is < CAMP.YES_UNDER, then "Come on Saturday";
+      first / empty the first button. */
+  campNewbiePolicy() {
+    const keys = ['yes', 'sat', 'no'], i = this.policyPick('camp.newbie', keys.map(k => ({ key: k })));
+    return keys[i] || 'yes';
   },
   /** The registration button on the Dashboard / Team (≥ CAMP.MIN in the camp). */
   renderCampButtons() {

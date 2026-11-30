@@ -214,8 +214,21 @@ class GameState {
   playedLine(id, line) { return line === 'GK' ? this.keptGoal(id) : this.seasonStats?.[id]?.lines?.[line] || 0; }
   /** v3.28: what the coach can SEE that fits p for `line` (no hidden skills): GK — yard note "hands" or kept goal; else — played there. */
   fitsLine(p, line) { return (line === 'GK' && this.yardNotesOf(p).includes('hands')) || this.playedLine(p.id, line) > 0; }
-  /** 3 = tagged GK, 2 = yard note "hands" ("safe hands in goal"), 1 = has kept goal this season, 0 = nothing visible. */
-  keeperTier(p) { return p.position === 'GK' ? 3 : this.yardNotesOf(p).includes('hands') ? 2 : this.keptGoal(p.id) > 0 ? 1 : 0; }
+  /** v3.31.1: what he did in goal, as everyone saw it — internal matches of the camp + league matches finished in goal this season:
+      { n: matches in goal, net: (saves − goals against) per match | null }. */
+  inGoal(id) {
+    const rows = (this.camp?.games || []).flatMap(g => g.rows.filter(r => r.id === id && r.gk)), st = this.seasonStats?.[id], k = this.keptGoal(id);
+    const n = rows.length + k, sum = rows.reduce((a, r) => a + (r.saves || 0) - (r.conceded || 0), 0) + (k ? (st.saves || 0) - (st.conceded || 0) : 0);
+    return { n, net: n ? sum / n : null };
+  }
+  /** 4 = tagged GK, 3 = proven in goal (v3.31.1: (saves − goals against) per match ≥ CAMP.GK_PROVEN in internal / league matches),
+      2 = yard note "hands" ("safe hands in goal"), 1 = has stood in goal at all, 0 = nothing visible. A false "hands" note no longer
+      beats a kid who really kept goal. */
+  keeperTier(p) {
+    if (p.position === 'GK') return 4;
+    const g = this.inGoal(p.id);
+    return g.n && g.net >= CAMP.GK_PROVEN ? 3 : this.yardNotesOf(p).includes('hands') ? 2 : g.n ? 1 : 0;
+  }
   /** The best visible keeper among `cands` (their order breaks the last ties), or null → the caller's old rule. */
   keeperPick(cands, benchIds = null) {
     const c = cands.filter(p => p && this.keeperTier(p) > 0);
@@ -1076,6 +1089,7 @@ class GameState {
   runLocker(training = this.isOurTraining(this.calendar.date), date = this.calendar.date) {
     const d = this.dayState();
     if (d.locker) return d.locker;
+    if (!training && this.camp?.open) { const ev = this.nextMatchEvent(); if (ev?.date === date && this.campIntra(ev)) this.campSatArrive(date); }   // v3.31.1: "Come on Saturday"
     const absent = {}, k = training ? this.trainingIndex(date) : -1, we = this.worldEventOn(date), mult = training && we ? this.worldRow(we.id).effect.attendMult ?? 1 : 1;
     for (const p of this.squad) {
       let r = this.worldAway(p.id, date) || this.arrivalCheck(p);   // v3.14: away at a school / city event — before the other checks
@@ -1095,6 +1109,7 @@ class GameState {
     d.locker = { done: false, revealed: false, absent, checked: [], request: this.rollExcuse(absent, date), posRequest: this.rollPositionRequest(absent) };   // v3.6
     d.locker.capRequest = d.locker.request || d.locker.posRequest ? null : this.rollCaptainRequest(absent);   // v3.8: urgent kid requests come first
     if (training && this.bonds) d.locker.came = this.bondArrivals(date, this.squad.filter(p => !absent[p.id]));   // v3.25: "came in together again"
+    if (training && this.camp?.open) d.locker.newbie = this.campNewbieRoll(date);   // v3.31.1: word of mouth — "Coach, can I join?"
     this.save();
     return d.locker;
   }
@@ -1196,7 +1211,10 @@ class GameState {
   dayRoutine(date, training = this.isOurTraining(date), plan = this.planOf(date) || WEEK.DEFAULT_REGIME) {
     const skipped = [], improved = [], plateau = [], hurt = [], trained = [], R = REGIMES[plan] || REGIMES.match;
     let attended = 0;
-    if (training) { const lk = this.runLocker(true, date || this.calendar.date); lk.done = true; }   // auto-sim: arrivals are rolled without the view
+    if (training) {   // auto-sim: arrivals are rolled without the view
+      const lk = this.runLocker(true, date || this.calendar.date); lk.done = true;
+      if (lk.newbie && !lk.newbie.done) this.campNewbieAnswer(this.campNewbieAuto?.() || 'yes');   // v3.31.1: no locker window → the UI hook (policies) or "Yes"
+    }
     else this.clearDayStatus();
     const thisWeek = training && date && weekStartOf(date) === this.weekState().start;
     if (thisWeek) this.week.trainingsDone++;   // v3.13: Sunday review
@@ -1679,6 +1697,7 @@ class GameState {
       this.poster = d.poster && Array.isArray(d.poster.places) ? d.poster : null;
       this.intro = null;
       this.camp = d.camp && typeof d.camp === 'object' && Array.isArray(d.camp.games) && d.calendar?.start ? { news: [], cut: [], late: [], order: [], arrived: {}, gems: {}, ...d.camp } : null;   // v3.31 (in-season saves: none)
+      this.campEnsure();   // v3.31.1: a v3.31 camp save gets campFrom + the newcomer plan (no keeper guarantee after the fact)
       this.save();
       return true;
     } catch (e) { return false; }

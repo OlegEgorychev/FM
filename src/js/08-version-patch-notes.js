@@ -2,8 +2,24 @@
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.31.0.1';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.31.1';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.31.1', name: { en: 'Newcomers', ru: 'Новички' },
+    en: [
+      'Word of mouth: in camp weeks 1–2 a new kid may turn up in the locker room on a training day — "Coach, can I join you?" Yes (he joins now), "Come on Saturday" (he may come to the internal match) or "No, we\'re full". Most come from the place you didn\'t pick on the map. The camp tops out at 22.',
+      'The market has its own upside now: kids from the market embellish "About me" half as often, and the market brings one more newcomer.',
+      'The camp always has a real keeper among the first 16 at the desk — you still have to find him.',
+      'The auto lineup trusts a kid who actually kept goal (internal or league matches) more than a "safe hands" note.',
+      'Room for 22: compact locker room, one-line rows on the Team screen. Telling a kid "Don\'t come any more" to his face now happens "On the touchline".',
+    ],
+    ru: [
+      'Сарафанное радио: в 1–2-ю неделю лагеря на тренировке в раздевалке может появиться новенький — «Тренер, можно с вами?». Да (сразу в лагерь), «Приходи в субботу» (может прийти на внутренний матч) или «Нет, мест нет». Чаще всего приходят с места, которое ты не выбрал на карте. Пик лагеря — 22.',
+      'У рынка появилась своя выгода: дети с рынка вдвое реже приукрашивают «О себе», а рынок приводит на одного новичка больше.',
+      'Среди первых 16 у стола всегда есть настоящий вратарь — найти его всё равно придётся самому.',
+      'Автосостав больше доверяет тому, кто реально стоял в воротах (внутренние матчи и лига), чем заметке «надёжные руки».',
+      'Место на 22: компактная раздевалка, строки на экране «Команда» в одну линию. «Больше не приходи» в лицо теперь звучит «У кромки».',
+    ],
+  },
   { v: '3.31.0.1', name: { en: 'Camp hotfix', ru: 'Лагерь: хотфикс' },
     en: [
       'Internal match results: every column sorts again (side, minutes, passes, tackles and the rest sorted only by shirt number).',

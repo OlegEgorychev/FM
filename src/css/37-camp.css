@@ -135,3 +135,15 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
 .creg-list, .cg-row, .cg-head{ color: #111; }
 /* the camp windows sit just under the profile card: [i] / right-click from them opens PLAYER_INFO.EXE on top */
 .campm-layer, .campr-layer, .creg-layer{ z-index: calc(var(--z-info) - 1); }
+
+/* v3.31.1 "Newcomers": the camp of 22 — Team roster in one line (≈ 28 px; the "in XI" line only for a tag ≠ slot, ⚠),
+   the locker room in 11 columns from 19 kids (two rows), the tactics board's bench for 11 */
+#roster .r-row{ min-height: 28px; padding: 1px 8px; box-sizing: border-box; }
+#roster .r-row.two{ padding: 1px 8px 2px; }
+#roster .r-name{ justify-content: center; }
+#roster .r-line{ gap: 6px; line-height: 1.15; }
+#roster .r-row .energy{ height: 13px; } #roster .r-row .energy span{ line-height: 12px; }
+#roster .r-tags .tag{ padding: 0 4px; line-height: 1.2; }
+#roster .r-slot{ line-height: 1.1; }
+#roster .r-grp{ padding: 2px 10px; }
+.lr-grid.packed{ grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 5px; }

@@ -19,13 +19,14 @@ class DraftView {
   }
   get isOpen() { return !this.layer.hidden; }
   /** v3.12: what the coach noticed in the mud (keys of YARD.TRAITS, or ['quiet']) — current strengths only, never the
-      growth room; each note can be wrong (a random other trait). Seeded per kid, so it never changes on re-render / reload. */
+      growth room; each note can be wrong (a random other trait; v3.31.1: CAMP.MARKET_WRONG for a kid with campFrom 'market'). Seeded per kid, so it never changes on re-render / reload. */
   static notes(p) {
     const r = seeded('yard' + p.id), keys = Object.keys(YARD.TRAITS), out = [];
     const top = keys.map(k => ({ k, v: YARD.TRAITS[k](p) })).sort((a, b) => b.v - a.v || a.k.localeCompare(b.k)).filter(t => t.v >= YARD.SHOW).slice(0, YARD.MAX);
     for (const t of top) {
       let k = t.k;
-      if (r() < YARD.WRONG) { const other = keys.filter(x => x !== t.k && !out.includes(x)); k = other[Math.floor(r() * other.length)]; }
+      // v3.31.1: market kids embellish less (the same stream, only the threshold differs)
+      if (r() < (p.campFrom === 'market' ? CAMP.MARKET_WRONG : YARD.WRONG)) { const other = keys.filter(x => x !== t.k && !out.includes(x)); k = other[Math.floor(r() * other.length)]; }
       if (!out.includes(k)) out.push(k);
     }
     return out.length ? out : ['quiet'];

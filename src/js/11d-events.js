@@ -939,14 +939,16 @@ class DialogueView {
   }
   get isOpen() { return !this.layer.hidden; }
 
-  show({ face, name, role, text, choices }) {
+  show({ face, name, role, text, choices, strip = null }) {   // v3.31.1: strip = a title key for the top strip (no budget), e.g. "On the touchline"
     const s = this.ui.state;
     this.choices = choices;
     this.ui.modal.close(); this.ui.profile.close(); this.ui.debug?.close();
     this.layer.querySelector('#talk-face').innerHTML = face;
     this.layer.querySelector('#talk-name').textContent = name;
     this.layer.querySelector('#talk-role').textContent = role;
-    this.layer.querySelector('#talk-budget').innerHTML = L.t('talk.budget', { b: money(s.budget) });
+    const st = this.layer.querySelector('.talk-strip > span:first-child');
+    st.dataset.i18n = strip || 'talk.strip'; st.textContent = L.t(st.dataset.i18n);
+    this.layer.querySelector('#talk-budget').innerHTML = strip ? '' : L.t('talk.budget', { b: money(s.budget) });
     this.layer.querySelector('#talk-choices').innerHTML = choices.map((c, i) => {
       const noAp = !!c.ap && s.ap < c.ap;   // v3.16: [1 AP] options need the weekly wallet
       const broke = !!c.cost && !s.canAfford(c.cost), short = broke || !!c.blocked || noAp;   // v2.9: `blocked` = i18n key of a non-money reason

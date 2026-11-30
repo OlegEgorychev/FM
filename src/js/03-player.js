@@ -158,6 +158,7 @@ class Player {
     if (Number.isInteger(o.yard)) this.yard = o.yard;
     if (Number.isInteger(o.school)) this.school = o.school;
     if (typeof o.twinId === 'string') this.twinId = o.twinId;
+    if (['school', 'garages', 'market'].includes(o.campFrom)) this.campFrom = o.campFrom;   // v3.31.1: the map place he came to the camp from
     if (tags) {
       if (Array.isArray(o.praiseLog)) this.praiseLog = o.praiseLog.filter(d => typeof d === 'string');
       if (Array.isArray(o.bondNotes)) this.bondNotes = o.bondNotes.filter(n => n && typeof n.band === 'string' && typeof n.source === 'string');

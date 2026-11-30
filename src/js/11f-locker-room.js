@@ -55,6 +55,7 @@ class LockerRoom {
   get pendingRequest() {
     const lk = this.state.dayState().locker;
     if (!lk) return null;
+    if (lk.newbie && !lk.newbie.done && this.state.campNewbieToday()) return { id: 'newbie', r: lk.newbie };   // v3.31.1: "Coach, can I join?" first
     if (lk.request && !lk.request.done) return { id: 'excuse', r: lk.request };
     const pr = lk.posRequest;
     if (pr && !pr.done) {
@@ -80,10 +81,11 @@ class LockerRoom {
       const q = this.pendingRequest;
       if (!this.isOpen || !q || this.ui.events.active) return;
       this.ui.profile.close();
+      if (q.id === 'newbie') { this.ui.campNewbieAsk(); return; }   // v3.31.1: the camp's own talk (not an event)
       this.ui.events.fire(q.id, this.state.calendar.date, { cast: q.cast || { kid: q.r.pid } });
     }, delay);
   }
-  close() { this.layer.hidden = true; this.ui.renderDash(); }
+  close() { this.layer.hidden = true; this.ui.tutorial?.refresh('locker'); this.ui.renderDash(); }
 
   render(reveal = false) {
     const s = this.state, lk = s.dayState().locker;
@@ -92,6 +94,7 @@ class LockerRoom {
     const squad = [...s.squad].sort((a, b) => a.number - b.number);
     const present = squad.filter(p => !lk.absent[p.id]).length;
     this.grid.classList.toggle('many', squad.length >= CAMP.COMPACT_FROM);   // v3.31: the camp — compact lockers, 18 without scrolling
+    this.grid.classList.toggle('packed', squad.length > CAMP.ARRIVE + CAMP.LATE);   // v3.31.1: 19–22 → 11 columns, still two rows
     this.grid.innerHTML = squad.map((p, i) => {
       const why = lk.absent[p.id], checked = lk.checked.includes(p.id), delay = reveal ? `style="animation-delay:${i * 70}ms"` : '';
       const plate = `<div class="lk-plate"><span class="lk-no">${p.number}</span>${this.ui.infoBtn(p)}<span class="pos ${p.position || 'none'}">${L.pos(p.position)}</span></div>`;   // v2.7: [i] / right-click → profile
@@ -124,6 +127,7 @@ class LockerRoom {
     this.renderFees(match, squad, lk);   // v3.15
     document.getElementById('lr-proceed').innerHTML = L.t('lr.toPitch');   // v2.8: [ HEAD TO PITCH ]
     document.getElementById('lr-status').textContent = L.t(present < 11 ? 'lr.statusShort' : 'lr.status');
+    this.ui.tutorial?.refresh('locker');   // v3.31.1: camp.newbie
   }
 
   /** v3.15: the "Fees" panel on training days of the month (after the fee day): ✓ paid / ✗ owes / waived / ½, free [ Remind ]. */

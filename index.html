@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Youth Academy Manager v3.31.0.1</title>
+<title>Youth Academy Manager v3.31.1</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=PT+Sans:ital,wght@0,400;0,700;1,400&family=PT+Mono&display=swap" rel="stylesheet">
 <style>
@@ -2248,6 +2248,18 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
 .creg-list, .cg-row, .cg-head{ color: #111; }
 /* the camp windows sit just under the profile card: [i] / right-click from them opens PLAYER_INFO.EXE on top */
 .campm-layer, .campr-layer, .creg-layer{ z-index: calc(var(--z-info) - 1); }
+
+/* v3.31.1 "Newcomers": the camp of 22 — Team roster in one line (≈ 28 px; the "in XI" line only for a tag ≠ slot, ⚠),
+   the locker room in 11 columns from 19 kids (two rows), the tactics board's bench for 11 */
+#roster .r-row{ min-height: 28px; padding: 1px 8px; box-sizing: border-box; }
+#roster .r-row.two{ padding: 1px 8px 2px; }
+#roster .r-name{ justify-content: center; }
+#roster .r-line{ gap: 6px; line-height: 1.15; }
+#roster .r-row .energy{ height: 13px; } #roster .r-row .energy span{ line-height: 12px; }
+#roster .r-tags .tag{ padding: 0 4px; line-height: 1.2; }
+#roster .r-slot{ line-height: 1.1; }
+#roster .r-grp{ padding: 2px 10px; }
+.lr-grid.packed{ grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 5px; }
 /* =========================================================
    RESPONSIVE
    ========================================================= */
@@ -2762,7 +2774,7 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
       <div class="lr-grid" id="lr-grid"></div>
       <div class="lr-fees" id="lr-fees" hidden></div>
       <div class="lr-foot"><span class="lr-hint" data-i18n="lr.hint"></span><button class="btn go big" id="lr-proceed" type="button"></button></div>
-      <div class="statusbar"><span id="lr-status"></span></div>
+      <div class="statusbar"><span id="lr-status"></span><span class="tut-line" id="tut-locker" hidden></span></div>
     </section>
   </div>
 
@@ -3429,6 +3441,7 @@ const TUTORIAL_HINTS = [
   { id: 'draft.15', screen: 'arrival', when: s => s.phase === 'arrival', after: ['draft.notes'], text: 'tut.draft.15', rule: 0, mode: 'newbie', prio: 3 },
   { id: 'camp.pencil', screen: 'campmatch', when: s => !!s.camp?.open, after: [], text: 'tut.camp.pencil', rule: 0, mode: 'newbie', prio: 1 },
   { id: 'camp.cut', screen: 'profile', when: s => !!s.camp?.open && s.camp.games.length >= 1, after: [], text: 'tut.camp.cut', rule: 3, mode: 'newbie', prio: 1 },
+  { id: 'camp.newbie', screen: 'locker', when: s => !!s.camp?.open && (s.camp.nb?.seen || []).some(x => x.id), after: [], text: 'tut.camp.newbie', rule: 0, mode: 'all', prio: 1 },   // v3.31.1
   { id: 'camp.register', screen: 'dashboard', when: s => !!s.camp?.open && s.squad.length >= CAMP.MIN && s.camp.games.length >= 1, after: [], text: 'tut.camp.register', rule: 0, mode: 'all', prio: 2 },
 ];
 /* v3.31 CAMP ("Лагерь") — recruitment through the preseason camp instead of the draft. Every number is a TEST value [П].
@@ -3444,7 +3457,14 @@ const CAMP = { ARRIVE: 16, LATE: 2, MIN: 12, MAX: 15, SWAPS: 3, PENCIL: 3, CARD_
   REACT: { ACCEPT_COMPOSURE: 12, ARGUE_PASSION: 14, ARGUE_DISC: 8 },
   POLICY_AFTER: 2 /* reference / greedy / overload register on the Monday after this many internal matches */,
   GEM: { LOUD_ROOM: [4, 6], QUIET_AGE: 13, QUIET_ROOM: [9, 10], QUIET_RAISE: 9 },
-  KNOCK_DAYS: 3, MIN_SIDE: 5 /* fewer kids a side (keeper included) → no internal match that day */ };
+  KNOCK_DAYS: 3, MIN_SIDE: 5 /* fewer kids a side (keeper included) → no internal match that day */,
+  /* v3.31.1 "Newcomers" (all [П]): word of mouth on the weekdays of camp weeks 1–2 (training days, ≤ 1 a day), never above PEAK in
+     the camp (MAX stays the registration cap); UNPICKED = share of newcomers from the place not chosen on the map; COME_SAT = "Come on
+     Saturday" → he turns up at the next internal match; MARKET_WRONG = the "About me" lie rate of a market kid (YARD.WRONG for the rest);
+     GK_PROVEN = (saves − goals against) per match in goal that makes him a proven keeper of the auto lineup (keeperTier);
+     YES_UNDER = the scripted coaches say "Yes" while the camp is smaller than this, then "Come on Saturday" (test/policy.js). */
+  PEAK: 22, NEWBIES: 3, NEWBIES_MARKET: 1, UNPICKED: 0.6, COME_SAT: 0.7, MARKET_WRONG: 0.1, GK_PROVEN: -1, YES_UNDER: 20,
+  NEWBIE_DAYS: [2, 13] /* days after the trial day: Mon 23 Aug – Fri 3 Sep */ };
 const UNLOCKS = [];   // v3.30: declared only — the full registry ({ id, when: s => bool }) comes in v3.33
 const COACH_FIRST = ['Mark', 'Steve', 'Paul', 'Gary', 'Neil', 'Ian', 'Andy', 'Martin', 'Simon', 'Graham', 'Colin', 'Keith', 'Alan', 'Rob', 'Phil', 'Tony'];
 /* =========================================================
@@ -5841,6 +5861,17 @@ Object.assign(I18N.en, {
   'tut.camp.pencil': 'I can\'t watch them all. Watch the ones who caught your eye.',
   'tut.camp.cut': 'You can say "don\'t come" to his face or on the phone. Those are different conversations.',
   'tut.camp.register': 'I can register the team early — then the real games start earlier.',
+  // v3.31.1 "Newcomers": word of mouth in camp weeks 1–2
+  'tut.camp.newbie': 'Word got round. Places are running out — decide who else you take.',
+  'talk.strip.touch': 'On the touchline', 'camp.nb.role': 'new kid · {p}',
+  'camp.nb.place.school': 'from the school', 'camp.nb.place.garages': 'from the garages', 'camp.nb.place.market': 'from the market',
+  'camp.nb.ask': 'Coach, can I join you? {line}',
+  'camp.nb.line.school': 'At school they told us you\'re taking kids.', 'camp.nb.line.garages': 'The lads by the garages say there\'s football here now.',
+  'camp.nb.line.market': 'My mum heard about the trial at the market.',
+  'camp.nb.yes': 'Yes, get changed', 'camp.nb.sat': 'Come on Saturday', 'camp.nb.no': 'No, we\'re full',
+  'camp.nb.d.yes': '{k} joined the camp — word of mouth.', 'camp.nb.d.sat': 'Told {k} to come on Saturday.',
+  'camp.nb.d.no': 'Turned {k} away: we\'re running out of places.', 'camp.nb.d.came': '{k} came on Saturday — he\'s in the camp now.',
+  'camp.nb.d.nocame': '{k} never came on Saturday.',
   'camp.arr.title': 'Trial day', 'camp.arr.prompt': 'They come to the desk one by one. Everyone who came is in the camp.',
   'camp.arr.about': 'About me', 'camp.arr.count': 'At the desk: {n} / {t}', 'camp.arr.go': '[ ON THE PITCH ]',
   'camp.arr.ready': 'Everyone is here. Two more promised to come later.', 'camp.arr.skip': 'Click — everyone at once.',
@@ -5903,6 +5934,17 @@ Object.assign(I18N.ru, {
   'tut.camp.pencil': 'За всеми не уследишь. Смотри на тех, кто зацепил.',
   'tut.camp.cut': 'Сказать «не приходи» можно в лицо или по телефону. Это разные разговоры.',
   'tut.camp.register': 'Заявку можно подать раньше — тогда раньше начнутся настоящие игры.',
+  // v3.31.1 «Новички»: сарафанное радио в 1–2-ю неделю лагеря
+  'tut.camp.newbie': 'Слух разошёлся. Мест всё меньше — решай, кого ещё берёшь.',
+  'talk.strip.touch': 'У кромки', 'camp.nb.role': 'новенький · {p}',
+  'camp.nb.place.school': 'из школы', 'camp.nb.place.garages': 'от гаражей', 'camp.nb.place.market': 'с рынка',
+  'camp.nb.ask': 'Тренер, можно с вами? {line}',
+  'camp.nb.line.school': 'Нам в школе сказали, что вы набираете.', 'camp.nb.line.garages': 'Пацаны у гаражей говорят, тут теперь играют.',
+  'camp.nb.line.market': 'Мамка на рынке слышала про просмотр.',
+  'camp.nb.yes': 'Да, переодевайся', 'camp.nb.sat': 'Приходи в субботу', 'camp.nb.no': 'Нет, мест нет',
+  'camp.nb.d.yes': '{k}: новенький, сразу в лагерь.', 'camp.nb.d.sat': '{k}: позвал прийти в субботу.',
+  'camp.nb.d.no': '{k}: отказал — места заканчиваются.', 'camp.nb.d.came': '{k} пришёл в субботу — теперь в лагере.',
+  'camp.nb.d.nocame': '{k} так и не пришёл в субботу.',
   'camp.arr.title': 'Просмотр', 'camp.arr.prompt': 'Подходят к столу по одному. Все, кто пришёл, — в лагере.',
   'camp.arr.about': 'О себе', 'camp.arr.count': 'У стола: {n} / {t}', 'camp.arr.go': '[ НА ПОЛЕ ]',
   'camp.arr.ready': 'Все здесь. Ещё двое обещали подойти позже.', 'camp.arr.skip': 'Клик — все сразу.',
@@ -6300,6 +6342,7 @@ class Player {
     if (Number.isInteger(o.yard)) this.yard = o.yard;
     if (Number.isInteger(o.school)) this.school = o.school;
     if (typeof o.twinId === 'string') this.twinId = o.twinId;
+    if (['school', 'garages', 'market'].includes(o.campFrom)) this.campFrom = o.campFrom;   // v3.31.1: the map place he came to the camp from
     if (tags) {
       if (Array.isArray(o.praiseLog)) this.praiseLog = o.praiseLog.filter(d => typeof d === 'string');
       if (Array.isArray(o.bondNotes)) this.bondNotes = o.bondNotes.filter(n => n && typeof n.band === 'string' && typeof n.source === 'string');
@@ -7014,8 +7057,21 @@ class GameState {
   playedLine(id, line) { return line === 'GK' ? this.keptGoal(id) : this.seasonStats?.[id]?.lines?.[line] || 0; }
   /** v3.28: what the coach can SEE that fits p for `line` (no hidden skills): GK — yard note "hands" or kept goal; else — played there. */
   fitsLine(p, line) { return (line === 'GK' && this.yardNotesOf(p).includes('hands')) || this.playedLine(p.id, line) > 0; }
-  /** 3 = tagged GK, 2 = yard note "hands" ("safe hands in goal"), 1 = has kept goal this season, 0 = nothing visible. */
-  keeperTier(p) { return p.position === 'GK' ? 3 : this.yardNotesOf(p).includes('hands') ? 2 : this.keptGoal(p.id) > 0 ? 1 : 0; }
+  /** v3.31.1: what he did in goal, as everyone saw it — internal matches of the camp + league matches finished in goal this season:
+      { n: matches in goal, net: (saves − goals against) per match | null }. */
+  inGoal(id) {
+    const rows = (this.camp?.games || []).flatMap(g => g.rows.filter(r => r.id === id && r.gk)), st = this.seasonStats?.[id], k = this.keptGoal(id);
+    const n = rows.length + k, sum = rows.reduce((a, r) => a + (r.saves || 0) - (r.conceded || 0), 0) + (k ? (st.saves || 0) - (st.conceded || 0) : 0);
+    return { n, net: n ? sum / n : null };
+  }
+  /** 4 = tagged GK, 3 = proven in goal (v3.31.1: (saves − goals against) per match ≥ CAMP.GK_PROVEN in internal / league matches),
+      2 = yard note "hands" ("safe hands in goal"), 1 = has stood in goal at all, 0 = nothing visible. A false "hands" note no longer
+      beats a kid who really kept goal. */
+  keeperTier(p) {
+    if (p.position === 'GK') return 4;
+    const g = this.inGoal(p.id);
+    return g.n && g.net >= CAMP.GK_PROVEN ? 3 : this.yardNotesOf(p).includes('hands') ? 2 : g.n ? 1 : 0;
+  }
   /** The best visible keeper among `cands` (their order breaks the last ties), or null → the caller's old rule. */
   keeperPick(cands, benchIds = null) {
     const c = cands.filter(p => p && this.keeperTier(p) > 0);
@@ -7876,6 +7932,7 @@ class GameState {
   runLocker(training = this.isOurTraining(this.calendar.date), date = this.calendar.date) {
     const d = this.dayState();
     if (d.locker) return d.locker;
+    if (!training && this.camp?.open) { const ev = this.nextMatchEvent(); if (ev?.date === date && this.campIntra(ev)) this.campSatArrive(date); }   // v3.31.1: "Come on Saturday"
     const absent = {}, k = training ? this.trainingIndex(date) : -1, we = this.worldEventOn(date), mult = training && we ? this.worldRow(we.id).effect.attendMult ?? 1 : 1;
     for (const p of this.squad) {
       let r = this.worldAway(p.id, date) || this.arrivalCheck(p);   // v3.14: away at a school / city event — before the other checks
@@ -7895,6 +7952,7 @@ class GameState {
     d.locker = { done: false, revealed: false, absent, checked: [], request: this.rollExcuse(absent, date), posRequest: this.rollPositionRequest(absent) };   // v3.6
     d.locker.capRequest = d.locker.request || d.locker.posRequest ? null : this.rollCaptainRequest(absent);   // v3.8: urgent kid requests come first
     if (training && this.bonds) d.locker.came = this.bondArrivals(date, this.squad.filter(p => !absent[p.id]));   // v3.25: "came in together again"
+    if (training && this.camp?.open) d.locker.newbie = this.campNewbieRoll(date);   // v3.31.1: word of mouth — "Coach, can I join?"
     this.save();
     return d.locker;
   }
@@ -7996,7 +8054,10 @@ class GameState {
   dayRoutine(date, training = this.isOurTraining(date), plan = this.planOf(date) || WEEK.DEFAULT_REGIME) {
     const skipped = [], improved = [], plateau = [], hurt = [], trained = [], R = REGIMES[plan] || REGIMES.match;
     let attended = 0;
-    if (training) { const lk = this.runLocker(true, date || this.calendar.date); lk.done = true; }   // auto-sim: arrivals are rolled without the view
+    if (training) {   // auto-sim: arrivals are rolled without the view
+      const lk = this.runLocker(true, date || this.calendar.date); lk.done = true;
+      if (lk.newbie && !lk.newbie.done) this.campNewbieAnswer(this.campNewbieAuto?.() || 'yes');   // v3.31.1: no locker window → the UI hook (policies) or "Yes"
+    }
     else this.clearDayStatus();
     const thisWeek = training && date && weekStartOf(date) === this.weekState().start;
     if (thisWeek) this.week.trainingsDone++;   // v3.13: Sunday review
@@ -8479,6 +8540,7 @@ class GameState {
       this.poster = d.poster && Array.isArray(d.poster.places) ? d.poster : null;
       this.intro = null;
       this.camp = d.camp && typeof d.camp === 'object' && Array.isArray(d.camp.games) && d.calendar?.start ? { news: [], cut: [], late: [], order: [], arrived: {}, gems: {}, ...d.camp } : null;   // v3.31 (in-season saves: none)
+      this.campEnsure();   // v3.31.1: a v3.31 camp save gets campFrom + the newcomer plan (no keeper guarantee after the fact)
       this.save();
       return true;
     } catch (e) { return false; }
@@ -9453,6 +9515,13 @@ Object.assign(GameState.prototype, ClashMixin);
 GameState.PRE_SQUAD = ['intro', 'wait', 'draft', 'arrival'];   // v3.31: 'arrival' = the trial-day desk (the camp); 'draft' = a v3.30 save only
 /** ?nointro (or window.YAM_SKIP_INTRO): tests skip NEW_COACH, the intro, the notebook and the map → straight to the trial-day draft. */
 GameState.skipIntro = () => typeof window !== 'undefined' && (!!window.YAM_SKIP_INTRO || /[?&]nointro\b/.test(window.location?.search || ''));
+/** v3.31.1 test hook: ?nointro&posters=SG|SM|GM → the two places of the map (else null = the default school + garages). */
+GameState.testPosters = () => {
+  const m = typeof window !== 'undefined' && /[?&]posters=([SGM]{2})\b/.exec(window.location?.search || '');
+  if (!m) return null;
+  const p = [...new Set([...m[1]].map(c => ({ S: 'school', G: 'garages', M: 'market' })[c]))];
+  return p.length === POSTER.PICK ? p : null;
+};
 GameState.freshTut = (mode = 'newbie') => ({ mode: mode === 'veteran' ? 'veteran' : 'newbie', seen: {}, rules: {}, unlocked: [], log: [] });
 /** Old saves and test games: every hint counts as seen (`legacy` also covers hint rows added by later versions). */
 GameState.legacyTut = () => ({ mode: 'veteran', seen: Object.fromEntries(TUTORIAL_HINTS.map(h => [h.id, 'legacy'])), rules: {}, unlocked: [], log: [], legacy: true });
@@ -9537,7 +9606,7 @@ const StoryMixin = {
   skipToTrial() {
     this.coach = { first: 'Test', last: 'Coach' };
     this.tut = GameState.legacyTut();
-    this.applyPoster(['school', 'garages']);
+    this.applyPoster(GameState.testPosters() || ['school', 'garages']);   // v3.31.1: ?posters=SM (test/policy.js --posters) — S school, G garages, M market
     this.calendar.date = this.calendar.trial;
     this.intro = null;
     this.enterArrival();
@@ -9575,8 +9644,9 @@ const CampMixin = {
   /* ---------- the trial day ---------- */
   /** Who comes on 21 Aug: { arrive: [CAMP.ARRIVE ids in desk order], late: [CAMP.LATE ids], gems: { loud, quiet }, raised }.
       The poster pool's own seeded order; a twin of pair 1 who came brings his brother (the last non-twin stays at home);
-      the latecomers from the rest of the pool (seeded 'camp#' + world, no twins); then the two gems (see DESIGN.md "Camp"). */
-  campPlan() {
+      the latecomers from the rest of the pool (seeded 'camp#' + world, no twins); then the two gems (see DESIGN.md "Camp");
+      v3.31.1: then the keeper guarantee (no GK archetype among the 16 → the best free GK by the Save composite). */
+  campPlan({ guarantee = true } = {}) {   // guarantee: false = the v3.31 plan (smoke: the other worlds' arrivals are unchanged)
     const w = this.globalPlayers, byId = id => w.find(p => p.id === id), pool = [...(this.draft?.pool || [])];
     const twin = id => !!byId(id)?.twinId;
     const arrive = pool.slice(0, CAMP.ARRIVE);
@@ -9608,7 +9678,15 @@ const CampMixin = {
       if (quiet) raised = quiet.id;
     }
     if (quiet) place(quiet.id, loud ? [loud.id] : []);
-    return { arrive: all.slice(0, arrive.length), late: all.slice(arrive.length), gems: { loud: loud?.id || null, quiet: quiet?.id || null }, raised };
+    // v3.31.1 the keeper guarantee: no GK archetype among the 16 → the free agent with the GK archetype and the best Save composite
+    // (not a twin, not already among the 18) takes the place of the last non-twin, non-gem kid at the desk. His "About me" is untouched.
+    let keeper = null;
+    const gems = [loud?.id, quiet?.id].filter(Boolean);
+    if (guarantee && !all.slice(0, arrive.length).some(id => byId(id)?.archetype === 'GK')) {
+      const gk = free.filter(p => p.archetype === 'GK' && !all.includes(p.id)).sort((a, b) => b.rating('Save') - a.rating('Save') || (a.id < b.id ? -1 : 1))[0];
+      for (let i = arrive.length - 1; gk && i >= 0; i--) if (!twin(all[i]) && !gems.includes(all[i])) { all[i] = gk.id; keeper = gk.id; break; }
+    }
+    return { arrive: all.slice(0, arrive.length), late: all.slice(arrive.length), gems: { loud: loud?.id || null, quiet: quiet?.id || null }, raised, keeper };
   },
   /** The wait is over / ?nointro: phase 'arrival', the plan is drawn once and saved with the draft (a reload shows the same kids). */
   enterArrival() {
@@ -9619,6 +9697,16 @@ const CampMixin = {
       const q = this.draft.camp.raised && this.globalPlayers.find(p => p.id === this.draft.camp.raised);
       if (q) q.psych.potential = Math.max(q.psych.potential, CAMP.GEM.QUIET_RAISE);
     }
+    for (const id of [...this.draft.camp.arrive, ...this.draft.camp.late]) {   // v3.31.1: before the desk shows "About me" (the market lies less)
+      const p = this.globalPlayers.find(x => x.id === id);
+      if (p && !p.campFrom) p.campFrom = this.campFromOf(p);
+    }
+  },
+  /** v3.31.1: the place a 21 Aug kid came from — the chosen place with his highest poster factor (a tie → seeded). */
+  campFromOf(p, places = this.poster?.places || ['school', 'garages']) {
+    const f = { school: GameState.posterWeight(p, ['school']), garages: GameState.posterWeight(p, ['garages']), market: GameState.posterWeight(p, ['market']) };
+    const set = [...places].sort(), top = Math.max(...set.map(k => f[k])), best = set.filter(k => Math.abs(f[k] - top) < 1e-9);
+    return best.length > 1 ? best[Math.floor(seeded('campfrom#' + p.id)() * best.length)] : best[0];
   },
   /** The arrival kids in desk order (Player objects). */
   campArrivals() { const c = this.draft?.camp; return c ? c.arrive.map(id => this.globalPlayers.find(p => p.id === id)).filter(Boolean) : []; },
@@ -9634,7 +9722,8 @@ const CampMixin = {
     this.initBonds(date);
     this.draftBondNotes(date);
     this.camp = { open: true, arrived: Object.fromEntries(plan.arrive.map(id => [id, date])), order: [...plan.arrive, ...plan.late], late: [...plan.late],
-      lateDone: null, cut: [], registered: null, deadline: isoAdd(this.leagueStartDate(), -1), games: [], news: [], gems: { ...plan.gems } };
+      lateDone: null, cut: [], registered: null, deadline: isoAdd(this.leagueStartDate(), -1), games: [], news: [], gems: { ...plan.gems }, start: date, keeper: plan.keeper || null };
+    this.camp.nb = this.campNewbiePlan();   // v3.31.1 word of mouth
     this.draft = null;
     if (!this.calendar.events.some(e => e.id === 'fr0')) {   // the trial day's internal match (the calendar stays sorted by date)
       this.calendar.events.push({ id: 'fr0', type: 'friendly', fr: 0, opp: null, date, done: false, intra: true });
@@ -9662,17 +9751,107 @@ const CampMixin = {
       this.squad.push(p); c.arrived[id] = date; out.push(p);
       this.addYardClues(p, date);
     }
-    if (out.length) {   // their yard / school / twin links (the same seeded table; nothing else changed on the trial day)
-      const keep = this.bonds || {};
-      this.initBonds(date);
-      const fresh = this.bonds;
-      this.bonds = keep;
-      for (const [k, e] of Object.entries(fresh)) if (!keep[k] && k.split('|').some(id => c.late.includes(id))) keep[k] = e;
-    }
+    if (out.length) this.campBondsFor(c.late, date);   // their yard / school / twin links (the same seeded table; nothing else changed on the trial day)
     c.lateDone = { date, mode };
     this.addDiary({ date, key: mode === 'play' ? 'camp.late.play' : 'camp.late.watch', vars: { s: { list: out.map(p => ({ pid: p.id })) } }, cls: 'ev' });
     this.save();
     return out;
+  },
+
+  /** The starting bonds of kids who joined late (latecomers, v3.31.1 newcomers): the v3.25 seeded table, only their pairs are added. */
+  campBondsFor(ids, date) {
+    const keep = this.bonds || {};
+    this.initBonds(date);
+    const fresh = this.bonds;
+    this.bonds = keep;
+    for (const [k, e] of Object.entries(fresh)) if (!keep[k] && k.split('|').some(id => ids.includes(id))) keep[k] = e;
+  },
+
+  /* ---------- v3.31.1 word of mouth: newcomers in weeks 1–2 ---------- */
+  /** Lazy upgrades of a v3.31 camp save: campFrom of every camp kid, the newcomer plan (only if weeks 1–2 are still on). */
+  campEnsure() {
+    const c = this.camp;
+    if (!c?.open) return;
+    for (const p of this.squad) if (!p.campFrom) p.campFrom = this.campFromOf(p);
+    c.start ||= Object.values(c.arrived || {}).sort()[0] || this.calendar.date;
+    if (!c.nb) c.nb = this.campNewbiePlan();
+  },
+  /** The weekdays of camp weeks 1–2 (Mon 23 Aug – Fri 3 Sep for the 21 Aug trial day). */
+  campNewbieWindow(c = this.camp) { return [isoAdd(c.start, CAMP.NEWBIE_DAYS[0]), isoAdd(c.start, CAMP.NEWBIE_DAYS[1])]; },
+  /** How many newcomers and on which days (seeded('newbie#' + world), distinct weekdays, sorted). */
+  campNewbiePlan(c = this.camp) {
+    const [a, b] = this.campNewbieWindow(c), days = [];
+    for (let d = a; d <= b; d = isoAdd(d, 1)) { const w = new Date(d + 'T00:00:00Z').getUTCDay(); if (w >= 1 && w <= 5) days.push(d); }
+    const n = CAMP.NEWBIES + ((this.poster?.places || []).includes('market') ? CAMP.NEWBIES_MARKET : 0), r = seeded('newbie#' + GameState.worldSeedOf(this.globalPlayers)), pick = [];
+    while (pick.length < n && days.length) pick.push(days.splice(Math.floor(r() * days.length), 1)[0]);
+    return { n, days: pick.sort(), seen: [], sat: [] };
+  },
+  /** The k-th newcomer: the place (CAMP.UNPICKED → the place not chosen on the map, else one of the chosen), then a free agent weighted
+      by that place's poster factor. Never a twin, a kid who was here (cut, left, refused) or one already in the camp. → { id, from } | null */
+  campNewbieDraw(k) {
+    const c = this.camp, r = seeded('newbie#' + GameState.worldSeedOf(this.globalPlayers) + '#' + k);
+    const picked = [...(this.poster?.places || ['school', 'garages'])].sort(), un = POSTER.PLACES.map(x => x.id).filter(x => !picked.includes(x));
+    const x = r(), from = un.length && x < CAMP.UNPICKED ? un[Math.floor(r() * un.length)] : picked[Math.floor(r() * picked.length)];
+    const was = new Set([...(c.order || []), ...c.cut.map(x => x.id), ...c.nb.seen.map(x => x.id), ...c.nb.sat.map(x => x.id)]);
+    const cand = this.globalPlayers.filter(p => p.teamId === 'free_agent' && !p.twinId && !was.has(p.id)).map(p => ({ p, w: GameState.posterWeight(p, [from]) }));
+    if (!cand.length) return null;
+    let y = r() * cand.reduce((a, q) => a + q.w, 0), i = 0;
+    while (i < cand.length - 1 && (y -= cand[i].w) > 0) i++;
+    return { id: cand[i].p.id, from };
+  },
+  /** Training day roll call: a newcomer who is due (his day has come, ≤ 1 a day, weeks 1–2, before the registration) turns up in the
+      locker room → lk.newbie = { id, k, done }. No room (PEAK, the "Saturday" kids counted) → he doesn't come. */
+  campNewbieRoll(date) {
+    const c = this.camp;
+    if (!c?.open || c.registered || !c.nb) return null;
+    const nb = c.nb, [a, b] = this.campNewbieWindow(c);
+    if (date < a || date > b || nb.seen.some(x => x.date === date) || nb.seen.length >= nb.days.filter(d => d <= date).length) return null;
+    const k = nb.seen.length;
+    if (this.squad.length + nb.sat.length >= CAMP.PEAK) { nb.seen.push({ k, id: null, date, ans: 'full' }); return null; }
+    const d = this.campNewbieDraw(k);
+    if (!d) { nb.seen.push({ k, id: null, date, ans: 'none' }); return null; }
+    const p = this.globalPlayers.find(x => x.id === d.id);
+    p.campFrom = d.from;
+    nb.seen.push({ k, id: d.id, date, ans: null, from: d.from });
+    return { id: d.id, k, done: false };
+  },
+  /** Today's newcomer in the locker room (Player) or null. */
+  campNewbieToday() {
+    const n = this.today?.locker?.newbie;
+    return n && !n.done ? this.globalPlayers.find(p => p.id === n.id) || null : null;
+  },
+  /** He joins the camp now: the next shirt number, his yard notes → clues, his bonds; today he is here. */
+  campJoin(p, date = this.calendar.date) {
+    const c = this.camp;
+    p.teamId = 'player_team'; p.number = Math.max(0, ...this.squad.map(q => q.number)) + 1; p.tag = null; p.energy = 100; p.refreshPortrait();
+    this.squad.push(p); c.arrived[p.id] = date; if (!c.order.includes(p.id)) c.order.push(p.id);
+    this.addYardClues(p, date);
+    this.campBondsFor([p.id], date);
+  },
+  /** "Yes, get changed" (yes) / "Come on Saturday" (sat) / "No, we're full" (no). */
+  campNewbieAnswer(ans) {
+    const lk = this.today?.locker, n = lk?.newbie, p = this.campNewbieToday();
+    if (!p || !['yes', 'sat', 'no'].includes(ans)) return false;
+    const date = this.calendar.date, e = this.camp.nb.seen.find(x => x.id === p.id);
+    n.done = true; if (e) e.ans = ans;
+    if (ans === 'yes') { this.campJoin(p, date); this.addDiary({ date, key: 'camp.nb.d.yes', vars: { k: { pid: p.id } }, cls: 'ev' }); }
+    else if (ans === 'sat') { this.camp.nb.sat.push({ id: p.id, date }); this.addDiary({ date, key: 'camp.nb.d.sat', vars: { k: { name: p.name } }, cls: 'ev' }); }
+    else this.addDiary({ date, key: 'camp.nb.d.no', vars: { k: { name: p.name } }, cls: 'ev' });
+    this.save();
+    return true;
+  },
+  /** The internal match's roll call: the "Come on Saturday" kids turn up with CAMP.COME_SAT (seeded) — the rest never come. */
+  campSatArrive(date) {
+    const nb = this.camp?.nb;
+    if (!nb?.sat.length) return;
+    for (const x of nb.sat) {
+      const p = this.globalPlayers.find(q => q.id === x.id);
+      const ok = p && p.teamId === 'free_agent' && this.squad.length < CAMP.PEAK && seeded('newbie#sat#' + x.id + '#' + x.date)() < CAMP.COME_SAT;
+      const e = nb.seen.find(y => y.id === x.id);
+      if (ok) { this.campJoin(p, date); if (e) e.came = date; this.addDiary({ date, key: 'camp.nb.d.came', vars: { k: { pid: p.id } }, cls: 'ev' }); }
+      else { if (e) e.came = false; if (p) this.addDiary({ date, key: 'camp.nb.d.nocame', vars: { k: { name: p.name } }, cls: 'ev' }); }
+    }
+    nb.sat = [];
   },
 
   /* ---------- internal matches ---------- */
@@ -9917,6 +10096,8 @@ const CampMixin = {
     for (const p of leave) for (const q of this.campFriends(p)) if (keep.has(q.id)) sad.add(q);
     for (const p of leave) this.campDrop(p, 'reg', null);
     for (const q of sad) q.dyn.morale = clamp(q.dyn.morale + CAMP.REG_MORALE, 0, 100);
+    for (const x of this.camp.nb?.sat || []) { const p = this.globalPlayers.find(q => q.id === x.id); if (p) this.addDiary({ date, key: 'camp.nb.d.nocame', vars: { k: { name: p.name } }, cls: 'ev' }); }   // v3.31.1
+    if (this.camp.nb) this.camp.nb.sat = [];
     this.camp.registered = { date, ids: [...keep] };
     this.camp.open = false;
     this.camp.news = [];
@@ -10834,8 +11015,24 @@ class RadarView {
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.31.0.1';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.31.1';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.31.1', name: { en: 'Newcomers', ru: 'Новички' },
+    en: [
+      'Word of mouth: in camp weeks 1–2 a new kid may turn up in the locker room on a training day — "Coach, can I join you?" Yes (he joins now), "Come on Saturday" (he may come to the internal match) or "No, we\'re full". Most come from the place you didn\'t pick on the map. The camp tops out at 22.',
+      'The market has its own upside now: kids from the market embellish "About me" half as often, and the market brings one more newcomer.',
+      'The camp always has a real keeper among the first 16 at the desk — you still have to find him.',
+      'The auto lineup trusts a kid who actually kept goal (internal or league matches) more than a "safe hands" note.',
+      'Room for 22: compact locker room, one-line rows on the Team screen. Telling a kid "Don\'t come any more" to his face now happens "On the touchline".',
+    ],
+    ru: [
+      'Сарафанное радио: в 1–2-ю неделю лагеря на тренировке в раздевалке может появиться новенький — «Тренер, можно с вами?». Да (сразу в лагерь), «Приходи в субботу» (может прийти на внутренний матч) или «Нет, мест нет». Чаще всего приходят с места, которое ты не выбрал на карте. Пик лагеря — 22.',
+      'У рынка появилась своя выгода: дети с рынка вдвое реже приукрашивают «О себе», а рынок приводит на одного новичка больше.',
+      'Среди первых 16 у стола всегда есть настоящий вратарь — найти его всё равно придётся самому.',
+      'Автосостав больше доверяет тому, кто реально стоял в воротах (внутренние матчи и лига), чем заметке «надёжные руки».',
+      'Место на 22: компактная раздевалка, строки на экране «Команда» в одну линию. «Больше не приходи» в лицо теперь звучит «У кромки».',
+    ],
+  },
   { v: '3.31.0.1', name: { en: 'Camp hotfix', ru: 'Лагерь: хотфикс' },
     en: [
       'Internal match results: every column sorts again (side, minutes, passes, tackles and the rest sorted only by shirt number).',
@@ -13859,14 +14056,16 @@ class DialogueView {
   }
   get isOpen() { return !this.layer.hidden; }
 
-  show({ face, name, role, text, choices }) {
+  show({ face, name, role, text, choices, strip = null }) {   // v3.31.1: strip = a title key for the top strip (no budget), e.g. "On the touchline"
     const s = this.ui.state;
     this.choices = choices;
     this.ui.modal.close(); this.ui.profile.close(); this.ui.debug?.close();
     this.layer.querySelector('#talk-face').innerHTML = face;
     this.layer.querySelector('#talk-name').textContent = name;
     this.layer.querySelector('#talk-role').textContent = role;
-    this.layer.querySelector('#talk-budget').innerHTML = L.t('talk.budget', { b: money(s.budget) });
+    const st = this.layer.querySelector('.talk-strip > span:first-child');
+    st.dataset.i18n = strip || 'talk.strip'; st.textContent = L.t(st.dataset.i18n);
+    this.layer.querySelector('#talk-budget').innerHTML = strip ? '' : L.t('talk.budget', { b: money(s.budget) });
     this.layer.querySelector('#talk-choices').innerHTML = choices.map((c, i) => {
       const noAp = !!c.ap && s.ap < c.ap;   // v3.16: [1 AP] options need the weekly wallet
       const broke = !!c.cost && !s.canAfford(c.cost), short = broke || !!c.blocked || noAp;   // v2.9: `blocked` = i18n key of a non-money reason
@@ -14097,6 +14296,7 @@ class LockerRoom {
   get pendingRequest() {
     const lk = this.state.dayState().locker;
     if (!lk) return null;
+    if (lk.newbie && !lk.newbie.done && this.state.campNewbieToday()) return { id: 'newbie', r: lk.newbie };   // v3.31.1: "Coach, can I join?" first
     if (lk.request && !lk.request.done) return { id: 'excuse', r: lk.request };
     const pr = lk.posRequest;
     if (pr && !pr.done) {
@@ -14122,10 +14322,11 @@ class LockerRoom {
       const q = this.pendingRequest;
       if (!this.isOpen || !q || this.ui.events.active) return;
       this.ui.profile.close();
+      if (q.id === 'newbie') { this.ui.campNewbieAsk(); return; }   // v3.31.1: the camp's own talk (not an event)
       this.ui.events.fire(q.id, this.state.calendar.date, { cast: q.cast || { kid: q.r.pid } });
     }, delay);
   }
-  close() { this.layer.hidden = true; this.ui.renderDash(); }
+  close() { this.layer.hidden = true; this.ui.tutorial?.refresh('locker'); this.ui.renderDash(); }
 
   render(reveal = false) {
     const s = this.state, lk = s.dayState().locker;
@@ -14134,6 +14335,7 @@ class LockerRoom {
     const squad = [...s.squad].sort((a, b) => a.number - b.number);
     const present = squad.filter(p => !lk.absent[p.id]).length;
     this.grid.classList.toggle('many', squad.length >= CAMP.COMPACT_FROM);   // v3.31: the camp — compact lockers, 18 without scrolling
+    this.grid.classList.toggle('packed', squad.length > CAMP.ARRIVE + CAMP.LATE);   // v3.31.1: 19–22 → 11 columns, still two rows
     this.grid.innerHTML = squad.map((p, i) => {
       const why = lk.absent[p.id], checked = lk.checked.includes(p.id), delay = reveal ? `style="animation-delay:${i * 70}ms"` : '';
       const plate = `<div class="lk-plate"><span class="lk-no">${p.number}</span>${this.ui.infoBtn(p)}<span class="pos ${p.position || 'none'}">${L.pos(p.position)}</span></div>`;   // v2.7: [i] / right-click → profile
@@ -14166,6 +14368,7 @@ class LockerRoom {
     this.renderFees(match, squad, lk);   // v3.15
     document.getElementById('lr-proceed').innerHTML = L.t('lr.toPitch');   // v2.8: [ HEAD TO PITCH ]
     document.getElementById('lr-status').textContent = L.t(present < 11 ? 'lr.statusShort' : 'lr.status');
+    this.ui.tutorial?.refresh('locker');   // v3.31.1: camp.newbie
   }
 
   /** v3.15: the "Fees" panel on training days of the month (after the fee day): ✓ paid / ✗ owes / waived / ½, free [ Remind ]. */
@@ -14435,13 +14638,14 @@ class DraftView {
   }
   get isOpen() { return !this.layer.hidden; }
   /** v3.12: what the coach noticed in the mud (keys of YARD.TRAITS, or ['quiet']) — current strengths only, never the
-      growth room; each note can be wrong (a random other trait). Seeded per kid, so it never changes on re-render / reload. */
+      growth room; each note can be wrong (a random other trait; v3.31.1: CAMP.MARKET_WRONG for a kid with campFrom 'market'). Seeded per kid, so it never changes on re-render / reload. */
   static notes(p) {
     const r = seeded('yard' + p.id), keys = Object.keys(YARD.TRAITS), out = [];
     const top = keys.map(k => ({ k, v: YARD.TRAITS[k](p) })).sort((a, b) => b.v - a.v || a.k.localeCompare(b.k)).filter(t => t.v >= YARD.SHOW).slice(0, YARD.MAX);
     for (const t of top) {
       let k = t.k;
-      if (r() < YARD.WRONG) { const other = keys.filter(x => x !== t.k && !out.includes(x)); k = other[Math.floor(r() * other.length)]; }
+      // v3.31.1: market kids embellish less (the same stream, only the threshold differs)
+      if (r() < (p.campFrom === 'market' ? CAMP.MARKET_WRONG : YARD.WRONG)) { const other = keys.filter(x => x !== t.k && !out.includes(x)); k = other[Math.floor(r() * other.length)]; }
       if (!out.includes(k)) out.push(k);
     }
     return out.length ? out : ['quiet'];
@@ -15465,7 +15669,7 @@ class StoryFlow {
    ========================================================= */
 class Tutorial {
   static SCREENS = { dashboard: '#win-dash > .statusbar', map: '#dm-view .statusbar', draft: '.dr-status',
-    arrival: '.arr-status', campmatch: '#campm-layer .statusbar', profile: '#pinfo-layer .statusbar' };   // v3.31: the camp screens
+    arrival: '.arr-status', campmatch: '#campm-layer .statusbar', profile: '#pinfo-layer .statusbar', locker: '#locker-room-view .statusbar' };   // v3.31: the camp screens (v3.31.1: + locker)
   constructor(ui) {
     this.ui = ui; this.cur = {}; this.timers = {};
     for (const screen of Object.keys(Tutorial.SCREENS)) {
@@ -15530,6 +15734,7 @@ class Tutorial {
     if (screen === 'draft') return !!ui.draft?.isOpen;
     if (screen === 'arrival') return !!ui.arrival?.isOpen;   // v3.31
     if (screen === 'campmatch') return !!ui.campMatch?.isOpen;
+    if (screen === 'locker') return !!ui.locker?.isOpen && !ui.events.view.isOpen;   // v3.31.1
     if (screen === 'profile') return !!ui.profile?.isOpen && !!ui.state.camp?.open && !!ui.state.player(ui.profile.id);
     return ui.view === 'dash' && !story?.isOpen && !ui.draft?.isOpen && !ui.arrival?.isOpen;
   }
@@ -16859,6 +17064,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   autoSim({ policy = null } = {}) {
     const s = this.state;
     this.autoPolicy = POLICY.NAMES.includes(policy) ? policy : null;
+    s.campNewbieAuto = this.autoPolicy ? () => this.campNewbiePolicy() : null;   // v3.31.1: a newcomer on a training day without the locker window
     if (this.autoPolicy) { this.policyStep(); return; }
     if (s.phase === 'post' && s.afterPending) { s.afterAuto(); this.afterView.close(); }   // v3.20: loss → first remark + keep, draw → praise
     if (s.phase === 'post' && s.reviewPending) { s.reviewPick(0); this.reviewView.close(); }   // v3.19: auto mode takes the first card
@@ -16958,6 +17164,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
   }
   /** v3.21 reference choices per window (null = the first enabled button). */
   static POLICY_PICK = {
+    'camp.newbie': (o, s) => (s.squad.length < CAMP.YES_UNDER ? 0 : 1),   // v3.31.1: "Yes" while the camp is < 20, then "Come on Saturday"
     kassa: o => o.findIndex(x => x.key === FINANCE.DEFAULT_LEVEL),
     word: o => { const out = o[0]?.out; return o.findIndex(x => x.key === (out === 'heavy' ? 'tough' : 'praise')); },   // result-appropriate line
     review: o => { const i = o.findIndex(x => x.confirmed); return i < 0 ? 0 : i; },   // a role his confirmed clues point to, else the first card
@@ -17375,14 +17582,13 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     const row = (p, starter) => {
       const e = Math.round(p.energy);
       const line = starter ? slots[s.lineup.indexOf(p.id)].line : null;
-      const oop = false;   // v3.0: no native positions
-      const sub = starter
-        ? `<small class="r-slot${oop ? ' warn' : ''}">${oop ? L.t('squad.oop', { l: L.line(line) }) : L.t('team.slot', { l: L.line(line) })}</small>`
-        : `<small class="r-slot">${L.t('team.onBench')}</small>`;
+      // v3.31.1: one line per kid (≈ 28 px, 22 without scrolling) — the "in XI: …" line only when his tag doesn't match the slot (⚠)
+      const off = starter && p.tag && NATURAL_LINE[p.tag] !== line;
+      const sub = off ? `<small class="r-slot warn">&#9888; ${L.t('team.slot', { l: L.line(line) })}</small>` : '';
       const sel = this.selected === p.id;
       const hint = this.swapClass(p);
       const out = !p.available;   // v2.2: injured / suspended → locked out of the XI
-      return `<div class="r-row ${starter ? 'starter' : 'bench'}${sel ? ' sel' : ''}${hint ? ' ' + hint : ''}${live ? ' locked' : ''}${out ? ' unavail' : ''}" data-id="${p.id}"
+      return `<div class="r-row ${starter ? 'starter' : 'bench'}${off ? ' two' : ''}${sel ? ' sel' : ''}${hint ? ' ' + hint : ''}${live ? ' locked' : ''}${out ? ' unavail' : ''}" data-id="${p.id}"
           role="option" tabindex="0" aria-selected="${sel}" draggable="${!live}"${hint === 'suggested-swap' || hint === 'maybe-swap' ? ` aria-description="${esc(L.t(hint === 'maybe-swap' ? 'team.maybeAria' : 'team.suggestedAria'))}"` : ''}>
         <span class="num">${p.number}</span>
         <span class="r-name"><span class="r-line"><span class="pos ${p.position || 'none'}" title="${esc(L.t(p.position ? 'team.posTitle' : 'team.posNone', { p: L.pos(p.position) }))}">${L.pos(p.position)}</span><b>${esc(L.name(p.name))}</b>${this.dutyBadges(p)}${this.statusBadge(p)}${this.clueBadge(p)}${this.infoBtn(p)}</span>${sub}</span>
@@ -18189,17 +18395,35 @@ Object.assign(UIController.prototype, {
     };
     if (how === 'person') {
       this.campTalk({ face, name: L.name(r.name), role: L.t('camp.chip'), text: L.t('camp.react.' + r.react, { b: L.name(r.other || '') }),
-        choices: [{ key: 'camp.react.ok', tone: 'neutral' }] }, after);
+        choices: [{ key: 'camp.react.ok', tone: 'neutral' }], strip: 'talk.strip.touch' }, after);   // v3.31.1: "On the touchline", no budget
       return;
     }
     const who = L.t('camp.call.who.' + r.who, { k: L.name(r.name) });
     this.modal.show({ title: L.t('camp.call.title'), icon: 'info', html: `<p class="call-who">${esc(who)}</p><p class="call-line">— ${esc(L.t('camp.call.' + r.line))}</p>`, buttons: [{ label: L.t('camp.call.hang'), primary: true, onClick: after }] });
   },
-  /** A one-line dialogue in the v3.17 talk box (the event engine is not involved). */
+  /** A one-line dialogue in the v3.17 talk box (the event engine is not involved). done(choice) after the click. */
   campTalk(d, done) {
     const view = this.events.view, eng = view.engine;
-    view.engine = { choose: () => { view.engine = eng; view.close(); done?.(); } };
+    view.engine = { choose: c => { view.engine = eng; view.close(); done?.(c); } };
     view.show(d);
+  },
+  /** v3.31.1 word of mouth: "Coach, can I join you?" in the locker room — his portrait, "On the touchline", no budget.
+      [ Yes, get changed ] / [ Come on Saturday ] / [ No, we're full ]. */
+  campNewbieAsk() {
+    const s = this.state, p = s.campNewbieToday();
+    if (!p || this.events.view.isOpen) return;
+    const from = p.campFrom || 'school', keys = ['yes', 'sat', 'no'];
+    const answer = c => { s.campNewbieAnswer(c?.ans || 'yes'); this.renderAll(); if (this.locker.isOpen) { this.locker.render(); this.locker.maybeRequest(300); } this.tutorial?.refresh('locker'); };
+    if (this.autoPolicy) { answer({ ans: this.campNewbiePolicy() }); return; }
+    this.campTalk({ face: p.portraitSvg, name: L.name(p.name), role: L.t('camp.nb.role', { p: L.t('camp.nb.place.' + from) }),
+      text: L.t('camp.nb.ask', { line: L.t('camp.nb.line.' + from) }), strip: 'talk.strip.touch',
+      choices: keys.map((k, i) => ({ key: 'camp.nb.' + k, ans: k, tone: ['green', 'gray', 'gray'][i] })) }, answer);
+  },
+  /** The scripted coaches: reference / greedy / overload / random "Yes" while the camp is < CAMP.YES_UNDER, then "Come on Saturday";
+      first / empty the first button. */
+  campNewbiePolicy() {
+    const keys = ['yes', 'sat', 'no'], i = this.policyPick('camp.newbie', keys.map(k => ({ key: k })));
+    return keys[i] || 'yes';
   },
   /** The registration button on the Dashboard / Team (≥ CAMP.MIN in the camp). */
   renderCampButtons() {
