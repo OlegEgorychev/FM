@@ -2,8 +2,18 @@
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.31.1';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.31.1.1';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.31.1.1', name: { en: 'Empty shirts', ru: 'Пустые футболки' },
+    en: [
+      'Trial day: latecomers who were told to watch can still come on at half-time — click the kid, then an empty shirt (either team). It doesn\'t use a swap.',
+      '"Let them play" now puts the latecomers into empty shirts first; only with no empty shirt left do they replace the most tired kid.',
+    ],
+    ru: [
+      'День просмотра: опоздавших, которым сказали «пусть посмотрят», можно выпустить в перерыве — клик по ребёнку, потом по пустой футболке (любой команды). Перестановку это не тратит.',
+      '«Выпустить» теперь сначала ставит опоздавших в пустые футболки; самого уставшего они заменяют, только если пустых футболок нет.',
+    ],
+  },
   { v: '3.31.1', name: { en: 'Newcomers', ru: 'Новички' },
     en: [
       'Word of mouth: in camp weeks 1–2 a new kid may turn up in the locker room on a training day — "Coach, can I join you?" Yes (he joins now), "Come on Saturday" (he may come to the internal match) or "No, we\'re full". Most come from the place you didn\'t pick on the map. The camp tops out at 22.',

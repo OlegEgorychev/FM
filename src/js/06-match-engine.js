@@ -505,6 +505,29 @@ class MatchEngine {
     return null;
   }
   /** v3.31 internal match, half-time: two kids on the pitch change places (between the sides or inside one) — not a substitution. */
+  /** v3.31.1 internal match: a kid who hasn't played yet pulls on an empty shirt (a ghost slot) — not a substitution:
+      nobody leaves the pitch, MAX_SUBS untouched; his minutes count from now (subs list, like a substitute). */
+  fillShirt(sideIdx, idx, inP) {
+    if (!this.intra || this.finished) return 'over';
+    const side = this.sides[sideIdx], ent = side?.entries[idx];
+    if (!ent || !(typeof ent.p.id === 'string' && ent.p.id.startsWith('ghost'))) return 'pick';
+    if (!inP || this.everPlayed.has(inP.id) || inP.available === false || side.players.includes(inP)) return 'used';
+    const out = ent.p;
+    side.entries[idx] = { ...ent, p: inP };
+    side.players = side.players.map(p => (p === out ? inP : p));
+    side.all.push(inP);
+    if (!this.stats.has(inP.id)) this.stats.set(inP.id, MatchEngine.blankStats());
+    this.lineOf.set(inP.id, ent.line);
+    this.energy.set(inP.id, inP.energy ?? 100);
+    this.startEnergy?.set(inP.id, inP.energy ?? 100);
+    this.drain.set(inP.id, MatchEngine.drainOf(inP));
+    if ((inP.energy ?? 100) < ENERGY.TIRED) this.tired.add(inP.id);
+    this.everPlayed.add(inP.id);
+    this.subs.push({ minute: this.minute, in: inP.id, out: out.id });
+    this.log('coach', 'eng.fill', { a: inP }, sideIdx);
+    this.notify();
+    return null;
+  }
   intraSwap(idA, idB) {
     if (!this.intra || this.finished || idA === idB) return 'pick';
     const at = id => { for (const s of [0, 1]) { const i = this.sides[s].entries.findIndex(e => e.p.id === id); if (i >= 0) return { s, i }; } return null; };

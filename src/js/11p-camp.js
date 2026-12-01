@@ -112,7 +112,10 @@ class CampMatchView {
     const pen = cp.pencil[half] || [], energy = p => Math.round(e?.energy.get(p.id) ?? p.energy);
     const row = (id, i, si) => {
       const line = slots[i].line;
-      if (!id) return `<div class="cm-row empty"><span class="cm-line">${L.line(line)}</span><span class="cm-name">${L.t('camp.m.empty')}</span></div>`;
+      if (!id) {   // v3.31.1: at half-time an empty shirt takes a kid who is watching
+        const slot = e ? `slot:${si}:${i}` : null;
+        return `<div class="cm-row empty${slot ? ' open' : ''}${slot && this.sel === slot ? ' sel' : ''}"${slot ? ` data-pid="${slot}" role="button" tabindex="0"` : ''}><span class="cm-line">${L.line(line)}</span><span class="cm-name">${L.t('camp.m.empty')}</span></div>`;
+      }
       const p = s.player(id); if (!p) return '';
       const on = pen.includes(id), en = energy(p);
       return `<div class="cm-row${this.sel === id ? ' sel' : ''}${on ? ' pen' : ''}" data-pid="${id}" role="button" tabindex="0">
@@ -128,7 +131,7 @@ class CampMatchView {
         <span class="cm-swaps">${L.t('camp.m.swaps', { n: CAMP.SWAPS - cp.swaps, m: CAMP.SWAPS })}</span>
         <span class="cm-pens">✎ ${L.t('camp.m.pens', { n: pen.length, m: CAMP.PENCIL })}</span></div>
       <div class="cm-cols">${col(0)}<div class="cm-vs">${e ? `${e.sides[0].score} : ${e.sides[1].score}` : 'vs'}</div>${col(1)}</div>${watch}
-      <p class="cm-help">${L.t(this.sel ? 'camp.m.helpSel' : 'camp.m.help')}</p>`;
+      <p class="cm-help">${L.t(this.sel ? (e && sitting.some(p => p.id === this.sel) ? 'camp.m.helpSelWatch' : 'camp.m.helpSel') : e ? 'camp.m.helpHt' : 'camp.m.help')}</p>`;
     document.getElementById('campm-title').textContent = 'BIBS_VS_SHIRTS.EXE — ' + fmtDate(s.calendar.date, { weekday: 'long', day: 'numeric', month: 'short' });
     const go = document.getElementById('campm-go'), q = document.getElementById('campm-quick');
     go.innerHTML = L.t(half === 2 ? 'camp.m.second' : 'camp.m.kick');
@@ -141,6 +144,13 @@ class CampMatchView {
     if (!this.sel) { this.sel = id; this.render(); return; }
     if (this.sel === id) { this.sel = null; this.render(); return; }
     const a = this.sel; this.sel = null;
+    const slot = [a, id].find(x => String(x).startsWith('slot:')), kid = [a, id].find(x => !String(x).startsWith('slot:'));
+    if (slot) {   // v3.31.1: a watching kid + an empty shirt → he comes on (not a swap); two empty shirts → nothing
+      const [, si, i] = slot.split(':').map(Number), p = kid && kid !== slot ? s.player(kid) : null;
+      if (e && p && !e.fillShirt(si, i, p)) { s.save(); this.ui.campRadarFromEngine(); this.ui.renderLiveRoster(); }
+      this.render();
+      return;
+    }
     if (cp.swaps >= CAMP.SWAPS) { this.ui.alert(L.t('camp.swap.limit', { m: CAMP.SWAPS }), L.t('camp.m.title'), 'warn'); this.render(); return; }
     if (e) {   // half-time: both on the pitch → they change places; a kid sitting out can't come in (no substitutions here)
       const err = e.intraSwap(a, id);
@@ -152,7 +162,7 @@ class CampMatchView {
       const err = s.campSwap(a, id);
       if (err) this.ui.alert(L.t(err, { m: CAMP.SWAPS }), L.t('camp.m.title'), 'warn');
     }
-    this.ui.prepareRadar();
+    if (e) this.ui.campRadarFromEngine(); else this.ui.prepareRadar();   // v3.31.1: at half-time the tokens follow the engine
     this.render();
   }
   pencil(id) {

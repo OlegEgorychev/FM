@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Youth Academy Manager v3.31.1</title>
+<title>Youth Academy Manager v3.31.1.1</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=PT+Sans:ital,wght@0,400;0,700;1,400&family=PT+Mono&display=swap" rel="stylesheet">
 <style>
@@ -2260,6 +2260,10 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
 #roster .r-slot{ line-height: 1.1; }
 #roster .r-grp{ padding: 2px 10px; }
 .lr-grid.packed{ grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 5px; }
+/* v3.31.1: at half-time an empty shirt is clickable — a kid who is watching pulls it on */
+.cm-row.empty.open{ cursor: pointer; border: 1px dashed #9aa; }
+.cm-row.empty.open:hover{ background: #e8f0e8; color: #555; }
+.cm-row.empty.open.sel{ background: #ffe9a8; color: #333; outline: 2px solid #c8a000; }
 /* =========================================================
    RESPONSIVE
    ========================================================= */
@@ -3674,7 +3678,7 @@ Object.assign(I18N.en, {
   'sub.err.sentOff': 'A sent-off player cannot be replaced.', 'sub.err.used': 'A substituted player cannot come back on.',
   'sub.err.gkOnly': 'Only a goalkeeper can go in goal.', 'sub.err.gkTwo': 'A second goalkeeper cannot play in the outfield.',
   'sub.err.pick': 'Pick one player on the pitch and one on the bench.', 'sub.err.over': 'The match is over.',
-  'eng.sub': 'SUBSTITUTION: {a} comes on for {b}.', 'bark.sub': 'ON!',
+  'eng.sub': 'SUBSTITUTION: {a} comes on for {b}.', 'eng.fill': '{a} pulls on an empty shirt and runs on.', 'bark.sub': 'ON!',
   'ht.title': 'HALF TIME', 'ht.tip': 'Check stamina on the left and make substitutions, then resume the match.', 'ht.resume': '&#9654; Resume Match',
   'ht.rest': 'Half-time rest: +{n}% energy for everyone on the pitch.',
   'match.paused': '■ PAUSED: HALF TIME', 'match.resume': '&#9654; Resume Match',
@@ -3704,7 +3708,7 @@ Object.assign(I18N.ru, {
   'sub.err.sentOff': 'Удалённого игрока заменить нельзя.', 'sub.err.used': 'Заменённый игрок не может вернуться на поле.',
   'sub.err.gkOnly': 'В ворота может встать только вратарь.', 'sub.err.gkTwo': 'Второй вратарь не может играть в поле.',
   'sub.err.pick': 'Выбери одного игрока на поле и одного в запасе.', 'sub.err.over': 'Матч окончен.',
-  'eng.sub': 'ЗАМЕНА: {a} выходит вместо {b}.', 'bark.sub': 'ВЫХОЖУ!',
+  'eng.sub': 'ЗАМЕНА: {a} выходит вместо {b}.', 'eng.fill': '{a} надевает пустую футболку и выбегает на поле.', 'bark.sub': 'ВЫХОЖУ!',
   'ht.title': 'ПЕРЕРЫВ', 'ht.tip': 'Проверь энергию слева и сделай замены, затем продолжай матч.', 'ht.resume': '&#9654; Продолжить матч',
   'ht.rest': 'Отдых в перерыве: +{n}% энергии всем, кто на поле.',
   'match.paused': '■ ПАУЗА: ПЕРЕРЫВ', 'match.resume': '&#9654; Продолжить матч',
@@ -5883,7 +5887,7 @@ Object.assign(I18N.en, {
   'camp.m.title': 'Bibs vs Shirts', 'camp.m.empty': 'empty shirt', 'camp.m.penTip': 'Pencil: watch him this half (a clue after the match)',
   'camp.m.watching': 'Watching:', 'camp.m.sitting': 'Sitting out:', 'camp.m.half1': 'First half', 'camp.m.half2': 'Second half',
   'camp.m.swaps': 'Swaps left: {n} / {m}', 'camp.m.pens': 'Pencil: {n} / {m}',
-  'camp.m.help': 'Click two kids to swap them (sides or positions). ✎ — watch him this half.', 'camp.m.helpSel': 'Now click the kid he swaps with. Click him again to cancel.',
+  'camp.m.help': 'Click two kids to swap them (sides or positions). ✎ — watch him this half.', 'camp.m.helpSel': 'Now click the kid he swaps with. Click him again to cancel.', 'camp.m.helpSelWatch': 'Now click an empty shirt (either team). Click him again to cancel.', 'camp.m.helpHt': 'Click two kids to swap them (sides or positions); a kid who is watching + an empty shirt — he comes on (no swap used). ✎ — watch him this half.',
   'camp.m.kick': '[ KICK OFF ]', 'camp.m.quick': '[ QUICK SIM ]', 'camp.m.second': '[ SECOND HALF ]',
   'camp.m.status': 'Everyone here is ours. No shouts, no subs — just watch.', 'camp.m.statusHt': 'Half-time: three more swaps and a new pencil.',
   'camp.swap.none': 'Pick two kids who are in today\'s match.', 'camp.swap.limit': 'No more swaps this half ({m} used).',
@@ -5956,7 +5960,7 @@ Object.assign(I18N.ru, {
   'camp.m.title': 'Манишки против Футболок', 'camp.m.empty': 'пустая футболка', 'camp.m.penTip': 'Карандаш: смотреть за ним в этом тайме (зацепка после матча)',
   'camp.m.watching': 'Смотрят:', 'camp.m.sitting': 'Сидят:', 'camp.m.half1': 'Первый тайм', 'camp.m.half2': 'Второй тайм',
   'camp.m.swaps': 'Перестановок: {n} / {m}', 'camp.m.pens': 'Карандаш: {n} / {m}',
-  'camp.m.help': 'Клик по двум детям — поменять (стороны или позиции). ✎ — смотреть за ним в этом тайме.', 'camp.m.helpSel': 'Теперь клик по тому, с кем поменять. Повторный клик — отмена.',
+  'camp.m.help': 'Клик по двум детям — поменять (стороны или позиции). ✎ — смотреть за ним в этом тайме.', 'camp.m.helpSel': 'Теперь клик по тому, с кем поменять. Повторный клик — отмена.', 'camp.m.helpSelWatch': 'Теперь клик по пустой футболке (любой команды). Повторный клик — отмена.', 'camp.m.helpHt': 'Клик по двум детям — поменять (стороны или позиции); тот, кто смотрит, + пустая футболка — он выходит (перестановка не тратится). ✎ — смотреть за ним в этом тайме.',
   'camp.m.kick': '[ НАЧАТЬ МАТЧ ]', 'camp.m.quick': '[ БЫСТРЫЙ МАТЧ ]', 'camp.m.second': '[ ВТОРОЙ ТАЙМ ]',
   'camp.m.status': 'Здесь все свои. Ни криков, ни замен — просто смотри.', 'camp.m.statusHt': 'Перерыв: ещё три перестановки и новый карандаш.',
   'camp.swap.none': 'Выбери двух детей, которые сегодня играют.', 'camp.swap.limit': 'Перестановок в этом тайме больше нет (их было {m}).',
@@ -10638,6 +10642,29 @@ class MatchEngine {
     return null;
   }
   /** v3.31 internal match, half-time: two kids on the pitch change places (between the sides or inside one) — not a substitution. */
+  /** v3.31.1 internal match: a kid who hasn't played yet pulls on an empty shirt (a ghost slot) — not a substitution:
+      nobody leaves the pitch, MAX_SUBS untouched; his minutes count from now (subs list, like a substitute). */
+  fillShirt(sideIdx, idx, inP) {
+    if (!this.intra || this.finished) return 'over';
+    const side = this.sides[sideIdx], ent = side?.entries[idx];
+    if (!ent || !(typeof ent.p.id === 'string' && ent.p.id.startsWith('ghost'))) return 'pick';
+    if (!inP || this.everPlayed.has(inP.id) || inP.available === false || side.players.includes(inP)) return 'used';
+    const out = ent.p;
+    side.entries[idx] = { ...ent, p: inP };
+    side.players = side.players.map(p => (p === out ? inP : p));
+    side.all.push(inP);
+    if (!this.stats.has(inP.id)) this.stats.set(inP.id, MatchEngine.blankStats());
+    this.lineOf.set(inP.id, ent.line);
+    this.energy.set(inP.id, inP.energy ?? 100);
+    this.startEnergy?.set(inP.id, inP.energy ?? 100);
+    this.drain.set(inP.id, MatchEngine.drainOf(inP));
+    if ((inP.energy ?? 100) < ENERGY.TIRED) this.tired.add(inP.id);
+    this.everPlayed.add(inP.id);
+    this.subs.push({ minute: this.minute, in: inP.id, out: out.id });
+    this.log('coach', 'eng.fill', { a: inP }, sideIdx);
+    this.notify();
+    return null;
+  }
   intraSwap(idA, idB) {
     if (!this.intra || this.finished || idA === idB) return 'pick';
     const at = id => { for (const s of [0, 1]) { const i = this.sides[s].entries.findIndex(e => e.p.id === id); if (i >= 0) return { s, i }; } return null; };
@@ -11015,8 +11042,18 @@ class RadarView {
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.31.1';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.31.1.1';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.31.1.1', name: { en: 'Empty shirts', ru: 'Пустые футболки' },
+    en: [
+      'Trial day: latecomers who were told to watch can still come on at half-time — click the kid, then an empty shirt (either team). It doesn\'t use a swap.',
+      '"Let them play" now puts the latecomers into empty shirts first; only with no empty shirt left do they replace the most tired kid.',
+    ],
+    ru: [
+      'День просмотра: опоздавших, которым сказали «пусть посмотрят», можно выпустить в перерыве — клик по ребёнку, потом по пустой футболке (любой команды). Перестановку это не тратит.',
+      '«Выпустить» теперь сначала ставит опоздавших в пустые футболки; самого уставшего они заменяют, только если пустых футболок нет.',
+    ],
+  },
   { v: '3.31.1', name: { en: 'Newcomers', ru: 'Новички' },
     en: [
       'Word of mouth: in camp weeks 1–2 a new kid may turn up in the locker room on a training day — "Coach, can I join you?" Yes (he joins now), "Come on Saturday" (he may come to the internal match) or "No, we\'re full". Most come from the place you didn\'t pick on the map. The camp tops out at 22.',
@@ -15853,7 +15890,10 @@ class CampMatchView {
     const pen = cp.pencil[half] || [], energy = p => Math.round(e?.energy.get(p.id) ?? p.energy);
     const row = (id, i, si) => {
       const line = slots[i].line;
-      if (!id) return `<div class="cm-row empty"><span class="cm-line">${L.line(line)}</span><span class="cm-name">${L.t('camp.m.empty')}</span></div>`;
+      if (!id) {   // v3.31.1: at half-time an empty shirt takes a kid who is watching
+        const slot = e ? `slot:${si}:${i}` : null;
+        return `<div class="cm-row empty${slot ? ' open' : ''}${slot && this.sel === slot ? ' sel' : ''}"${slot ? ` data-pid="${slot}" role="button" tabindex="0"` : ''}><span class="cm-line">${L.line(line)}</span><span class="cm-name">${L.t('camp.m.empty')}</span></div>`;
+      }
       const p = s.player(id); if (!p) return '';
       const on = pen.includes(id), en = energy(p);
       return `<div class="cm-row${this.sel === id ? ' sel' : ''}${on ? ' pen' : ''}" data-pid="${id}" role="button" tabindex="0">
@@ -15869,7 +15909,7 @@ class CampMatchView {
         <span class="cm-swaps">${L.t('camp.m.swaps', { n: CAMP.SWAPS - cp.swaps, m: CAMP.SWAPS })}</span>
         <span class="cm-pens">✎ ${L.t('camp.m.pens', { n: pen.length, m: CAMP.PENCIL })}</span></div>
       <div class="cm-cols">${col(0)}<div class="cm-vs">${e ? `${e.sides[0].score} : ${e.sides[1].score}` : 'vs'}</div>${col(1)}</div>${watch}
-      <p class="cm-help">${L.t(this.sel ? 'camp.m.helpSel' : 'camp.m.help')}</p>`;
+      <p class="cm-help">${L.t(this.sel ? (e && sitting.some(p => p.id === this.sel) ? 'camp.m.helpSelWatch' : 'camp.m.helpSel') : e ? 'camp.m.helpHt' : 'camp.m.help')}</p>`;
     document.getElementById('campm-title').textContent = 'BIBS_VS_SHIRTS.EXE — ' + fmtDate(s.calendar.date, { weekday: 'long', day: 'numeric', month: 'short' });
     const go = document.getElementById('campm-go'), q = document.getElementById('campm-quick');
     go.innerHTML = L.t(half === 2 ? 'camp.m.second' : 'camp.m.kick');
@@ -15882,6 +15922,13 @@ class CampMatchView {
     if (!this.sel) { this.sel = id; this.render(); return; }
     if (this.sel === id) { this.sel = null; this.render(); return; }
     const a = this.sel; this.sel = null;
+    const slot = [a, id].find(x => String(x).startsWith('slot:')), kid = [a, id].find(x => !String(x).startsWith('slot:'));
+    if (slot) {   // v3.31.1: a watching kid + an empty shirt → he comes on (not a swap); two empty shirts → nothing
+      const [, si, i] = slot.split(':').map(Number), p = kid && kid !== slot ? s.player(kid) : null;
+      if (e && p && !e.fillShirt(si, i, p)) { s.save(); this.ui.campRadarFromEngine(); this.ui.renderLiveRoster(); }
+      this.render();
+      return;
+    }
     if (cp.swaps >= CAMP.SWAPS) { this.ui.alert(L.t('camp.swap.limit', { m: CAMP.SWAPS }), L.t('camp.m.title'), 'warn'); this.render(); return; }
     if (e) {   // half-time: both on the pitch → they change places; a kid sitting out can't come in (no substitutions here)
       const err = e.intraSwap(a, id);
@@ -15893,7 +15940,7 @@ class CampMatchView {
       const err = s.campSwap(a, id);
       if (err) this.ui.alert(L.t(err, { m: CAMP.SWAPS }), L.t('camp.m.title'), 'warn');
     }
-    this.ui.prepareRadar();
+    if (e) this.ui.campRadarFromEngine(); else this.ui.prepareRadar();   // v3.31.1: at half-time the tokens follow the engine
     this.render();
   }
   pencil(id) {
@@ -18279,9 +18326,14 @@ Object.assign(UIController.prototype, {
       duties: () => ({}), md: s.calendar.date + '#intra', cohesion: [null, null], bonds: null });
     if (t.ghosts.length) this.engine.log('turn', 'camp.short', { n: cp.n }, -1);
     this.liveSel = null;
-    this.radar.setup(this.engine.sides.map(sd => ({ ...sd, entries: sd.entries.filter(e => !GameState.isGhost(e.p)) })));   // empty shirts: no token
-    this.campMarkTokens();
+    this.campRadarFromEngine();
     return this.engine;
+  },
+  /** The pitch tokens from the engine's sides (empty shirts: no token) — at kick-off and after half-time changes. */
+  campRadarFromEngine() {
+    if (!this.engine) return;
+    this.radar.setup(this.engine.sides.map(sd => ({ ...sd, entries: sd.entries.filter(e => !GameState.isGhost(e.p)) })));
+    this.campMarkTokens();
   },
   /** The live roster of an internal match: both sides, the pencil marks; a click pencils the kid for this half. */
   renderIntraRoster() {
@@ -18322,17 +18374,22 @@ Object.assign(UIController.prototype, {
     this.$('radar-view').classList.toggle('intra', !!this.state.matchContext?.()?.intra);
     for (const d of this.$('radar').querySelectorAll('.pl[data-pid]')) d.classList.toggle('pen', pen.includes(d.dataset.pid));
   },
-  /** 21 Aug half-time: "Two latecomers" → [ Let them play ] (each replaces the most tired kid of a side) / [ Let them watch ]. */
+  /** 21 Aug half-time: "Two latecomers" → [ Let them play ] (v3.31.1: an empty shirt first — the side with fewer kids; only with no empty
+      shirt left he replaces the most tired kid of a side) / [ Let them watch ] (they can still pull on an empty shirt in the split window). */
   campLatePending() { const c = this.state.camp; return !!c && !c.lateDone && c.late.length && this.state.calendar.date === Object.values(c.arrived)[0]; },
   campLateAsk(done) {
     const s = this.state, kids = s.camp.late.map(id => s.globalPlayers.find(p => p.id === id)).filter(Boolean);
     const answer = mode => {
       const eng = this.engine, joined = s.campLateJoin(mode);
       if (mode === 'play' && eng) joined.forEach((p, i) => {
+        const ghosts = si => eng.sides[si].entries.map((x, k) => (GameState.isGhost(x.p) ? k : -1)).filter(k => k >= 0);
+        const free = [0, 1].filter(si => ghosts(si).length).sort((a, b) => ghosts(b).length - ghosts(a).length || a - b)[0];
+        if (free != null) { eng.fillShirt(free, ghosts(free)[0], p); return; }
         const si = i % 2, on = eng.sides[si].entries.map(x => x.p).filter(q => !GameState.isGhost(q) && !eng.sentOff.has(q.id));
         const tired = on.filter(q => !eng.isGK(q)).sort((a, b) => eng.energy.get(a.id) - eng.energy.get(b.id) || a.number - b.number)[0];
         if (tired) eng.substitute(tired.id, p, si);
       });
+      this.campRadarFromEngine();
       this.renderLiveRoster();
       done?.();
     };

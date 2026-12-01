@@ -551,7 +551,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         const victim = e.sides[0].entries[5].p; e.injured.add(victim.id); window.__victim = victim.id;
         return { modal, n, subs, open, half, swaps, moved, swapsAfter: cpp.swaps, pen2 };
       });
-      check('v3.31 half-time (trial day): "Two latecomers" → [ Let them play ] — 18 in the camp, 2 substitutions; the split window again (half 2, swaps reset to 3); a swap between the sides moves the two kids on the live pitch; the pencil starts again',
+      check('v3.31 half-time (trial day): "Two latecomers" → [ Let them play ] — 18 in the camp, both in empty shirts; the split window again (half 2, swaps reset to 3); a swap between the sides moves the two kids on the live pitch; the pencil starts again',
         ht.modal && ht.n === CAMP.ARRIVE + CAMP.LATE && ht.subs === 2 && ht.open && ht.half === 2 && ht.swaps === 0 && ht.moved && ht.swapsAfter === 1 && ht.pen2, JSON.stringify(ht));
       await cp.click('#campm-go');
       const ft = await cp.evaluate(() => {
@@ -797,6 +797,36 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       });
       check('v3.31.1 newcomers: the market brings one more (4); "Come on Saturday" turns up ' + (nb2.sat * 100).toFixed(1) + ' % (COME_SAT 70 %, seeded); with ' + CAMP.PEAK + ' in the camp nobody comes, with a free place the next one does; none after the registration',
         nb2.market === CAMP.NEWBIES + CAMP.NEWBIES_MARKET && Math.abs(nb2.sat - CAMP.COME_SAT) < 0.05 && nb2.full && nb2.room && nb2.afterReg, JSON.stringify(nb2));
+      // v3.31.1.1 the trial day's half-time: [ Let them watch ] → a watching latecomer + an empty shirt = he comes on (no swap used, no substitution),
+      // the second one into the other side; a token on the pitch; he plays the second half
+      await cfresh('?noboot&nointro&seed=31');
+      const fl = await cp.evaluate(() => {
+        const s = YAM.game, ui = YAM.ui; ui.arrival.revealAll(); s.finishArrival();
+        ui.arrival.close(); ui.cal.attach(s.calendar); ui.calMonth = null; ui.prepareMatch(); ui.renderAll(); ui.show('match'); ui.campMatch.open();
+        ui.campMatch.go(false); const e = ui.engine; e.stop(); for (let g = 0; !e.htLogged && g < 300; g++) e.tick();
+        const modal = !document.getElementById('modal-layer').hidden && document.getElementById('modal-title').textContent === L.t('camp.late.title');
+        document.querySelectorAll('#modal-btns .btn')[1].click();   // [ Let them watch ]
+        const cpp = s.dayState().camp, late = s.camp.late, subs0 = e.subs.length, used0 = e.subsUsed, swaps0 = cpp.swaps;
+        const watching = [...document.querySelectorAll('#campm-body .cm-out .cm-row.mini')].map(x => x.dataset.pid);
+        const open = [...document.querySelectorAll('#campm-body .cm-side.s0 .cm-row.empty.open')], open1 = [...document.querySelectorAll('#campm-body .cm-side.s1 .cm-row.empty.open')];
+        const ghosts = si => e.sides[si].entries.filter(x => GameState.isGhost(x.p)).length, g0 = [ghosts(0), ghosts(1)];
+        ui.campMatch.pick(late[0]); ui.campMatch.pick(open[0].dataset.pid);   // watcher, then the empty shirt
+        ui.campMatch.pick(open1[0].dataset.pid); ui.campMatch.pick(late[1]);   // the other order, the other side
+        const on = id => [0, 1].find(si => e.sides[si].players.some(p => p.id === id));
+        const out = { modal, watching: late.every(id => watching.includes(id)), open: open.length + open1.length, g0: g0.join(), g1: [ghosts(0), ghosts(1)].join(),
+          sides: late.map(on).join(), swaps: cpp.swaps - swaps0, used: e.subsUsed - used0, subs: e.subs.length - subs0, played: late.every(id => e.everPlayed.has(id)),
+          tokens: late.every(id => ui.radar.model.ents.has(id)), left: document.querySelectorAll('#campm-body .cm-out .cm-row.mini').length };
+        // a kid who already played can't pull on an empty shirt; two clicks on empty shirts do nothing
+        const stay = open[1] && open[1].dataset.pid, inGame = e.sides[0].players.find(p => !GameState.isGhost(p) && !late.includes(p.id));
+        const before = JSON.stringify(e.sides.map(sd => sd.players.map(p => p.id)));
+        if (stay) { ui.campMatch.pick(inGame.id); ui.campMatch.pick(stay); }
+        out.refused = JSON.stringify(e.sides.map(sd => sd.players.map(p => p.id))) === before;
+        ui.campMatch.go(false); for (let g = 0; !e.finished && g < 400; g++) e.tick();
+        out.rows = late.every(id => s.camp.games.at(-1)?.rows.some(r => r.id === id));
+        return out;
+      });
+      check('v3.31.1.1 trial-day half-time: [ Let them watch ] → each latecomer pulls on an empty shirt (watcher + empty shirt, either order, either side) — no swap used, no substitution, both on the pitch and in the match results; a kid already on the pitch can\'t take an empty shirt',
+        fl.modal && fl.watching && fl.open === 6 && fl.g0 === '3,3' && fl.g1 === '2,2' && fl.sides === '0,1' && fl.swaps === 0 && fl.used === 0 && fl.subs === 2 && fl.played && fl.tokens && fl.left === 0 && fl.refused && fl.rows, JSON.stringify(fl));
       // the camp of 22 on screen: the locker room (hard at 1440×900 and 1366×768) and Team in one line (hard at 1440×900, WARN at 1366×768), the bench of 11
       const fit22 = async (root, sizes) => { const r = {}; for (const [w, h] of sizes) { await cp.setViewportSize({ width: w, height: h }); await cp.waitForTimeout(160);
         r[w + 'x' + h] = await cp.evaluate(root => { const box = document.querySelector(root), out = []; for (const el of [box, ...box.querySelectorAll('*')]) { if (!el.getClientRects().length) continue;
@@ -908,7 +938,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     await page.click('#modal-btns .btn.go');
     const late1 = await page.evaluate(() => { const s = YAM.game, e = YAM.ui.engine; return { n: s.squad.length, done: s.camp.lateDone?.mode, subs: e.subs.length, sides: e.subs.map(x => e.sides[0].all.some(p => p.id === x.in) ? 0 : 1).sort().join(),
       played: s.camp.late.every(id => e.everPlayed.has(id)), phase: s.phase, res: YAM.ui.campResults.isOpen, rows: s.camp.games[0]?.rows.length, intra: !!s.lastReport?.intra }; });
-    check('v3.31 trial day: Quick Sim stops at half-time — "Two latecomers" → [ Let them play ]: both join the camp (18) and replace the most tired kid of each side; full time → the results window (everyone who played)',
+    check('v3.31 trial day: Quick Sim stops at half-time — "Two latecomers" → [ Let them play ]: both join the camp (18) and pull on an empty shirt, one per side (v3.31.1.1; the most tired kid only with no empty shirt left); full time → the results window (everyone who played)',
       late0.modal && late0.title && late0.ht && late1.n === CAMP.ARRIVE + CAMP.LATE && late1.done === 'play' && late1.subs === 2 && late1.sides === '0,1' && late1.played && late1.phase === 'post' && late1.res && late1.rows === late1.n && late1.intra, JSON.stringify({ late0, late1 }));
     await page.evaluate(() => { const ui = YAM.ui; ui.campResults.close(); ui.locker.render(); ui.locker.layer.hidden = false; });
     const lk18 = await page.evaluate(() => ({ n: document.querySelectorAll('#lr-grid .lk').length, many: document.getElementById('lr-grid').classList.contains('many') }));

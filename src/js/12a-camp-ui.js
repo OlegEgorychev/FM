@@ -30,9 +30,14 @@ Object.assign(UIController.prototype, {
       duties: () => ({}), md: s.calendar.date + '#intra', cohesion: [null, null], bonds: null });
     if (t.ghosts.length) this.engine.log('turn', 'camp.short', { n: cp.n }, -1);
     this.liveSel = null;
-    this.radar.setup(this.engine.sides.map(sd => ({ ...sd, entries: sd.entries.filter(e => !GameState.isGhost(e.p)) })));   // empty shirts: no token
-    this.campMarkTokens();
+    this.campRadarFromEngine();
     return this.engine;
+  },
+  /** The pitch tokens from the engine's sides (empty shirts: no token) — at kick-off and after half-time changes. */
+  campRadarFromEngine() {
+    if (!this.engine) return;
+    this.radar.setup(this.engine.sides.map(sd => ({ ...sd, entries: sd.entries.filter(e => !GameState.isGhost(e.p)) })));
+    this.campMarkTokens();
   },
   /** The live roster of an internal match: both sides, the pencil marks; a click pencils the kid for this half. */
   renderIntraRoster() {
@@ -73,17 +78,22 @@ Object.assign(UIController.prototype, {
     this.$('radar-view').classList.toggle('intra', !!this.state.matchContext?.()?.intra);
     for (const d of this.$('radar').querySelectorAll('.pl[data-pid]')) d.classList.toggle('pen', pen.includes(d.dataset.pid));
   },
-  /** 21 Aug half-time: "Two latecomers" → [ Let them play ] (each replaces the most tired kid of a side) / [ Let them watch ]. */
+  /** 21 Aug half-time: "Two latecomers" → [ Let them play ] (v3.31.1: an empty shirt first — the side with fewer kids; only with no empty
+      shirt left he replaces the most tired kid of a side) / [ Let them watch ] (they can still pull on an empty shirt in the split window). */
   campLatePending() { const c = this.state.camp; return !!c && !c.lateDone && c.late.length && this.state.calendar.date === Object.values(c.arrived)[0]; },
   campLateAsk(done) {
     const s = this.state, kids = s.camp.late.map(id => s.globalPlayers.find(p => p.id === id)).filter(Boolean);
     const answer = mode => {
       const eng = this.engine, joined = s.campLateJoin(mode);
       if (mode === 'play' && eng) joined.forEach((p, i) => {
+        const ghosts = si => eng.sides[si].entries.map((x, k) => (GameState.isGhost(x.p) ? k : -1)).filter(k => k >= 0);
+        const free = [0, 1].filter(si => ghosts(si).length).sort((a, b) => ghosts(b).length - ghosts(a).length || a - b)[0];
+        if (free != null) { eng.fillShirt(free, ghosts(free)[0], p); return; }
         const si = i % 2, on = eng.sides[si].entries.map(x => x.p).filter(q => !GameState.isGhost(q) && !eng.sentOff.has(q.id));
         const tired = on.filter(q => !eng.isGK(q)).sort((a, b) => eng.energy.get(a.id) - eng.energy.get(b.id) || a.number - b.number)[0];
         if (tired) eng.substitute(tired.id, p, si);
       });
+      this.campRadarFromEngine();
       this.renderLiveRoster();
       done?.();
     };
