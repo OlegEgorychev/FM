@@ -2,8 +2,22 @@
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.31.1.1';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.31.2';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.31.2', name: { en: 'Sound', ru: 'Звук' },
+    en: [
+      'Quiet retro UI sounds, synthesized on the fly: clicks, toggles, tabs, windows opening and closing, confirm / cancel, drag & drop.',
+      'A greyed-out button now answers with a short "ding" instead of silence.',
+      'Speaker icon in the tray: click it for the volume slider and Mute. Your choice is kept between sessions.',
+      'Only your own actions make a sound: match ticks, timers and auto-play stay silent. Everything a sound tells you is still on screen.',
+    ],
+    ru: [
+      'Тихие ретро-звуки интерфейса, синтезируются на лету: клики, переключатели, вкладки, открытие и закрытие окон, подтверждение / отмена, перетаскивание.',
+      'Неактивная кнопка теперь отвечает коротким «дзынь» вместо тишины.',
+      'Значок динамика в трее: клик — ползунок громкости и «Без звука». Выбор сохраняется между сессиями.',
+      'Звучат только твои действия: ход матча, таймеры и автоигра остаются беззвучными. Всё, о чём говорит звук, по-прежнему видно на экране.',
+    ],
+  },
   { v: '3.31.1.1', name: { en: 'Empty shirts', ru: 'Пустые футболки' },
     en: [
       'Trial day: latecomers who were told to watch can still come on at half-time — click the kid, then an empty shirt (either team). It doesn\'t use a swap.',

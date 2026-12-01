@@ -60,7 +60,7 @@
             <div class="groupbox today-card"><span class="gb-label" data-i18n="today.title"></span>
               <div id="today-box"></div>
             </div>
-            <button class="btn go big" id="btn-sim"></button>
+            <button class="btn go big" id="btn-sim" data-sfx="confirm"></button>
             <button class="btn camp-reg-btn" id="btn-camp-reg" type="button" hidden></button>
             <p class="sim-hint" id="sim-hint"></p>
             <div class="groupbox"><span class="gb-label" data-i18n="cal.legend"></span>
@@ -101,7 +101,7 @@
     <!-- TEAM MANAGEMENT (roster + tactics board) -->
     <section class="win" id="win-team">
       <div class="titlebar"><span class="t-ico">&#9783;</span><span class="t-txt" data-i18n="team.title"></span>
-        <button class="tb-btn" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-close data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body team-body">
         <div class="team-grid">
           <!-- LEFT: roster -->
@@ -134,7 +134,7 @@
     <!-- MATCH -->
     <section class="win" id="win-match">
       <div class="titlebar"><span class="t-ico">&#9673;</span><span class="t-txt" id="match-title">MATCHDAY.EXE</span>
-        <button class="tb-btn" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-close data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body match-body">
 
         <!-- LEFT: live roster & substitutions -->
@@ -157,8 +157,8 @@
                 <div class="bar"><i id="sb-bar"></i><span class="ht"></span></div><span id="sb-period">PRE</span></div>
             </div>
             <div class="ctrl">
-              <button class="btn go" id="btn-start"></button>
-              <button class="btn ff" id="btn-instant" type="button"></button>
+              <button class="btn go" id="btn-start" data-sfx="confirm"></button>
+              <button class="btn ff" id="btn-instant" type="button" data-sfx="confirm"></button>
               <div class="speed" id="speed"></div>
             </div>
           </div>
@@ -170,7 +170,7 @@
                 <div class="ht-title" data-i18n="ht.title"></div>
                 <div class="ht-score" id="ht-score"></div>
                 <p class="ht-tip" data-i18n="ht.tip"></p>
-                <button class="btn go" id="btn-resume" data-i18n="ht.resume"></button>
+                <button class="btn go" id="btn-resume" data-sfx="confirm" data-i18n="ht.resume"></button>
               </div>
             </div>
           </div></div>
@@ -214,7 +214,7 @@
     <!-- STANDINGS -->
     <section class="win" id="win-table">
       <div class="titlebar"><span class="t-ico">&#9776;</span><span class="t-txt" data-i18n="table.title"></span>
-        <button class="tb-btn" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-close data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body">
         <div class="table-grid">
           <div class="tbl-left">
@@ -255,7 +255,7 @@
     <!-- README.TXT (patch notes, Notepad style) -->
     <section class="win" id="win-readme">
       <div class="titlebar"><span class="t-ico">&#9636;</span><span class="t-txt" data-i18n="readme.title"></span>
-        <button class="tb-btn" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-close data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
       <div class="np-menu" aria-hidden="true"><span data-i18n="np.file"></span><span data-i18n="np.edit"></span><span data-i18n="np.format"></span><span data-i18n="np.help"></span></div>
       <div class="win-body np-body" id="readme-body"></div>
       <div class="statusbar"><span id="readme-status"></span><span>Ln 1, Col 1</span></div>
@@ -264,7 +264,7 @@
     <!-- NOTEBOOK -->
     <section class="win" id="win-notes">
       <div class="titlebar"><span class="t-ico">&#9998;</span><span class="t-txt" data-i18n="notes.title"></span>
-        <button class="tb-btn" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-close data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body" id="notes-body"></div>
       <div class="statusbar"><span id="notes-status"></span><span data-i18n="notes.saveHint"></span></div>
     </section>
@@ -274,7 +274,7 @@
   <!-- IN-GAME MODAL (replaces any native alert) -->
   <div class="modal-layer" id="modal-layer" hidden>
     <section class="win modal open" role="alertdialog" aria-modal="true" aria-labelledby="modal-title">
-      <div class="titlebar"><span class="t-txt" id="modal-title"></span><button class="tb-btn" id="modal-x" data-i18n-aria="ui.close">&times;</button></div>
+      <div class="titlebar"><span class="t-txt" id="modal-title"></span><button class="tb-btn" id="modal-x" data-sfx="close" data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body">
         <div class="dlg-body"><div class="dlg-ico info" id="modal-ico">i</div><div id="modal-text"></div></div>
         <div class="row-btns" id="modal-btns"></div>
@@ -285,7 +285,7 @@
   <!-- v1.5: Player Profile Card (right-click a player / [i] button) -->
   <div class="pinfo-layer" id="pinfo-layer" hidden>
     <section class="win pinfo open" role="dialog" aria-modal="true" aria-labelledby="pinfo-title">
-      <div class="titlebar"><span class="t-ico">i</span><span class="t-txt" id="pinfo-title">PLAYER_INFO.EXE</span><button class="tb-btn" id="pinfo-x" data-i18n-aria="ui.close">&times;</button></div>
+      <div class="titlebar"><span class="t-ico">i</span><span class="t-txt" id="pinfo-title">PLAYER_INFO.EXE</span><button class="tb-btn" id="pinfo-x" data-sfx="close" data-i18n-aria="ui.close">&times;</button></div>
       <div class="pinfo-tabs"><span class="pinfo-tab" data-i18n="pi.tab"></span></div>
       <div class="win-body pinfo-body" id="pinfo-body"></div>
       <div class="row-btns pinfo-btns"><button class="btn ff office-btn" id="pinfo-office" type="button" hidden></button><button class="btn ff office-btn" id="pinfo-talk" type="button" hidden></button><button class="btn ff office-btn cut-btn" id="pinfo-cut" type="button" hidden></button><button class="btn go" id="pinfo-ok" type="button" data-i18n="ui.ok"></button></div>
@@ -296,7 +296,7 @@
   <!-- v1.7: Team Roster card (click a club in the League standings) -->
   <div class="pinfo-layer" id="troster-layer" hidden>
     <section class="win pinfo troster open" role="dialog" aria-modal="true" aria-labelledby="troster-title">
-      <div class="titlebar"><span class="t-ico">&#9776;</span><span class="t-txt" id="troster-title">TEAM_ROSTER.EXE</span><button class="tb-btn" id="troster-x" data-i18n-aria="ui.close">&times;</button></div>
+      <div class="titlebar"><span class="t-ico">&#9776;</span><span class="t-txt" id="troster-title">TEAM_ROSTER.EXE</span><button class="tb-btn" id="troster-x" data-sfx="close" data-i18n-aria="ui.close">&times;</button></div>
       <div class="pinfo-tabs"><span class="pinfo-tab" data-i18n="tr.tab"></span></div>
       <div class="win-body pinfo-body tr-body" id="troster-body"></div>
       <div class="row-btns pinfo-btns"><button class="btn go" id="troster-ok" type="button" data-i18n="ui.ok"></button></div>
@@ -320,9 +320,9 @@
   <!-- v2.1: Match Summary (full time, before the Coach's Notebook) -->
   <div class="pinfo-layer" id="msum-layer" hidden>
     <section class="win pinfo msum open" role="dialog" aria-modal="true" aria-labelledby="msum-title">
-      <div class="titlebar"><span class="t-ico">&#9917;</span><span class="t-txt" id="msum-title">MATCH_SUMMARY.EXE</span><button class="tb-btn" id="msum-x" data-i18n-aria="ui.close">&times;</button></div>
+      <div class="titlebar"><span class="t-ico">&#9917;</span><span class="t-txt" id="msum-title">MATCH_SUMMARY.EXE</span><button class="tb-btn" id="msum-x" data-sfx="close" data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body msum-body" id="msum-body"></div>
-      <div class="row-btns pinfo-btns"><button class="btn go ms-go" id="msum-go" type="button" data-i18n="ms.go"></button></div>
+      <div class="row-btns pinfo-btns"><button class="btn go ms-go" id="msum-go" data-sfx="confirm" type="button" data-i18n="ms.go"></button></div>
       <div class="statusbar"><span id="msum-status"></span></div>
     </section>
     <div class="msum-lockbar" id="msum-lockbar" role="note"></div>
@@ -339,7 +339,7 @@
         <div class="dr-bar"><span class="dr-count" id="dr-count"></span><span class="dr-hint" data-i18n="draft.hint"></span></div>
       </header>
       <div class="dr-grid" id="dr-grid"></div>
-      <footer class="dr-foot"><button class="btn go big" id="dr-start" type="button"></button></footer>
+      <footer class="dr-foot"><button class="btn go big" id="dr-start" data-sfx="confirm" type="button"></button></footer>
       <div class="statusbar dr-status"><span class="tut-line" id="tut-draft" hidden></span></div>
     </section>
   </div>
@@ -354,7 +354,7 @@
         <p class="arr-prompt" data-i18n="camp.arr.prompt"></p><span class="arr-count" id="arr-count"></span>
       </header>
       <div class="arr-grid" id="arr-grid"></div>
-      <footer class="arr-foot"><button class="btn go big" id="arr-go" type="button"></button></footer>
+      <footer class="arr-foot"><button class="btn go big" id="arr-go" data-sfx="confirm" type="button"></button></footer>
       <div class="statusbar arr-status"><span id="arr-status"></span><span class="tut-line" id="tut-arrival" hidden></span></div>
     </section>
   </div>
@@ -363,7 +363,7 @@
     <section class="win pinfo campm open" role="dialog" aria-modal="true" aria-labelledby="campm-title">
       <div class="titlebar"><span class="t-ico">&#9673;</span><span class="t-txt" id="campm-title">BIBS_VS_SHIRTS.EXE</span></div>
       <div class="win-body campm-body" id="campm-body"></div>
-      <div class="row-btns pinfo-btns"><button class="btn ff" id="campm-quick" type="button"></button><button class="btn go" id="campm-go" type="button"></button></div>
+      <div class="row-btns pinfo-btns"><button class="btn ff" id="campm-quick" type="button" data-sfx="confirm"></button><button class="btn go" id="campm-go" data-sfx="confirm" type="button"></button></div>
       <div class="statusbar"><span id="campm-status"></span><span class="tut-line" id="tut-campmatch" hidden></span></div>
     </section>
   </div>
@@ -372,13 +372,13 @@
     <section class="win pinfo campr open" role="dialog" aria-modal="true" aria-labelledby="campr-title">
       <div class="titlebar"><span class="t-ico">&#9998;</span><span class="t-txt" id="campr-title"></span></div>
       <div class="win-body campr-body" id="campr-body"></div>
-      <div class="row-btns pinfo-btns"><button class="btn go" id="campr-go" type="button" data-i18n="camp.r.go"></button></div>
+      <div class="row-btns pinfo-btns"><button class="btn go" id="campr-go" data-sfx="confirm" type="button" data-i18n="camp.r.go"></button></div>
     </section>
   </div>
   <!-- v3.31: the season registration (roster-board.webp) -->
   <div class="creg-layer" id="creg-layer" hidden>
     <section class="win creg open" role="dialog" aria-modal="true" aria-labelledby="creg-title">
-      <div class="titlebar"><span class="t-ico">&#9776;</span><span class="t-txt" id="creg-title" data-i18n="camp.g.title"></span><button class="tb-btn" id="creg-x" data-i18n-aria="ui.close">&times;</button></div>
+      <div class="titlebar"><span class="t-ico">&#9776;</span><span class="t-txt" id="creg-title" data-i18n="camp.g.title"></span><button class="tb-btn" id="creg-x" data-sfx="close" data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body creg-body">
         <p class="creg-dead" id="creg-dead" data-i18n="camp.g.dead" hidden></p>
         <div class="creg-cols">
@@ -386,7 +386,7 @@
           <div class="creg-right"><img class="creg-art" id="creg-art" alt="" aria-hidden="true"><div class="creg-board" id="creg-board"></div></div>
         </div>
       </div>
-      <div class="row-btns pinfo-btns"><span class="creg-count" id="creg-count"></span><button class="btn go" id="creg-go" type="button"></button></div>
+      <div class="row-btns pinfo-btns"><span class="creg-count" id="creg-count"></span><button class="btn go" id="creg-go" data-sfx="confirm" type="button"></button></div>
       <div class="statusbar"><span id="creg-status"></span></div>
     </section>
   </div>
@@ -407,7 +407,7 @@
           <label><input type="radio" name="nc-mode" value="veteran"> <b data-i18n="nc.veteran"></b> <small data-i18n="nc.veteranD"></small></label>
         </fieldset>
       </div>
-      <div class="nc-foot"><button class="btn go big" type="button" id="nc-start" disabled></button></div>
+      <div class="nc-foot"><button class="btn go big" type="button" id="nc-start" data-sfx="confirm" disabled></button></div>
       <div class="statusbar"><span id="nc-status"></span></div>
     </section>
   </div>
@@ -429,7 +429,7 @@
       <div class="titlebar"><span class="t-ico">&#9873;</span><span class="t-txt" id="dm-title" data-i18n="dm.title"></span><button class="tb-btn tb-help" type="button" id="help-map" data-help="map">?</button></div>
       <div class="tut-help" id="tut-help-map" hidden></div>
       <div class="st-stage"><div class="st-art dm-art" id="dm-art"><img id="dm-img" alt=""><div class="dm-spots" id="dm-spots"></div></div></div>
-      <div class="dm-foot"><div class="dm-cards" id="dm-cards"></div><div class="dm-go"><span class="dm-count" id="dm-count"></span><button class="btn go big" type="button" id="dm-go"></button></div></div>
+      <div class="dm-foot"><div class="dm-cards" id="dm-cards"></div><div class="dm-go"><span class="dm-count" id="dm-count"></span><button class="btn go big" type="button" id="dm-go" data-sfx="confirm"></button></div></div>
       <div class="statusbar"><span id="dm-status"></span><span class="tut-line" id="tut-map" hidden></span></div>
     </section>
   </div>
@@ -447,16 +447,16 @@
       <div class="mb-away" id="mb-away-box" hidden><div class="mb-h" data-i18n="mb.away"></div><ul id="mb-away"></ul></div>
       <div class="mb-news"><div class="mb-h" data-i18n="mb.news"></div><ul id="mb-news"></ul></div>
       <div class="mb-repbox"><div class="mb-h" data-i18n="mb.rep"></div><div id="mb-rep"></div></div>
-      <button class="btn go big mb-go" id="mb-go" type="button"></button>
+      <button class="btn go big mb-go" id="mb-go" data-sfx="confirm" type="button"></button>
     </section>
   </div>
 
   <!-- v3.15: KASSA.EXE — the cash desk (first stop of a month): last month's ledger + this month's fee -->
   <div class="planner-layer kassa-layer" id="kassa-view" hidden>
     <section class="win plannerwin kassawin open" role="dialog" aria-modal="true" aria-labelledby="ks-title">
-      <div class="titlebar"><span class="t-ico">&#36;</span><span class="t-txt" id="ks-title">KASSA.EXE</span><button class="tb-btn" id="ks-x" data-i18n-aria="ui.close">&times;</button></div>
+      <div class="titlebar"><span class="t-ico">&#36;</span><span class="t-txt" id="ks-title">KASSA.EXE</span><button class="tb-btn" id="ks-x" data-sfx="close" data-i18n-aria="ui.close">&times;</button></div>
       <div class="ks-body"><div class="ks-report" id="ks-report"></div><div class="ks-levels" id="ks-levels" role="radiogroup"></div></div>
-      <div class="pl-foot"><span class="pl-sum" id="ks-note"></span><button class="btn go big" id="ks-confirm" type="button"></button></div>
+      <div class="pl-foot"><span class="pl-sum" id="ks-note"></span><button class="btn go big" id="ks-confirm" data-sfx="confirm" type="button"></button></div>
       <div class="statusbar"><span id="ks-status"></span></div>
     </section>
   </div>
@@ -464,7 +464,7 @@
   <!-- v3.13: PLANNER.EXE — the weekly plan (Monday, after the morning briefing) -->
   <div class="planner-layer" id="planner-view" hidden>
     <section class="win plannerwin open" role="dialog" aria-modal="true" aria-labelledby="pl-title">
-      <div class="titlebar"><span class="t-ico">&#9638;</span><span class="t-txt" id="pl-title">PLANNER.EXE</span><button class="tb-btn" id="pl-x" data-i18n-aria="ui.close">&times;</button></div>
+      <div class="titlebar"><span class="t-ico">&#9638;</span><span class="t-txt" id="pl-title">PLANNER.EXE</span><button class="tb-btn" id="pl-x" data-sfx="close" data-i18n-aria="ui.close">&times;</button></div>
       <div class="pl-scroll">
         <div class="pl-top">
           <div class="pl-brief" id="pl-brief" hidden></div>
@@ -473,7 +473,7 @@
         <div class="pl-head" id="pl-head"></div>
         <div class="pl-grid" id="pl-grid"></div>
       </div>
-      <div class="pl-foot"><span class="pl-sum" id="pl-sum"></span><button class="btn go big" id="pl-confirm" type="button"></button></div>
+      <div class="pl-foot"><span class="pl-sum" id="pl-sum"></span><button class="btn go big" id="pl-confirm" data-sfx="confirm" type="button"></button></div>
       <div class="statusbar"><span id="pl-status"></span></div>
     </section>
   </div>
@@ -486,7 +486,7 @@
         <aside class="rv-kid" id="rv-kid"></aside>
         <div class="rv-main"><p class="rv-lead" id="rv-lead"></p><div class="rv-cards" id="rv-cards"></div></div>
       </div>
-      <div class="rv-foot"><button class="btn" id="rv-reroll" type="button"></button><button class="btn" id="rv-skip" type="button"></button></div>
+      <div class="rv-foot"><button class="btn" id="rv-reroll" type="button"></button><button class="btn" id="rv-skip" type="button" data-sfx="cancel"></button></div>
       <div class="statusbar"><span id="rv-status"></span></div>
     </section>
   </div>
@@ -507,11 +507,11 @@
   <!-- v2.6: Locker room (who turned up today) -->
   <div class="locker-layer" id="locker-room-view" hidden>
     <section class="win lockerwin open" role="dialog" aria-modal="true" aria-labelledby="lr-title">
-      <div class="titlebar"><span class="t-ico">&#9636;</span><span class="t-txt" id="lr-title">LOCKER_ROOM.EXE</span><button class="tb-btn" id="lr-x" data-i18n-aria="ui.close">&times;</button></div>
+      <div class="titlebar"><span class="t-ico">&#9636;</span><span class="t-txt" id="lr-title">LOCKER_ROOM.EXE</span><button class="tb-btn" id="lr-x" data-sfx="close" data-i18n-aria="ui.close">&times;</button></div>
       <div class="lr-head" id="lr-head"></div>
       <div class="lr-grid" id="lr-grid"></div>
       <div class="lr-fees" id="lr-fees" hidden></div>
-      <div class="lr-foot"><span class="lr-hint" data-i18n="lr.hint"></span><button class="btn go big" id="lr-proceed" type="button"></button></div>
+      <div class="lr-foot"><span class="lr-hint" data-i18n="lr.hint"></span><button class="btn go big" id="lr-proceed" data-sfx="confirm" type="button"></button></div>
       <div class="statusbar"><span id="lr-status"></span><span class="tut-line" id="tut-locker" hidden></span></div>
     </section>
   </div>
@@ -519,7 +519,7 @@
   <!-- v1.8: DEBUG.EXE (developer mode) -->
   <div class="pinfo-layer dbg-layer" id="debug-layer" hidden>
     <section class="win pinfo dbg open" role="dialog" aria-modal="true" aria-labelledby="debug-title">
-      <div class="titlebar"><span class="t-ico">&#9881;</span><span class="t-txt" id="debug-title" data-i18n="dbg.title">DEBUG.EXE</span><button class="tb-btn" id="debug-x" data-i18n-aria="ui.close">&times;</button></div>
+      <div class="titlebar"><span class="t-ico">&#9881;</span><span class="t-txt" id="debug-title" data-i18n="dbg.title">DEBUG.EXE</span><button class="tb-btn" id="debug-x" data-sfx="close" data-i18n-aria="ui.close">&times;</button></div>
       <div class="pinfo-tabs dbg-tabs"><button type="button" class="pinfo-tab" data-dtab="db" data-i18n="dbg.tabDb"></button><button type="button" class="pinfo-tab" data-dtab="god" data-i18n="dbg.tabGod"></button></div>
       <div class="win-body dbg-body" id="debug-body"></div>
       <div class="row-btns pinfo-btns"><button class="btn go" id="debug-ok" type="button" data-i18n="ui.ok"></button></div>
@@ -561,8 +561,15 @@
     <div class="tray">
       <button class="dbg-btn" id="btn-debug" type="button" data-i18n="dbg.btn">[DEBUG.EXE]</button>
       <button class="ver" id="btn-ver" data-i18n-aria="nav.readmeLong"></button>
+      <button class="snd" id="btn-snd" type="button" aria-haspopup="dialog" aria-expanded="false" data-i18n-aria="snd.tray"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2z" fill="#000"/><path class="snd-w" d="M11 5.5c1 1.4 1 3.6 0 5M12.8 4c1.8 2.3 1.8 5.7 0 8" fill="none" stroke="#000" stroke-width="1.2"/><path class="snd-x" d="M11 5.5l4 5M15 5.5l-4 5" stroke="#c00000" stroke-width="1.6"/></svg></button>
       <button class="lang" id="btn-lang">RU</button>
       <span class="clk-label" id="tray-date"></span>
+      <div class="snd-pop" id="snd-pop" role="dialog" aria-labelledby="snd-pop-title" hidden>
+        <div class="snd-title" id="snd-pop-title" data-i18n="snd.title"></div>
+        <input type="range" id="snd-vol" min="0" max="100" step="5" data-i18n-aria="snd.volume">
+        <span class="snd-val" id="snd-val"></span>
+        <label class="snd-mute"><input type="checkbox" id="snd-mute"> <span data-i18n="snd.mute"></span></label>
+      </div>
     </div>
   </footer>
 

@@ -2532,3 +2532,17 @@ Object.assign(I18N.ru, {
   'camp.cancel.title': 'Внутреннего матча не будет', 'camp.cancel.text': 'Сегодня пришло слишком мало — не набрать и {n} на две стороны. Попинали мяч и разошлись.',
   'camp.cancelled': 'Внутренний матч отменён: пришло слишком мало детей.',
 });
+
+/* v3.31.2 SFX: tray volume control + DEBUG sound test */
+Object.assign(I18N.en, {
+  'snd.tray': 'Sound: on (click for volume)', 'snd.trayOff': 'Sound: off (click for volume)',
+  'snd.title': 'Volume', 'snd.volume': 'UI sound volume', 'snd.mute': 'Mute',
+  'dbg.sndD': 'Sound test: plays every UI sound by name (whistle / count are reserved for mini-games).',
+  'dbg.sndNone': 'Sound test: this browser has no Web Audio — every sound is silent.',
+});
+Object.assign(I18N.ru, {
+  'snd.tray': 'Звук: вкл (клик — громкость)', 'snd.trayOff': 'Звук: выкл (клик — громкость)',
+  'snd.title': 'Громкость', 'snd.volume': 'Громкость звуков интерфейса', 'snd.mute': 'Без звука',
+  'dbg.sndD': 'Проверка звука: каждый звук интерфейса по имени (whistle / count — для мини-игр).',
+  'dbg.sndNone': 'Проверка звука: в этом браузере нет Web Audio — звуков не будет.',
+});

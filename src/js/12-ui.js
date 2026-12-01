@@ -149,6 +149,7 @@ class UIController {
     const b = this.$('btn-lang');
     b.textContent = L.code === 'ru' ? 'RU' : 'EN';
     b.title = L.t('ui.lang');
+    this.syncSound?.();   // v3.31.2: the tray speaker's tooltip in the new language
   }
 
   setLang(code) {
@@ -330,6 +331,11 @@ class UIController {
       e.preventDefault(); e.stopImmediatePropagation();
       top.close?.();
     }, true);
+    /* v3.31.2 SFX: window open / close sounds come from the same layers (story screens excluded) + the camp dialogs;
+       Sfx plays them only right after a player gesture, so automatic openings stay silent. */
+    const storyEls = [this.story.coach.view, this.story.cutscene.view, this.story.notebook.view, this.story.map.view];
+    Sfx.watchWindows([...layers().map(l => l.el).filter(el => !storyEls.includes(el)), ...['campm-layer', 'campr-layer', 'creg-layer'].map(id => this.$(id))]);
+    this.bindSound();
     document.addEventListener('keydown', e => {
       if (e.key !== 'Escape' || this.modal.isOpen || this.profile.isOpen || this.teamCard.isOpen) return;
       this.toggleStart(false);
@@ -652,6 +658,27 @@ class UIController {
     this.autoOpenedFor = rep;
     if (s.afterPending) this.afterView.open(); else this.reviewView.open();
     this.renderDash();
+  }
+
+  /** v3.31.2: tray speaker → Win98-style volume popup (slider + Mute). Settings live in Sfx (localStorage). */
+  bindSound() {
+    const btn = this.$('btn-snd'), pop = this.$('snd-pop'), vol = this.$('snd-vol'), mute = this.$('snd-mute'), val = this.$('snd-val');
+    const sync = () => {
+      vol.value = Sfx.volume; val.textContent = Sfx.volume; mute.checked = Sfx.muted;
+      btn.classList.toggle('muted', Sfx.muted);
+      btn.title = L.t(Sfx.muted ? 'snd.trayOff' : 'snd.tray');
+      btn.setAttribute('aria-label', btn.title);
+    };
+    const open = on => { pop.hidden = !on; btn.setAttribute('aria-expanded', String(on)); if (on) { sync(); vol.focus(); } };
+    btn.addEventListener('click', e => { e.stopPropagation(); open(pop.hidden); });
+    vol.addEventListener('input', () => { Sfx.volume = vol.value; sync(); });
+    vol.addEventListener('change', () => Sfx.play('click'));   // a sample at the new level
+    mute.addEventListener('change', () => { Sfx.muted = mute.checked; sync(); });
+    document.addEventListener('click', e => { if (!pop.hidden && !e.target.closest('#snd-pop, #btn-snd')) open(false); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) { open(false); btn.focus(); } });
+    Sfx.onChange(sync);
+    this.syncSound = sync;
+    sync();
   }
 
   alert(html, title, icon = 'info', buttons) { this.profile?.close(); this.teamCard?.close(); this.modal.show({ title, html, icon, buttons }); }

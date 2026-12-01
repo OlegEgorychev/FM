@@ -65,6 +65,8 @@ class DebugConsole {
       if (th) { const i = +th.dataset.col; this.sort = { i, dir: this.sort.i === i ? -this.sort.dir : 1 }; this.render(); return; }
       const lg = e.target.closest('[data-log]');   // v3.26: match log export (was in MATCH_SUMMARY.EXE)
       if (lg) { this.exportLog(lg.dataset.log); return; }
+      const sn = e.target.closest('[data-sfx-test]');   // v3.31.2: sound test (plays even the reserved cues)
+      if (sn) { Sfx.play(sn.dataset.sfxTest, { now: true }); return; }
       const b = e.target.closest('[data-cheat]');
       if (b) this.cheat(b.dataset.cheat);
     });
@@ -162,6 +164,7 @@ class DebugConsole {
         <button class="btn" type="button" data-cheat="world">${L.t('dbg.world')}</button></span><span>${L.t('dbg.worldD')}</span></div>
       ${btn('money', L.t('dbg.money') + ` <b class="dbg-flag">[${money(this.ui.state.budget)}]</b>`, L.t('dbg.moneyD'))}
       ${NARRATIVE_EVENTS.filter(e => e.when !== 'manual' && e.when !== 'bond' && e.id !== 'fightmum').map(e => btn('fire:' + e.id, L.t('dbg.fire', { e: L.t('dbg.ev.' + e.id) }), L.t('dbg.fireD'))).join('')}
+      <div class="dbg-cheat dbg-snd"><span class="dbg-logbtns">${Sfx.names.map(n => `<button class="btn small" type="button" data-sfx="none" data-sfx-test="${n}">${n}</button>`).join('')}</span><span>${esc(L.t(Sfx.available ? 'dbg.sndD' : 'dbg.sndNone'))}</span></div>
       ${btn('events', L.t('dbg.events') + ` <b class="dbg-flag ${ev ? '' : 'on'}">[${L.t(ev ? 'dbg.forceOn' : 'dbg.forceOff')}]</b>`, L.t('dbg.eventsD'))}
       ${this.tutHTML()}
       <div class="dbg-queue"><b>EVENT_QUEUE</b> ${this.ui.state.eventQueue.length ? this.ui.state.eventQueue.map(q => `<code>${esc(q.id)} @ ${q.due}${q.matchDay ? ' (match day)' : ''}${q.from ? ' ← ' + esc(q.from) : ''}</code>`).join(' ') : '<i>empty</i>'}</div>

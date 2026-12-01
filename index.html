@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Youth Academy Manager v3.31.1.1</title>
+<title>Youth Academy Manager v3.31.2</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=PT+Sans:ital,wght@0,400;0,700;1,400&family=PT+Mono&display=swap" rel="stylesheet">
 <style>
@@ -2264,6 +2264,24 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
 .cm-row.empty.open{ cursor: pointer; border: 1px dashed #9aa; }
 .cm-row.empty.open:hover{ background: #e8f0e8; color: #555; }
 .cm-row.empty.open.sel{ background: #ffe9a8; color: #333; outline: 2px solid #c8a000; }
+/* v3.31.2 SFX: tray speaker + Win98 volume popup */
+.snd{ width: 22px; height: 20px; padding: 1px 2px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  background: transparent; border: 1px solid transparent; }
+.snd:hover, .snd:focus-visible, .snd[aria-expanded="true"]{ border-color: var(--hi) var(--shadow) var(--shadow) var(--hi); outline: none; }
+.snd .snd-x{ display: none; }
+.snd.muted .snd-x{ display: inline; }
+.snd.muted .snd-w{ display: none; }
+.tray{ position: relative; }
+.snd-pop{ position: absolute; right: 0; bottom: calc(100% + 6px); z-index: var(--z-menu); width: 96px; padding: 6px 8px 8px;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; background: var(--face); color: #000; font: var(--fs-s) var(--ui);
+  border: 2px solid; border-color: var(--hi) var(--dark) var(--dark) var(--hi); box-shadow: inset -1px -1px 0 var(--shadow), 4px 4px 0 rgba(0,0,0,.35); }
+.snd-pop[hidden]{ display: none; }
+.snd-title{ font-weight: bold; }
+.snd-pop input[type="range"]{ writing-mode: vertical-lr; direction: rtl; width: 22px; height: 96px; margin: 0; accent-color: var(--title-a); }
+.snd-val{ font: var(--fs-xs) var(--mono); }
+.snd-mute{ display: flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; }
+body.modal-lock .snd-pop{ display: none; }
+.dbg-snd .dbg-logbtns{ flex-wrap: wrap; gap: 3px; } .dbg-snd .dbg-logbtns .btn{ flex: 0 0 auto; }
 /* =========================================================
    RESPONSIVE
    ========================================================= */
@@ -2326,7 +2344,7 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
             <div class="groupbox today-card"><span class="gb-label" data-i18n="today.title"></span>
               <div id="today-box"></div>
             </div>
-            <button class="btn go big" id="btn-sim"></button>
+            <button class="btn go big" id="btn-sim" data-sfx="confirm"></button>
             <button class="btn camp-reg-btn" id="btn-camp-reg" type="button" hidden></button>
             <p class="sim-hint" id="sim-hint"></p>
             <div class="groupbox"><span class="gb-label" data-i18n="cal.legend"></span>
@@ -2367,7 +2385,7 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
     <!-- TEAM MANAGEMENT (roster + tactics board) -->
     <section class="win" id="win-team">
       <div class="titlebar"><span class="t-ico">&#9783;</span><span class="t-txt" data-i18n="team.title"></span>
-        <button class="tb-btn" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-close data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body team-body">
         <div class="team-grid">
           <!-- LEFT: roster -->
@@ -2400,7 +2418,7 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
     <!-- MATCH -->
     <section class="win" id="win-match">
       <div class="titlebar"><span class="t-ico">&#9673;</span><span class="t-txt" id="match-title">MATCHDAY.EXE</span>
-        <button class="tb-btn" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-close data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body match-body">
 
         <!-- LEFT: live roster & substitutions -->
@@ -2423,8 +2441,8 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
                 <div class="bar"><i id="sb-bar"></i><span class="ht"></span></div><span id="sb-period">PRE</span></div>
             </div>
             <div class="ctrl">
-              <button class="btn go" id="btn-start"></button>
-              <button class="btn ff" id="btn-instant" type="button"></button>
+              <button class="btn go" id="btn-start" data-sfx="confirm"></button>
+              <button class="btn ff" id="btn-instant" type="button" data-sfx="confirm"></button>
               <div class="speed" id="speed"></div>
             </div>
           </div>
@@ -2436,7 +2454,7 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
                 <div class="ht-title" data-i18n="ht.title"></div>
                 <div class="ht-score" id="ht-score"></div>
                 <p class="ht-tip" data-i18n="ht.tip"></p>
-                <button class="btn go" id="btn-resume" data-i18n="ht.resume"></button>
+                <button class="btn go" id="btn-resume" data-sfx="confirm" data-i18n="ht.resume"></button>
               </div>
             </div>
           </div></div>
@@ -2480,7 +2498,7 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
     <!-- STANDINGS -->
     <section class="win" id="win-table">
       <div class="titlebar"><span class="t-ico">&#9776;</span><span class="t-txt" data-i18n="table.title"></span>
-        <button class="tb-btn" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-close data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body">
         <div class="table-grid">
           <div class="tbl-left">
@@ -2521,7 +2539,7 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
     <!-- README.TXT (patch notes, Notepad style) -->
     <section class="win" id="win-readme">
       <div class="titlebar"><span class="t-ico">&#9636;</span><span class="t-txt" data-i18n="readme.title"></span>
-        <button class="tb-btn" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-close data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
       <div class="np-menu" aria-hidden="true"><span data-i18n="np.file"></span><span data-i18n="np.edit"></span><span data-i18n="np.format"></span><span data-i18n="np.help"></span></div>
       <div class="win-body np-body" id="readme-body"></div>
       <div class="statusbar"><span id="readme-status"></span><span>Ln 1, Col 1</span></div>
@@ -2530,7 +2548,7 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
     <!-- NOTEBOOK -->
     <section class="win" id="win-notes">
       <div class="titlebar"><span class="t-ico">&#9998;</span><span class="t-txt" data-i18n="notes.title"></span>
-        <button class="tb-btn" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-close data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body" id="notes-body"></div>
       <div class="statusbar"><span id="notes-status"></span><span data-i18n="notes.saveHint"></span></div>
     </section>
@@ -2540,7 +2558,7 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
   <!-- IN-GAME MODAL (replaces any native alert) -->
   <div class="modal-layer" id="modal-layer" hidden>
     <section class="win modal open" role="alertdialog" aria-modal="true" aria-labelledby="modal-title">
-      <div class="titlebar"><span class="t-txt" id="modal-title"></span><button class="tb-btn" id="modal-x" data-i18n-aria="ui.close">&times;</button></div>
+      <div class="titlebar"><span class="t-txt" id="modal-title"></span><button class="tb-btn" id="modal-x" data-sfx="close" data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body">
         <div class="dlg-body"><div class="dlg-ico info" id="modal-ico">i</div><div id="modal-text"></div></div>
         <div class="row-btns" id="modal-btns"></div>
@@ -2551,7 +2569,7 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
   <!-- v1.5: Player Profile Card (right-click a player / [i] button) -->
   <div class="pinfo-layer" id="pinfo-layer" hidden>
     <section class="win pinfo open" role="dialog" aria-modal="true" aria-labelledby="pinfo-title">
-      <div class="titlebar"><span class="t-ico">i</span><span class="t-txt" id="pinfo-title">PLAYER_INFO.EXE</span><button class="tb-btn" id="pinfo-x" data-i18n-aria="ui.close">&times;</button></div>
+      <div class="titlebar"><span class="t-ico">i</span><span class="t-txt" id="pinfo-title">PLAYER_INFO.EXE</span><button class="tb-btn" id="pinfo-x" data-sfx="close" data-i18n-aria="ui.close">&times;</button></div>
       <div class="pinfo-tabs"><span class="pinfo-tab" data-i18n="pi.tab"></span></div>
       <div class="win-body pinfo-body" id="pinfo-body"></div>
       <div class="row-btns pinfo-btns"><button class="btn ff office-btn" id="pinfo-office" type="button" hidden></button><button class="btn ff office-btn" id="pinfo-talk" type="button" hidden></button><button class="btn ff office-btn cut-btn" id="pinfo-cut" type="button" hidden></button><button class="btn go" id="pinfo-ok" type="button" data-i18n="ui.ok"></button></div>
@@ -2562,7 +2580,7 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
   <!-- v1.7: Team Roster card (click a club in the League standings) -->
   <div class="pinfo-layer" id="troster-layer" hidden>
     <section class="win pinfo troster open" role="dialog" aria-modal="true" aria-labelledby="troster-title">
-      <div class="titlebar"><span class="t-ico">&#9776;</span><span class="t-txt" id="troster-title">TEAM_ROSTER.EXE</span><button class="tb-btn" id="troster-x" data-i18n-aria="ui.close">&times;</button></div>
+      <div class="titlebar"><span class="t-ico">&#9776;</span><span class="t-txt" id="troster-title">TEAM_ROSTER.EXE</span><button class="tb-btn" id="troster-x" data-sfx="close" data-i18n-aria="ui.close">&times;</button></div>
       <div class="pinfo-tabs"><span class="pinfo-tab" data-i18n="tr.tab"></span></div>
       <div class="win-body pinfo-body tr-body" id="troster-body"></div>
       <div class="row-btns pinfo-btns"><button class="btn go" id="troster-ok" type="button" data-i18n="ui.ok"></button></div>
@@ -2586,9 +2604,9 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
   <!-- v2.1: Match Summary (full time, before the Coach's Notebook) -->
   <div class="pinfo-layer" id="msum-layer" hidden>
     <section class="win pinfo msum open" role="dialog" aria-modal="true" aria-labelledby="msum-title">
-      <div class="titlebar"><span class="t-ico">&#9917;</span><span class="t-txt" id="msum-title">MATCH_SUMMARY.EXE</span><button class="tb-btn" id="msum-x" data-i18n-aria="ui.close">&times;</button></div>
+      <div class="titlebar"><span class="t-ico">&#9917;</span><span class="t-txt" id="msum-title">MATCH_SUMMARY.EXE</span><button class="tb-btn" id="msum-x" data-sfx="close" data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body msum-body" id="msum-body"></div>
-      <div class="row-btns pinfo-btns"><button class="btn go ms-go" id="msum-go" type="button" data-i18n="ms.go"></button></div>
+      <div class="row-btns pinfo-btns"><button class="btn go ms-go" id="msum-go" data-sfx="confirm" type="button" data-i18n="ms.go"></button></div>
       <div class="statusbar"><span id="msum-status"></span></div>
     </section>
     <div class="msum-lockbar" id="msum-lockbar" role="note"></div>
@@ -2605,7 +2623,7 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
         <div class="dr-bar"><span class="dr-count" id="dr-count"></span><span class="dr-hint" data-i18n="draft.hint"></span></div>
       </header>
       <div class="dr-grid" id="dr-grid"></div>
-      <footer class="dr-foot"><button class="btn go big" id="dr-start" type="button"></button></footer>
+      <footer class="dr-foot"><button class="btn go big" id="dr-start" data-sfx="confirm" type="button"></button></footer>
       <div class="statusbar dr-status"><span class="tut-line" id="tut-draft" hidden></span></div>
     </section>
   </div>
@@ -2620,7 +2638,7 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
         <p class="arr-prompt" data-i18n="camp.arr.prompt"></p><span class="arr-count" id="arr-count"></span>
       </header>
       <div class="arr-grid" id="arr-grid"></div>
-      <footer class="arr-foot"><button class="btn go big" id="arr-go" type="button"></button></footer>
+      <footer class="arr-foot"><button class="btn go big" id="arr-go" data-sfx="confirm" type="button"></button></footer>
       <div class="statusbar arr-status"><span id="arr-status"></span><span class="tut-line" id="tut-arrival" hidden></span></div>
     </section>
   </div>
@@ -2629,7 +2647,7 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
     <section class="win pinfo campm open" role="dialog" aria-modal="true" aria-labelledby="campm-title">
       <div class="titlebar"><span class="t-ico">&#9673;</span><span class="t-txt" id="campm-title">BIBS_VS_SHIRTS.EXE</span></div>
       <div class="win-body campm-body" id="campm-body"></div>
-      <div class="row-btns pinfo-btns"><button class="btn ff" id="campm-quick" type="button"></button><button class="btn go" id="campm-go" type="button"></button></div>
+      <div class="row-btns pinfo-btns"><button class="btn ff" id="campm-quick" type="button" data-sfx="confirm"></button><button class="btn go" id="campm-go" data-sfx="confirm" type="button"></button></div>
       <div class="statusbar"><span id="campm-status"></span><span class="tut-line" id="tut-campmatch" hidden></span></div>
     </section>
   </div>
@@ -2638,13 +2656,13 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
     <section class="win pinfo campr open" role="dialog" aria-modal="true" aria-labelledby="campr-title">
       <div class="titlebar"><span class="t-ico">&#9998;</span><span class="t-txt" id="campr-title"></span></div>
       <div class="win-body campr-body" id="campr-body"></div>
-      <div class="row-btns pinfo-btns"><button class="btn go" id="campr-go" type="button" data-i18n="camp.r.go"></button></div>
+      <div class="row-btns pinfo-btns"><button class="btn go" id="campr-go" data-sfx="confirm" type="button" data-i18n="camp.r.go"></button></div>
     </section>
   </div>
   <!-- v3.31: the season registration (roster-board.webp) -->
   <div class="creg-layer" id="creg-layer" hidden>
     <section class="win creg open" role="dialog" aria-modal="true" aria-labelledby="creg-title">
-      <div class="titlebar"><span class="t-ico">&#9776;</span><span class="t-txt" id="creg-title" data-i18n="camp.g.title"></span><button class="tb-btn" id="creg-x" data-i18n-aria="ui.close">&times;</button></div>
+      <div class="titlebar"><span class="t-ico">&#9776;</span><span class="t-txt" id="creg-title" data-i18n="camp.g.title"></span><button class="tb-btn" id="creg-x" data-sfx="close" data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body creg-body">
         <p class="creg-dead" id="creg-dead" data-i18n="camp.g.dead" hidden></p>
         <div class="creg-cols">
@@ -2652,7 +2670,7 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
           <div class="creg-right"><img class="creg-art" id="creg-art" alt="" aria-hidden="true"><div class="creg-board" id="creg-board"></div></div>
         </div>
       </div>
-      <div class="row-btns pinfo-btns"><span class="creg-count" id="creg-count"></span><button class="btn go" id="creg-go" type="button"></button></div>
+      <div class="row-btns pinfo-btns"><span class="creg-count" id="creg-count"></span><button class="btn go" id="creg-go" data-sfx="confirm" type="button"></button></div>
       <div class="statusbar"><span id="creg-status"></span></div>
     </section>
   </div>
@@ -2673,7 +2691,7 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
           <label><input type="radio" name="nc-mode" value="veteran"> <b data-i18n="nc.veteran"></b> <small data-i18n="nc.veteranD"></small></label>
         </fieldset>
       </div>
-      <div class="nc-foot"><button class="btn go big" type="button" id="nc-start" disabled></button></div>
+      <div class="nc-foot"><button class="btn go big" type="button" id="nc-start" data-sfx="confirm" disabled></button></div>
       <div class="statusbar"><span id="nc-status"></span></div>
     </section>
   </div>
@@ -2695,7 +2713,7 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
       <div class="titlebar"><span class="t-ico">&#9873;</span><span class="t-txt" id="dm-title" data-i18n="dm.title"></span><button class="tb-btn tb-help" type="button" id="help-map" data-help="map">?</button></div>
       <div class="tut-help" id="tut-help-map" hidden></div>
       <div class="st-stage"><div class="st-art dm-art" id="dm-art"><img id="dm-img" alt=""><div class="dm-spots" id="dm-spots"></div></div></div>
-      <div class="dm-foot"><div class="dm-cards" id="dm-cards"></div><div class="dm-go"><span class="dm-count" id="dm-count"></span><button class="btn go big" type="button" id="dm-go"></button></div></div>
+      <div class="dm-foot"><div class="dm-cards" id="dm-cards"></div><div class="dm-go"><span class="dm-count" id="dm-count"></span><button class="btn go big" type="button" id="dm-go" data-sfx="confirm"></button></div></div>
       <div class="statusbar"><span id="dm-status"></span><span class="tut-line" id="tut-map" hidden></span></div>
     </section>
   </div>
@@ -2713,16 +2731,16 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
       <div class="mb-away" id="mb-away-box" hidden><div class="mb-h" data-i18n="mb.away"></div><ul id="mb-away"></ul></div>
       <div class="mb-news"><div class="mb-h" data-i18n="mb.news"></div><ul id="mb-news"></ul></div>
       <div class="mb-repbox"><div class="mb-h" data-i18n="mb.rep"></div><div id="mb-rep"></div></div>
-      <button class="btn go big mb-go" id="mb-go" type="button"></button>
+      <button class="btn go big mb-go" id="mb-go" data-sfx="confirm" type="button"></button>
     </section>
   </div>
 
   <!-- v3.15: KASSA.EXE — the cash desk (first stop of a month): last month's ledger + this month's fee -->
   <div class="planner-layer kassa-layer" id="kassa-view" hidden>
     <section class="win plannerwin kassawin open" role="dialog" aria-modal="true" aria-labelledby="ks-title">
-      <div class="titlebar"><span class="t-ico">&#36;</span><span class="t-txt" id="ks-title">KASSA.EXE</span><button class="tb-btn" id="ks-x" data-i18n-aria="ui.close">&times;</button></div>
+      <div class="titlebar"><span class="t-ico">&#36;</span><span class="t-txt" id="ks-title">KASSA.EXE</span><button class="tb-btn" id="ks-x" data-sfx="close" data-i18n-aria="ui.close">&times;</button></div>
       <div class="ks-body"><div class="ks-report" id="ks-report"></div><div class="ks-levels" id="ks-levels" role="radiogroup"></div></div>
-      <div class="pl-foot"><span class="pl-sum" id="ks-note"></span><button class="btn go big" id="ks-confirm" type="button"></button></div>
+      <div class="pl-foot"><span class="pl-sum" id="ks-note"></span><button class="btn go big" id="ks-confirm" data-sfx="confirm" type="button"></button></div>
       <div class="statusbar"><span id="ks-status"></span></div>
     </section>
   </div>
@@ -2730,7 +2748,7 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
   <!-- v3.13: PLANNER.EXE — the weekly plan (Monday, after the morning briefing) -->
   <div class="planner-layer" id="planner-view" hidden>
     <section class="win plannerwin open" role="dialog" aria-modal="true" aria-labelledby="pl-title">
-      <div class="titlebar"><span class="t-ico">&#9638;</span><span class="t-txt" id="pl-title">PLANNER.EXE</span><button class="tb-btn" id="pl-x" data-i18n-aria="ui.close">&times;</button></div>
+      <div class="titlebar"><span class="t-ico">&#9638;</span><span class="t-txt" id="pl-title">PLANNER.EXE</span><button class="tb-btn" id="pl-x" data-sfx="close" data-i18n-aria="ui.close">&times;</button></div>
       <div class="pl-scroll">
         <div class="pl-top">
           <div class="pl-brief" id="pl-brief" hidden></div>
@@ -2739,7 +2757,7 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
         <div class="pl-head" id="pl-head"></div>
         <div class="pl-grid" id="pl-grid"></div>
       </div>
-      <div class="pl-foot"><span class="pl-sum" id="pl-sum"></span><button class="btn go big" id="pl-confirm" type="button"></button></div>
+      <div class="pl-foot"><span class="pl-sum" id="pl-sum"></span><button class="btn go big" id="pl-confirm" data-sfx="confirm" type="button"></button></div>
       <div class="statusbar"><span id="pl-status"></span></div>
     </section>
   </div>
@@ -2752,7 +2770,7 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
         <aside class="rv-kid" id="rv-kid"></aside>
         <div class="rv-main"><p class="rv-lead" id="rv-lead"></p><div class="rv-cards" id="rv-cards"></div></div>
       </div>
-      <div class="rv-foot"><button class="btn" id="rv-reroll" type="button"></button><button class="btn" id="rv-skip" type="button"></button></div>
+      <div class="rv-foot"><button class="btn" id="rv-reroll" type="button"></button><button class="btn" id="rv-skip" type="button" data-sfx="cancel"></button></div>
       <div class="statusbar"><span id="rv-status"></span></div>
     </section>
   </div>
@@ -2773,11 +2791,11 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
   <!-- v2.6: Locker room (who turned up today) -->
   <div class="locker-layer" id="locker-room-view" hidden>
     <section class="win lockerwin open" role="dialog" aria-modal="true" aria-labelledby="lr-title">
-      <div class="titlebar"><span class="t-ico">&#9636;</span><span class="t-txt" id="lr-title">LOCKER_ROOM.EXE</span><button class="tb-btn" id="lr-x" data-i18n-aria="ui.close">&times;</button></div>
+      <div class="titlebar"><span class="t-ico">&#9636;</span><span class="t-txt" id="lr-title">LOCKER_ROOM.EXE</span><button class="tb-btn" id="lr-x" data-sfx="close" data-i18n-aria="ui.close">&times;</button></div>
       <div class="lr-head" id="lr-head"></div>
       <div class="lr-grid" id="lr-grid"></div>
       <div class="lr-fees" id="lr-fees" hidden></div>
-      <div class="lr-foot"><span class="lr-hint" data-i18n="lr.hint"></span><button class="btn go big" id="lr-proceed" type="button"></button></div>
+      <div class="lr-foot"><span class="lr-hint" data-i18n="lr.hint"></span><button class="btn go big" id="lr-proceed" data-sfx="confirm" type="button"></button></div>
       <div class="statusbar"><span id="lr-status"></span><span class="tut-line" id="tut-locker" hidden></span></div>
     </section>
   </div>
@@ -2785,7 +2803,7 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
   <!-- v1.8: DEBUG.EXE (developer mode) -->
   <div class="pinfo-layer dbg-layer" id="debug-layer" hidden>
     <section class="win pinfo dbg open" role="dialog" aria-modal="true" aria-labelledby="debug-title">
-      <div class="titlebar"><span class="t-ico">&#9881;</span><span class="t-txt" id="debug-title" data-i18n="dbg.title">DEBUG.EXE</span><button class="tb-btn" id="debug-x" data-i18n-aria="ui.close">&times;</button></div>
+      <div class="titlebar"><span class="t-ico">&#9881;</span><span class="t-txt" id="debug-title" data-i18n="dbg.title">DEBUG.EXE</span><button class="tb-btn" id="debug-x" data-sfx="close" data-i18n-aria="ui.close">&times;</button></div>
       <div class="pinfo-tabs dbg-tabs"><button type="button" class="pinfo-tab" data-dtab="db" data-i18n="dbg.tabDb"></button><button type="button" class="pinfo-tab" data-dtab="god" data-i18n="dbg.tabGod"></button></div>
       <div class="win-body dbg-body" id="debug-body"></div>
       <div class="row-btns pinfo-btns"><button class="btn go" id="debug-ok" type="button" data-i18n="ui.ok"></button></div>
@@ -2827,8 +2845,15 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
     <div class="tray">
       <button class="dbg-btn" id="btn-debug" type="button" data-i18n="dbg.btn">[DEBUG.EXE]</button>
       <button class="ver" id="btn-ver" data-i18n-aria="nav.readmeLong"></button>
+      <button class="snd" id="btn-snd" type="button" aria-haspopup="dialog" aria-expanded="false" data-i18n-aria="snd.tray"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2z" fill="#000"/><path class="snd-w" d="M11 5.5c1 1.4 1 3.6 0 5M12.8 4c1.8 2.3 1.8 5.7 0 8" fill="none" stroke="#000" stroke-width="1.2"/><path class="snd-x" d="M11 5.5l4 5M15 5.5l-4 5" stroke="#c00000" stroke-width="1.6"/></svg></button>
       <button class="lang" id="btn-lang">RU</button>
       <span class="clk-label" id="tray-date"></span>
+      <div class="snd-pop" id="snd-pop" role="dialog" aria-labelledby="snd-pop-title" hidden>
+        <div class="snd-title" id="snd-pop-title" data-i18n="snd.title"></div>
+        <input type="range" id="snd-vol" min="0" max="100" step="5" data-i18n-aria="snd.volume">
+        <span class="snd-val" id="snd-val"></span>
+        <label class="snd-mute"><input type="checkbox" id="snd-mute"> <span data-i18n="snd.mute"></span></label>
+      </div>
     </div>
   </footer>
 
@@ -3471,6 +3496,259 @@ const CAMP = { ARRIVE: 16, LATE: 2, MIN: 12, MAX: 15, SWAPS: 3, PENCIL: 3, CARD_
   NEWBIE_DAYS: [2, 13] /* days after the trial day: Mon 23 Aug – Fri 3 Sep */ };
 const UNLOCKS = [];   // v3.30: declared only — the full registry ({ id, when: s => bool }) comes in v3.33
 const COACH_FIRST = ['Mark', 'Steve', 'Paul', 'Gary', 'Neil', 'Ian', 'Andy', 'Martin', 'Simon', 'Graham', 'Colin', 'Keith', 'Alan', 'Rob', 'Phil', 'Tony'];
+/* =========================================================
+   v3.31.2 SFX — procedural UI sounds (Web Audio, no audio files).
+   Sound is a layer on top of visuals: nothing is conveyed ONLY by sound.
+
+   Public API:
+     Sfx.play(name, opts?)   one of SFX_RECIPES (unknown names are ignored)
+                             opts: { pitch: ×frequency, vol: ×volume, now: true = skip the per-gesture arbitration }
+     Sfx.cue(cueName)        mini-game cue events (cue: 'whistle' | 'count' | ...) — an alias of play(name, { now: true })
+     Sfx.muted / Sfx.volume  settings (0–100), persisted in localStorage 'yam_sfx'
+     Sfx.watchWindows(els)   window open / close sounds from the `hidden` attribute (only right after a player gesture)
+
+   Rules: the AudioContext is created lazily on the first player gesture (autoplay policy); without Web Audio
+   (Node, old browsers) every call is a silent no-op. Same sound ≤ once per 40 ms, ≤ 6 voices at once.
+   Sounds of one gesture are arbitrated: within one event-loop task only the highest-priority one plays
+   (a button that opens a window plays `open`, not `click` + `open`). Randomness: own PRNG, never Math.random
+   (the smoke test counts Math.random calls).
+   ========================================================= */
+
+/* One recipe per sound — tweak the numbers here.
+   A recipe is a tone or a list of tones. Tone fields:
+     wave   'square' | 'triangle' | 'sine' | 'sawtooth' | 'noise'
+     f      [start, end] Hz (exponential sweep over `dur`); noise: the band-pass centre
+     at     start offset, ms (for 2-tone sounds)
+     dur    ms (≤ 120; confirm / error ≤ 250)
+     a d s r  ADSR: attack / decay ms, sustain level 0–1, release ms (inside `dur`)
+     vol    0–1 before the master gain
+     vib    optional [rate Hz, depth Hz] (whistle)
+   prio = which sound wins when one gesture asks for several. */
+const SFX_RECIPES = {
+  click:   { prio: 1, tones: [{ wave: 'square',   f: [1700, 1100], dur: 22,  a: 1, d: 14, s: 0,   r: 6,   vol: 0.30 }] },
+  toggle:  { prio: 2, tones: [{ wave: 'square',   f: [900, 1350],  dur: 40,  a: 1, d: 25, s: 0.2, r: 12,  vol: 0.26 }] },
+  tab:     { prio: 2, tones: [{ wave: 'triangle', f: [620, 640],   dur: 35,  a: 1, d: 20, s: 0.3, r: 12,  vol: 0.45 },
+                              { wave: 'triangle', f: [930, 950],   dur: 40,  a: 1, d: 25, s: 0.2, r: 12,  vol: 0.40, at: 28 }] },
+  open:    { prio: 3, tones: [{ wave: 'triangle', f: [420, 880],   dur: 90,  a: 4, d: 50, s: 0.4, r: 30,  vol: 0.50 }] },
+  close:   { prio: 3, tones: [{ wave: 'triangle', f: [820, 380],   dur: 90,  a: 2, d: 50, s: 0.3, r: 30,  vol: 0.50 }] },
+  confirm: { prio: 5, tones: [{ wave: 'square',   f: [660, 660],   dur: 70,  a: 2, d: 30, s: 0.5, r: 25,  vol: 0.22 },
+                              { wave: 'square',   f: [990, 990],   dur: 120, a: 2, d: 50, s: 0.4, r: 60,  vol: 0.22, at: 75 }] },
+  cancel:  { prio: 5, tones: [{ wave: 'square',   f: [520, 300],   dur: 100, a: 2, d: 60, s: 0.3, r: 30,  vol: 0.20 }] },
+  error:   { prio: 6, tones: [{ wave: 'triangle', f: [880, 870],   dur: 240, a: 2, d: 80, s: 0.35, r: 150, vol: 0.55 },
+                              { wave: 'sine',     f: [1320, 1310], dur: 200, a: 2, d: 60, s: 0.2, r: 130, vol: 0.25 }] },
+  pickup:  { prio: 4, tones: [{ wave: 'sine',     f: [320, 640],   dur: 60,  a: 3, d: 35, s: 0.3, r: 20,  vol: 0.55 }] },
+  drop:    { prio: 4, tones: [{ wave: 'noise',    f: [700, 300],   dur: 70,  a: 1, d: 40, s: 0,   r: 25,  vol: 0.60 },
+                              { wave: 'sine',     f: [240, 110],   dur: 80,  a: 1, d: 50, s: 0.2, r: 25,  vol: 0.60 }] },
+  // reserved for mini-game cues (design-minigry §7): implemented, not wired to anything yet
+  whistle: { prio: 4, tones: [{ wave: 'sine',     f: [2500, 2450], dur: 240, a: 8, d: 40, s: 0.7, r: 60,  vol: 0.30, vib: [32, 140] }] },
+  count:   { prio: 4, tones: [{ wave: 'square',   f: [880, 880],   dur: 80,  a: 2, d: 30, s: 0.5, r: 30,  vol: 0.20 }] },
+};
+
+const SFX_CFG = {
+  MAX_GAIN: 0.22,       // master gain at volume 100 (still quiet)
+  LOWPASS: 4200,        // Hz, takes the edge off square waves
+  JITTER: 0.03,         // ±3 % pitch per play
+  THROTTLE_MS: 40,      // the same sound at most once per 40 ms
+  MAX_VOICES: 6,
+  GESTURE_MS: 400,      // a window that opens / closes this soon after a player gesture gets open / close
+  DEFAULTS: { muted: false, volume: 60 },
+  KEY: 'yam_sfx',
+};
+
+const Sfx = (() => {
+  const G = typeof globalThis !== 'undefined' ? globalThis : {};
+  const AC = G.AudioContext || G.webkitAudioContext || null;
+  const now = () => (G.performance?.now ? G.performance.now() : Date.now());
+  let ctx = null, master = null, noiseBuf = null;
+  let voices = [];                 // end times (ctx seconds) of the tones still playing
+  const last = {};                 // name → performance.now() of the last play
+  const played = [];               // the last 32 sounds actually rendered (DEBUG / smoke test)
+  let pending = null, lastGesture = -1e9;
+  let seed = 0x9e3779b9;           // xorshift32 for the pitch jitter (never Math.random)
+  const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
+
+  /* settings: lazy migration (missing fields → defaults) */
+  const settings = { ...SFX_CFG.DEFAULTS };
+  try {
+    const raw = G.localStorage?.getItem(SFX_CFG.KEY);
+    const s = raw ? JSON.parse(raw) : {};
+    if (typeof s.muted === 'boolean') settings.muted = s.muted;
+    if (Number.isFinite(s.volume)) settings.volume = Math.max(0, Math.min(100, Math.round(s.volume)));
+  } catch (e) {}
+  const save = () => { try { G.localStorage?.setItem(SFX_CFG.KEY, JSON.stringify(settings)); } catch (e) {} };
+  const listeners = [];
+  const changed = () => { save(); applyGain(); for (const f of listeners) { try { f(settings); } catch (e) {} } };
+
+  const targetGain = () => settings.muted ? 0 : Math.pow(settings.volume / 100, 2) * SFX_CFG.MAX_GAIN;
+  function applyGain() {
+    if (!master) return;
+    try { const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(targetGain(), t, 0.015); } catch (e) {}
+  }
+
+  /** Creates / resumes the AudioContext. Only called from a player gesture. */
+  function ensure() {
+    if (!AC || settings.muted) return null;
+    try {
+      if (!ctx) {
+        ctx = new AC();
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = SFX_CFG.LOWPASS; lp.Q.value = 0.5;
+        master = ctx.createGain(); master.gain.value = targetGain();
+        master.connect(lp); lp.connect(ctx.destination);
+        const n = Math.floor(ctx.sampleRate * 0.25);
+        noiseBuf = ctx.createBuffer(1, n, ctx.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = rnd() * 2 - 1;
+      }
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    } catch (e) { ctx = null; master = null; }
+    return ctx;
+  }
+
+  function tone(t, start, pitch, volMul) {
+    const dur = t.dur / 1000, a = t.a / 1000, d = t.d / 1000, r = t.r / 1000;
+    const peak = (t.vol ?? 0.5) * volMul, sus = peak * (t.s ?? 0);
+    const env = ctx.createGain();
+    const g = env.gain;
+    g.setValueAtTime(0.0001, start);
+    g.linearRampToValueAtTime(peak, start + a);
+    g.linearRampToValueAtTime(Math.max(sus, 0.0001), start + a + d);
+    g.setValueAtTime(Math.max(sus, 0.0001), Math.max(start + a + d, start + dur - r));
+    g.linearRampToValueAtTime(0.0001, start + dur);
+    let src, freqParam;
+    const f0 = t.f[0] * pitch, f1 = t.f[1] * pitch;
+    if (t.wave === 'noise') {
+      src = ctx.createBufferSource(); src.buffer = noiseBuf;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2;
+      freqParam = bp.frequency; src.connect(bp); bp.connect(env);
+    } else {
+      src = ctx.createOscillator(); src.type = t.wave;
+      freqParam = src.frequency; src.connect(env);
+      if (t.vib) {
+        const lfo = ctx.createOscillator(), lg = ctx.createGain();
+        lfo.frequency.value = t.vib[0]; lg.gain.value = t.vib[1];
+        lfo.connect(lg); lg.connect(src.frequency);
+        lfo.start(start); lfo.stop(start + dur + 0.02);
+      }
+    }
+    freqParam.setValueAtTime(f0, start);
+    if (f1 !== f0) freqParam.exponentialRampToValueAtTime(Math.max(20, f1), start + dur);
+    env.connect(master);
+    src.start(start); src.stop(start + dur + 0.02);
+    voices.push(start + dur);
+  }
+
+  function render(name, opts) {
+    const rec = SFX_RECIPES[name];
+    if (!rec || !ensure() || !master || ctx.state === 'closed') return;
+    const t0 = now();
+    if (t0 - (last[name] ?? -1e9) < SFX_CFG.THROTTLE_MS) return;
+    const ct = ctx.currentTime;
+    voices = voices.filter(e => e > ct);
+    if (voices.length + rec.tones.length > SFX_CFG.MAX_VOICES) return;
+    last[name] = t0;
+    played.push(name); if (played.length > 32) played.shift();
+    const pitch = (opts?.pitch ?? 1) * (1 + (rnd() * 2 - 1) * SFX_CFG.JITTER), vol = opts?.vol ?? 1;
+    try { for (const t of rec.tones) tone(t, ct + 0.005 + (t.at || 0) / 1000, pitch, vol); } catch (e) {}
+  }
+
+  const api = {
+    get available() { return !!AC; },
+    get muted() { return settings.muted; },
+    set muted(v) { settings.muted = !!v; if (!v) ensure(); changed(); },
+    get volume() { return settings.volume; },
+    set volume(v) { settings.volume = Math.max(0, Math.min(100, Math.round(+v || 0))); changed(); },
+    get names() { return Object.keys(SFX_RECIPES); },
+    get played() { return played; },
+    get state() { return ctx ? ctx.state : 'none'; },
+    onChange(f) { listeners.push(f); },
+    /** One gesture → one sound: requests within the same task are merged, the highest prio wins. */
+    play(name, opts) {
+      try {
+        const rec = SFX_RECIPES[name];
+        if (!rec || !AC || settings.muted) return;
+        if (opts?.now) { render(name, opts); return; }
+        if (pending) { if (rec.prio > SFX_RECIPES[pending.name].prio) { pending.name = name; pending.opts = opts; } return; }
+        pending = { name, opts };
+        setTimeout(api.flush, 0);   // fallback; normally flushed at the end of the event's dispatch (see wiring)
+      } catch (e) {}
+    },
+    /** Plays the merged sound of the current gesture now. */
+    flush() { const p = pending; pending = null; if (p) render(p.name, p.opts); },
+    cue(cueName, opts) { api.play(cueName, { ...opts, now: true }); },
+    /** Marks a player gesture (pointer / key) and unlocks audio. */
+    gesture() { lastGesture = now(); ensure(); },
+    get recentGesture() { return now() - lastGesture < SFX_CFG.GESTURE_MS; },
+    /** Window open / close from the `hidden` attribute, only right after a player gesture (no sounds for automatic events). */
+    watchWindows(els) {
+      if (!G.MutationObserver) return;
+      try {
+        const mo = new MutationObserver(list => {
+          if (!api.recentGesture) return;
+          for (const m of list) {
+            const was = m.oldValue !== null, is = m.target.hidden;
+            if (was && !is) api.play('open'); else if (!was && is) api.play('close');
+          }
+        });
+        for (const el of els) if (el) mo.observe(el, { attributes: true, attributeFilter: ['hidden'], attributeOldValue: true });
+      } catch (e) {}
+    },
+  };
+  return api;
+})();
+
+/* Delegated wiring: one capture listener on document maps the element to a sound.
+   Override per element with data-sfx="confirm|cancel|tab|toggle|close|none|…" (on the element or an ancestor). */
+const SFX_RULES = [
+  ['[role="tab"], .nb-tab, .pinfo-tab, [data-dtab], [data-view], [data-goto]', 'tab'],
+  ['input[type="checkbox"], input[type="radio"], [aria-pressed], .r-row, .pl[data-pid], [role="option"]', 'toggle'],
+  ['.btn.go', 'confirm'],
+  ['button, [role="button"], a[href], .btn, summary', 'click'],
+];
+(() => {
+  if (typeof document === 'undefined' || !document.addEventListener) return;
+  const isDisabled = el => el.disabled || el.getAttribute('aria-disabled') === 'true' || el.classList.contains('disabled');
+  const soundFor = target => {
+    const el = target?.closest?.('[data-sfx], ' + SFX_RULES.map(r => r[0]).join(', '));
+    if (!el) return null;
+    const ctl = el.closest('button, [role="button"], input, a, .btn') || el;
+    if (isDisabled(ctl)) return 'error';
+    const tagged = el.closest('[data-sfx]');
+    if (tagged && (tagged === el || tagged.contains(el))) return tagged.dataset.sfx === 'none' ? null : tagged.dataset.sfx;
+    for (const [sel, name] of SFX_RULES) if (el.matches(sel)) return name;
+    return null;
+  };
+  // window capture, registered before the UI's own handlers (this file loads first): the Escape manager stops Esc there
+  const gesture = () => Sfx.gesture();
+  for (const t of ['pointerdown', 'pointerup', 'touchend', 'keydown']) window.addEventListener(t, gesture, { capture: true, passive: true });
+  // end of dispatch (window, bubble): every handler and its MutationObserver microtasks have run → play the gesture's winner.
+  // Esc is stopped at window capture by the Escape manager, so keyup flushes it; the setTimeout fallback covers the rest.
+  const flush = () => queueMicrotask(Sfx.flush);
+  for (const t of ['click', 'pointerdown', 'keydown', 'keyup', 'drop', 'dragstart']) window.addEventListener(t, flush);
+  // disabled controls never fire click → the error sound comes from pointerdown
+  document.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    const el = e.target?.closest?.('button, input, [aria-disabled="true"], .btn');
+    if (el && isDisabled(el)) Sfx.play('error');
+  }, true);
+  // click also covers Enter / Space on focused buttons, links and inputs
+  document.addEventListener('click', e => {
+    Sfx.gesture();
+    const s = soundFor(e.target);
+    if (s && s !== 'error') Sfx.play(s);
+  }, true);
+  // keyboard activation of non-native controls (roster rows, cards with tabindex): same sound as a click
+  document.addEventListener('keydown', e => {
+    if ((e.key !== 'Enter' && e.key !== ' ') || e.repeat) return;
+    const t = e.target;
+    if (!t?.closest || t.closest('button, a[href], input, select, textarea, summary')) return;
+    const s = soundFor(t);
+    if (s) Sfx.play(s);
+  }, true);
+  // native drag & drop (lineup, roster): pickup on drag start, drop when a target accepted it (bubble phase: after its handler)
+  document.addEventListener('dragstart', e => { if (e.target?.closest?.('[draggable="true"], .r-row, .pl[data-pid]')) Sfx.play('pickup'); }, true);
+  document.addEventListener('drop', e => { if (e.defaultPrevented) Sfx.play('drop'); });
+})();
 /* =========================================================
    LOCALISATION (EN / RU)
    ========================================================= */
@@ -6004,6 +6282,20 @@ Object.assign(I18N.ru, {
   'camp.asst': 'С обеих сторон наши. Менять нечего — смотри на тех, кто зацепил.',
   'camp.cancel.title': 'Внутреннего матча не будет', 'camp.cancel.text': 'Сегодня пришло слишком мало — не набрать и {n} на две стороны. Попинали мяч и разошлись.',
   'camp.cancelled': 'Внутренний матч отменён: пришло слишком мало детей.',
+});
+
+/* v3.31.2 SFX: tray volume control + DEBUG sound test */
+Object.assign(I18N.en, {
+  'snd.tray': 'Sound: on (click for volume)', 'snd.trayOff': 'Sound: off (click for volume)',
+  'snd.title': 'Volume', 'snd.volume': 'UI sound volume', 'snd.mute': 'Mute',
+  'dbg.sndD': 'Sound test: plays every UI sound by name (whistle / count are reserved for mini-games).',
+  'dbg.sndNone': 'Sound test: this browser has no Web Audio — every sound is silent.',
+});
+Object.assign(I18N.ru, {
+  'snd.tray': 'Звук: вкл (клик — громкость)', 'snd.trayOff': 'Звук: выкл (клик — громкость)',
+  'snd.title': 'Громкость', 'snd.volume': 'Громкость звуков интерфейса', 'snd.mute': 'Без звука',
+  'dbg.sndD': 'Проверка звука: каждый звук интерфейса по имени (whistle / count — для мини-игр).',
+  'dbg.sndNone': 'Проверка звука: в этом браузере нет Web Audio — звуков не будет.',
 });
 class Lang {
   static KEY = 'yam_lang';
@@ -11042,8 +11334,22 @@ class RadarView {
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.31.1.1';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.31.2';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.31.2', name: { en: 'Sound', ru: 'Звук' },
+    en: [
+      'Quiet retro UI sounds, synthesized on the fly: clicks, toggles, tabs, windows opening and closing, confirm / cancel, drag & drop.',
+      'A greyed-out button now answers with a short "ding" instead of silence.',
+      'Speaker icon in the tray: click it for the volume slider and Mute. Your choice is kept between sessions.',
+      'Only your own actions make a sound: match ticks, timers and auto-play stay silent. Everything a sound tells you is still on screen.',
+    ],
+    ru: [
+      'Тихие ретро-звуки интерфейса, синтезируются на лету: клики, переключатели, вкладки, открытие и закрытие окон, подтверждение / отмена, перетаскивание.',
+      'Неактивная кнопка теперь отвечает коротким «дзынь» вместо тишины.',
+      'Значок динамика в трее: клик — ползунок громкости и «Без звука». Выбор сохраняется между сессиями.',
+      'Звучат только твои действия: ход матча, таймеры и автоигра остаются беззвучными. Всё, о чём говорит звук, по-прежнему видно на экране.',
+    ],
+  },
   { v: '3.31.1.1', name: { en: 'Empty shirts', ru: 'Пустые футболки' },
     en: [
       'Trial day: latecomers who were told to watch can still come on at half-time — click the kid, then an empty shirt (either team). It doesn\'t use a swap.',
@@ -12967,6 +13273,8 @@ class DebugConsole {
       if (th) { const i = +th.dataset.col; this.sort = { i, dir: this.sort.i === i ? -this.sort.dir : 1 }; this.render(); return; }
       const lg = e.target.closest('[data-log]');   // v3.26: match log export (was in MATCH_SUMMARY.EXE)
       if (lg) { this.exportLog(lg.dataset.log); return; }
+      const sn = e.target.closest('[data-sfx-test]');   // v3.31.2: sound test (plays even the reserved cues)
+      if (sn) { Sfx.play(sn.dataset.sfxTest, { now: true }); return; }
       const b = e.target.closest('[data-cheat]');
       if (b) this.cheat(b.dataset.cheat);
     });
@@ -13064,6 +13372,7 @@ class DebugConsole {
         <button class="btn" type="button" data-cheat="world">${L.t('dbg.world')}</button></span><span>${L.t('dbg.worldD')}</span></div>
       ${btn('money', L.t('dbg.money') + ` <b class="dbg-flag">[${money(this.ui.state.budget)}]</b>`, L.t('dbg.moneyD'))}
       ${NARRATIVE_EVENTS.filter(e => e.when !== 'manual' && e.when !== 'bond' && e.id !== 'fightmum').map(e => btn('fire:' + e.id, L.t('dbg.fire', { e: L.t('dbg.ev.' + e.id) }), L.t('dbg.fireD'))).join('')}
+      <div class="dbg-cheat dbg-snd"><span class="dbg-logbtns">${Sfx.names.map(n => `<button class="btn small" type="button" data-sfx="none" data-sfx-test="${n}">${n}</button>`).join('')}</span><span>${esc(L.t(Sfx.available ? 'dbg.sndD' : 'dbg.sndNone'))}</span></div>
       ${btn('events', L.t('dbg.events') + ` <b class="dbg-flag ${ev ? '' : 'on'}">[${L.t(ev ? 'dbg.forceOn' : 'dbg.forceOff')}]</b>`, L.t('dbg.eventsD'))}
       ${this.tutHTML()}
       <div class="dbg-queue"><b>EVENT_QUEUE</b> ${this.ui.state.eventQueue.length ? this.ui.state.eventQueue.map(q => `<code>${esc(q.id)} @ ${q.due}${q.matchDay ? ' (match day)' : ''}${q.from ? ' ← ' + esc(q.from) : ''}</code>`).join(' ') : '<i>empty</i>'}</div>
@@ -16236,6 +16545,7 @@ class UIController {
     const b = this.$('btn-lang');
     b.textContent = L.code === 'ru' ? 'RU' : 'EN';
     b.title = L.t('ui.lang');
+    this.syncSound?.();   // v3.31.2: the tray speaker's tooltip in the new language
   }
 
   setLang(code) {
@@ -16417,6 +16727,11 @@ class UIController {
       e.preventDefault(); e.stopImmediatePropagation();
       top.close?.();
     }, true);
+    /* v3.31.2 SFX: window open / close sounds come from the same layers (story screens excluded) + the camp dialogs;
+       Sfx plays them only right after a player gesture, so automatic openings stay silent. */
+    const storyEls = [this.story.coach.view, this.story.cutscene.view, this.story.notebook.view, this.story.map.view];
+    Sfx.watchWindows([...layers().map(l => l.el).filter(el => !storyEls.includes(el)), ...['campm-layer', 'campr-layer', 'creg-layer'].map(id => this.$(id))]);
+    this.bindSound();
     document.addEventListener('keydown', e => {
       if (e.key !== 'Escape' || this.modal.isOpen || this.profile.isOpen || this.teamCard.isOpen) return;
       this.toggleStart(false);
@@ -16739,6 +17054,27 @@ class UIController {
     this.autoOpenedFor = rep;
     if (s.afterPending) this.afterView.open(); else this.reviewView.open();
     this.renderDash();
+  }
+
+  /** v3.31.2: tray speaker → Win98-style volume popup (slider + Mute). Settings live in Sfx (localStorage). */
+  bindSound() {
+    const btn = this.$('btn-snd'), pop = this.$('snd-pop'), vol = this.$('snd-vol'), mute = this.$('snd-mute'), val = this.$('snd-val');
+    const sync = () => {
+      vol.value = Sfx.volume; val.textContent = Sfx.volume; mute.checked = Sfx.muted;
+      btn.classList.toggle('muted', Sfx.muted);
+      btn.title = L.t(Sfx.muted ? 'snd.trayOff' : 'snd.tray');
+      btn.setAttribute('aria-label', btn.title);
+    };
+    const open = on => { pop.hidden = !on; btn.setAttribute('aria-expanded', String(on)); if (on) { sync(); vol.focus(); } };
+    btn.addEventListener('click', e => { e.stopPropagation(); open(pop.hidden); });
+    vol.addEventListener('input', () => { Sfx.volume = vol.value; sync(); });
+    vol.addEventListener('change', () => Sfx.play('click'));   // a sample at the new level
+    mute.addEventListener('change', () => { Sfx.muted = mute.checked; sync(); });
+    document.addEventListener('click', e => { if (!pop.hidden && !e.target.closest('#snd-pop, #btn-snd')) open(false); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) { open(false); btn.focus(); } });
+    Sfx.onChange(sync);
+    this.syncSound = sync;
+    sync();
   }
 
   alert(html, title, icon = 'info', buttons) { this.profile?.close(); this.teamCard?.close(); this.modal.show({ title, html, icon, buttons }); }

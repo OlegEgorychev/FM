@@ -4931,6 +4931,74 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       check(`v3.26 fit: ${FIT_SCREENS.join(', ')} have no inner scroll at ${FIT_VIEWPORTS.map(v => v.join('x')).join(' / ')} (feeds #ticker, #log allowed); no page scroll and a 900-px canvas on every screen; all ${all.length} screens measured`,
         !hard.length && !pg.length && !cv.length && !miss.length, JSON.stringify({ hard, pageScroll: pg, canvas: cv, missing: miss }));
     }
+    // v3.31.2 SFX: the module in bare Node (no window, no AudioContext) — every call is a no-op and never throws
+    {
+      const vm = require('vm');
+      let ok = true, info = '';
+      try {
+        const cx = { setTimeout }; vm.createContext(cx);
+        vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '00a-sfx.js'), 'utf8') + ';globalThis.__S = Sfx;', cx);
+        const S = cx.__S;
+        S.play('click'); S.cue('whistle'); S.cue('count'); S.play('no-such-sound'); S.play(); S.play('click', { now: true, pitch: 2 });
+        S.gesture(); S.watchWindows([null]); S.muted = true; S.volume = 999;
+        ok = S.available === false && S.state === 'none' && S.volume === 100 && S.names.length === 12 && S.played.length === 0;
+        info = JSON.stringify({ av: S.available, vol: S.volume, n: S.names.length });
+      } catch (e) { ok = false; info = e.message; }
+      check('v3.31.2 Sfx loads in Node without AudioContext; play("click"), cue("whistle"), unknown names are silent no-ops', ok, info);
+    }
+    // v3.31.2 SFX in the page: lazy AudioContext, gesture sounds, error on a disabled button, open / Esc close, silent automatic
+    // windows, one sound per gesture, throttle, mute + volume persist (localStorage yam_sfx), Math.random untouched
+    {
+      const sp = await browser.newPage({ viewport: { width: 1440, height: 860 } });
+      sp.on('pageerror', e => errors.push('sfx: ' + e.message));
+      await sp.goto(FILE); await sp.waitForTimeout(400);
+      const r = {};
+      r.lazy = await sp.evaluate(() => Sfx.state === 'none' && Sfx.muted === false && Sfx.volume === 60);
+      await sp.evaluate(() => {
+        YAM.ui.modal.close(); document.getElementById('arrival-view').hidden = true;
+        const mk = (id, x, init) => { const b = document.createElement('button'); b.id = id; b.className = 'btn'; b.textContent = id;
+          b.style.cssText = `position:fixed;left:${x}px;top:4px;z-index:99999`; init(b); document.body.appendChild(b); };
+        mk('sfx-dis', 4, b => { b.disabled = true; });
+        mk('sfx-open', 120, b => { b.onclick = () => YAM.ui.alert('sfx', 'SFX'); });
+        mk('sfx-go', 240, b => { b.dataset.sfx = 'confirm'; b.onclick = () => YAM.ui.alert('sfx', 'SFX'); });
+        window.__mr = 0; const mr = Math.random; Math.random = () => { window.__mr++; return mr(); };
+      });
+      const played = () => sp.evaluate(() => { const p = [...Sfx.played]; Sfx.played.length = 0; return p; });
+      await sp.click('#btn-snd'); await sp.waitForTimeout(40);
+      r.first = (await sp.evaluate(() => Sfx.state === 'running' || Sfx.state === 'suspended')) && (await played()).join() === 'click';
+      await sp.click('#btn-snd'); await sp.waitForTimeout(40); await played();
+      await sp.click('#sfx-dis', { force: true }); await sp.waitForTimeout(40);
+      r.error = (await played()).join() === 'error';
+      await sp.click('#sfx-open'); await sp.waitForTimeout(40);
+      r.open = (await played()).join() === 'open';   // click + open in one gesture → only open
+      await sp.keyboard.press('Escape'); await sp.waitForTimeout(40);
+      r.escClose = (await played()).join() === 'close' && !(await sp.evaluate(() => YAM.ui.modal.isOpen));
+      await sp.click('#sfx-go'); await sp.waitForTimeout(40);
+      r.confirmWins = (await played()).join() === 'confirm';
+      await sp.evaluate(() => YAM.ui.modal.close());
+      await sp.waitForTimeout(500); await played();
+      await sp.evaluate(() => YAM.ui.alert('auto', 'AUTO')); await sp.waitForTimeout(40);
+      await sp.evaluate(() => YAM.ui.modal.close()); await sp.waitForTimeout(40);
+      r.autoSilent = (await played()).length === 0;
+      r.throttle = await sp.evaluate(() => { Sfx.played.length = 0; for (let i = 0; i < 10; i++) Sfx.play('toggle', { now: true }); return Sfx.played.length === 1; });
+      r.oneGesture = await sp.evaluate(() => new Promise(res => { Sfx.played.length = 0; const b = document.getElementById('sfx-dis'); b.disabled = false;
+        for (let i = 0; i < 15; i++) b.click(); setTimeout(() => { b.disabled = true; res(Sfx.played.length === 1); }, 30); }));
+      r.noRandom = await sp.evaluate(() => window.__mr === 0);
+      await sp.click('#btn-snd'); await sp.check('#snd-mute');
+      await sp.fill('#snd-vol', '35');
+      r.mutedNoSound = await sp.evaluate(() => { Sfx.played.length = 0; Sfx.play('click', { now: true }); return Sfx.played.length === 0 && Sfx.muted; });
+      await sp.reload(); await sp.waitForTimeout(400);
+      r.persist = await sp.evaluate(() => Sfx.muted === true && Sfx.volume === 35 && document.getElementById('btn-snd').classList.contains('muted')
+        && JSON.parse(localStorage.getItem('yam_sfx')).volume === 35);
+      r.migrate = await sp.evaluate(() => { localStorage.setItem('yam_sfx', '{}'); return true; });
+      await sp.reload(); await sp.waitForTimeout(300);
+      r.migrate = await sp.evaluate(() => Sfx.muted === false && Sfx.volume === 60);
+      r.i18n = await sp.evaluate(() => ['snd.tray', 'snd.trayOff', 'snd.title', 'snd.volume', 'snd.mute', 'dbg.sndD', 'dbg.sndNone'].every(k => I18N.en[k] && I18N.ru[k]));
+      await sp.evaluate(() => localStorage.removeItem('yam_sfx'));
+      await sp.close();
+      check('v3.31.2 SFX: AudioContext only after the first gesture; first click sounds; disabled → error; a click that opens a window → open only; Esc → close; automatic windows silent; one sound per gesture; 40 ms throttle; mute is instant, mute + volume persist; {} → defaults; no Math.random; I18N EN + RU',
+        Object.values(r).every(Boolean), JSON.stringify(r));
+    }
   } catch (e) {
     check('no exception during run', false, e.message.split('\n').slice(0, 3).join(' / '));
   }
