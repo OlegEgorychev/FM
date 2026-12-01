@@ -4931,6 +4931,105 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       check(`v3.26 fit: ${FIT_SCREENS.join(', ')} have no inner scroll at ${FIT_VIEWPORTS.map(v => v.join('x')).join(' / ')} (feeds #ticker, #log allowed); no page scroll and a 900-px canvas on every screen; all ${all.length} screens measured`,
         !hard.length && !pg.length && !cv.length && !miss.length, JSON.stringify({ hard, pageScroll: pg, canvas: cv, missing: miss }));
     }
+    // v3.32 "Chronicle" part 1 — the data layer: STORY_RT, STORY_SCHEMA, the chronicle, facts, the lazy save migration
+    {
+      const save332 = await page.evaluate(() => localStorage.getItem('yam_save_v1'));   // put back at the end: no side effects on later sections
+      const sc = await page.evaluate(() => {
+        const S = STORY_SCHEMA, out = {};
+        out.rt = STORY_RT.MAX_SCENES_DAY === 1 && STORY_RT.MAX_NOTES_DAY === 2 && STORY_RT.QUEUE_DAYS === 3 && STORY_RT.BENCH_STREAK === 3
+          && STORY_RT.CHRON_MAX === 1500 && STORY_RT.SAVE_SLOT === 'story-before-end';
+        const trig = ['time.date', 'time.window', 'time.week', 'time.month', 'match.end', 'kid.injury', 'kid.return', 'kid.bench', 'kid.leave', 'kid.join',
+          'pair.clash', 'pair.fight', 'pair.band', 'captain.change', 'rep.change', 'money.kassa', 'rule.done', 'rule.scheduled'];
+        out.triggers = JSON.stringify(S.triggers.map(t => t.id)) === JSON.stringify(trig) && S.triggers.every(t => t.label.en && t.label.ru && Array.isArray(t.ctx) && Array.isArray(t.params));
+        out.factLabels = S.facts.every(f => f.label.en && f.label.ru && S.ops[f.type] && (f.type !== 'enum' || f.options.length) && (f.type !== 'number' || f.min < f.max));
+        out.uniq = new Set(S.facts.map(f => f.id)).size === S.facts.length;
+        out.getters = S.facts.every(f => ({ game: GameState.FACT_GET, kid: GameState.KID_FACT_GET, pair: GameState.PAIR_FACT_GET })[f.scope]?.[f.id]);
+        out.noRole = !S.facts.some(f => f.id === 'kid.role');
+        const attrs = Object.values(ATTR_GROUPS).flat().concat(['potential']);
+        out.noHidden = !S.facts.some(f => attrs.some(a => f.id.toLowerCase().includes(a.toLowerCase())));
+        out.causes = JSON.stringify(S.facts.find(f => f.id === 'pair.cause').options) === JSON.stringify(['none', ...BOND.CAUSES]);
+        const lim = id => S.effects.find(e => e.id === id)?.limit;
+        out.effects = JSON.stringify(S.effects.map(e => e.id)) === JSON.stringify(['flag', 'count', 'morale', 'bond', 'rep', 'money', 'schedule', 'gameOver'])
+          && lim('morale').kid === 20 && lim('morale').all === 10 && lim('bond').abs === 20 && lim('rep').abs === 15 && lim('money').abs === 300
+          && lim('schedule').min === 1 && lim('gameOver').only === 'cutscene';
+        out.npcs = S.npcs.length >= 5 && S.npcs.every(n => n.id && n.name.en && n.name.ru);
+        out.json = JSON.stringify(JSON.parse(JSON.stringify(S))) === JSON.stringify(S);   // pure data → dumps to JSON for the editor
+        return out;
+      });
+      check('v3.32 STORY_RT + STORY_SCHEMA: 18 triggers with ctx, facts v1 (EN + RU labels, types, ranges, ops; no kid.role, no hidden skill numbers), causes = BOND.CAUSES, 8 effects with limits (morale 20 / 10, bond 20, rep 15, $300, N ≥ 1, gameOver cutscene-only), NPCs; pure JSON',
+        Object.values(sc).every(Boolean), JSON.stringify(sc));
+
+      const fc = await page.evaluate(() => {
+        const s = YAM.game, S = STORY_SCHEMA, out = {}, bad = [];
+        const ok = (def, v) => def.type === 'number' ? Number.isFinite(v) && v >= def.min && v <= def.max
+          : def.type === 'bool' ? typeof v === 'boolean' : def.type === 'enum' ? def.options.includes(v) : /^\d{4}-\d\d-\d\d$/.test(v);
+        const before = localStorage.getItem('yam_save_v1'), wk = JSON.stringify(s.week);
+        const f = s.facts(true);
+        for (const d of S.facts.filter(d => d.scope === 'game')) if (!(d.id in f) || !ok(d, f[d.id])) bad.push(d.id + '=' + f[d.id]);
+        out.gameKeys = Object.keys(f).length === S.facts.filter(d => d.scope === 'game').length;
+        const [a, b] = s.squad;
+        for (const d of S.facts.filter(d => d.scope === 'kid')) for (const k of s.squad) if (!ok(d, s.factOf(k.id, d.id))) bad.push(k.id + ':' + d.id + '=' + s.factOf(k.id, d.id));
+        for (const d of S.facts.filter(d => d.scope === 'pair')) if (!ok(d, s.pairFact(a.id, b.id, d.id))) bad.push('pair:' + d.id + '=' + s.pairFact(a.id, b.id, d.id));
+        out.types = !bad.length; out.bad = bad.slice(0, 5).join(' ');
+        out.values = f.date === s.calendar.date && f['rep.board'] === s.rep.board && f['squad.size'] === s.squad.length && f.budget === Math.round(s.budget)
+          && f['table.pos'] === s.league.position(0) && f.md === s.leagueForm().md && s.factOf(a.id, 'kid.inXI') === s.lineup.includes(a.id)
+          && s.factOf(a.id, 'kid.wealth') === a.wealth && s.factOf('nobody', 'kid.morale') === null && s.pairFact(a.id, a.id, 'pair.band') === null;
+        out.pure = localStorage.getItem('yam_save_v1') === before && JSON.stringify(s.week) === wk;   // reading facts changes nothing
+        // the cache: the same object for the day, dropped by chron(); the families
+        out.cache = s.facts() === s.facts();
+        const f0 = s.facts(), n0 = s.chronicle.length;
+        s.chron('pair.clash', { a: a.id, b: b.id, cause: 'envy' });
+        out.chron = s.chronicle.length === n0 + 1 && s.chronicle[n0].d === s.calendar.date && s.chronicle[n0].t === 'pair.clash' && s.facts() !== f0
+          && s.pairFact(a.id, b.id, 'pair.clashes') === s.pairFact(b.id, a.id, 'pair.clashes') && s.pairFact(a.id, b.id, 'pair.clashes') >= 1;
+        s.story.flags.warned = true; s.story.counts.clues = 2; s.story.fired.r1 = [isoAdd(s.calendar.date, -5), isoAdd(s.calendar.date, -3)];
+        out.families = s.fact('flag.warned') === true && s.fact('flag.none') === false && s.fact('count.clues') === 2 && s.fact('count.none') === 0
+          && s.fact('rule.r1.fired') === 2 && s.fact('rule.r1.daysAgo') === 3 && s.fact('rule.r0.daysAgo') === -1 && s.fact('said.x') === false
+          && s.fact('rep.squad') === s.rep.squad && s.fact('kid.morale', a.id) === a.dyn.morale && s.fact('pair.band', [a.id, b.id]) === bondBand(s.bondV(a.id, b.id))
+          && s.fact('nope') === undefined;
+        // the cap: CHRON_MAX, rep.change dropped first
+        const keep = s.chronicle;
+        s.chronicle = [];
+        for (let i = 0; i < STORY_RT.CHRON_MAX; i++) s.chron(i % 2 ? 'rep.change' : 'match.end', { i });
+        s.chron('kid.injury', { i: 'last' });
+        const c = s.chronicle;
+        out.cap = c.length === STORY_RT.CHRON_MAX && c[0].t === 'match.end' && c[1].t === 'match.end' && c[c.length - 1].i === 'last' && c.filter(e => e.t === 'rep.change').length === STORY_RT.CHRON_MAX / 2 - 1;
+        s.chronicle = keep;
+        out.helpers = GameState.streak(['W', 'L', 'W', 'W'], r => r === 'W') === 2 && GameState.streak([], r => true) === 0;
+        s.save();
+        return out;
+      });
+      check('v3.32 facts(): every catalog key with the declared type and range (game + kid facts for every kid + pair facts); values match the state; reading changes nothing; cached per day, dropped by chron(); flag / count / rule.<id>.fired / daysAgo / said families; chronicle capped at CHRON_MAX, rep.change dropped first',
+        Object.entries(fc).every(([k, v]) => k === 'bad' || v === true), JSON.stringify(fc));
+
+      // the save (own tab = own browser context and localStorage; the main page is not reloaded): the main page's save is copied in;
+      // chronicle + story survive a reload; an old save without them loads (empty); newSeason resets the chronicle only
+      const vp = await browser.newPage({ viewport: { width: 1440, height: 860 } });
+      vp.on('pageerror', e => errors.push('v3.32: ' + e.message));
+      const vload = async () => { await vp.waitForFunction(() => window.YAM && window.YAM.ui); };
+      const sv = {};
+      const main332 = await page.evaluate(() => localStorage.getItem('yam_save_v1'));
+      sv.keep = JSON.parse(main332).chron?.some(e => e.t === 'pair.clash');
+      await vp.goto(FILE); await vload();
+      await vp.evaluate(v => localStorage.setItem('yam_save_v1', v), main332);
+      await vp.reload(); await vload();
+      Object.assign(sv, await vp.evaluate(() => { const s = YAM.game; return { reload: s.chronicle.some(e => e.t === 'pair.clash') && s.story.flags.warned === true && s.fact('rule.r1.fired') === 2 }; }));
+      const phase0 = await vp.evaluate(() => { const d = JSON.parse(localStorage.getItem('yam_save_v1')); delete d.chron; delete d.story; localStorage.setItem('yam_save_v1', JSON.stringify(d)); return d.phase; });
+      await vp.reload(); await vload();
+      Object.assign(sv, await vp.evaluate(p0 => { const s = YAM.game;
+        const out = { old: s.phase === p0 && s.squad.length >= 11 && Array.isArray(s.chronicle) && !s.chronicle.length
+          && JSON.stringify(s.story) === JSON.stringify(GameState.freshStory()) && s.fact('rule.x.fired') === 0 && typeof s.facts().date === 'string' };
+        const d = JSON.parse(localStorage.getItem('yam_save_v1'));
+        out.resaved = Array.isArray(d.chron) && d.story && typeof d.story.fired === 'object';
+        out.broken = JSON.stringify(GameState.validStory({ fired: [], flags: null, queue: {} })) === JSON.stringify(GameState.freshStory())
+          && GameState.validChron([null, { t: 'x' }, { d: '2004-09-01', t: 'kid.join' }]).length === 1;
+        s.chron('kid.join', { kid: s.squad[0].id }); s.story.flags.keep = true;
+        s.newSeason(s.season + 1);
+        out.season = !s.chronicle.length && s.story.flags.keep === true;
+        return out; }, phase0));
+      await vp.close();
+      check('v3.32 save: chronicle + story survive a reload; an old save without chron / story loads (empty chronicle, nothing fired) and is saved with them; broken fields → empty; newSeason clears the chronicle, keeps the story flags',
+        Object.values(sv).every(Boolean), JSON.stringify(sv));
+    }
     // v3.31.2 SFX: the module in bare Node (no window, no AudioContext) — every call is a no-op and never throws
     {
       const vm = require('vm');

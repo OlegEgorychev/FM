@@ -1,0 +1,131 @@
+/* =========================================================
+   v3.32 "Chronicle" — the chronicle and the facts (GameState mixin). Spec: claude/spec-v3.32-hronika.md §2.3–2.4.
+   state.chron = [{ d, t, ...data }] — compact entries written with the same names as the story signals (t: 'match.end',
+     'kid.injury', 'rep.change' …). Reset in newSeason; capped at STORY_RT.CHRON_MAX (rep.change entries go first).
+   state.story = { fired: { ruleId: [dates] }, flags: {}, counts: {}, queue: [], sched: [], said: {} } — the rules runtime state
+     (filled by the executor, 11q-story-rules.js). Kept across seasons. Old saves: empty (= nothing has fired).
+   facts() → a flat object over STORY_SCHEMA.facts (scope 'game'), cached per date, dropped on every chron().
+   factOf(kidId, key) / pairFact(a, b, key) → one kid / pair fact; fact(key, of) resolves any key incl. the history families.
+   Hidden kid attributes are never facts: only bands (kid.wealth, pair.band). Reading facts never changes the state.
+   ========================================================= */
+GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {} });
+/** Lazy migration: anything missing or broken → empty. */
+GameState.validStory = s => {
+  const o = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, a = v => Array.isArray(v) ? v : [];
+  if (!s || typeof s !== 'object') return GameState.freshStory();
+  return { fired: o(s.fired), flags: o(s.flags), counts: o(s.counts), queue: a(s.queue), sched: a(s.sched), said: o(s.said) };
+};
+GameState.validChron = c => Array.isArray(c) ? c.filter(e => e && typeof e === 'object' && typeof e.t === 'string' && typeof e.d === 'string') : [];
+/** The fact getters by id (scope 'game'). Every STORY_SCHEMA.facts game id must have one (smoke check). */
+GameState.FACT_GET = {
+  'date': s => s.calendar?.date || null,
+  'weekday': s => s.calendar?.date ? weekKey(s.calendar.date) : 'mon',
+  'month': s => s.calendar?.date ? Number(s.calendar.date.slice(5, 7)) : 1,
+  'phase': (s, x) => s.noSquad || s.inPreseason() || !x.md && !x.leagueDone ? 'preseason' : s.phase === 'seasonEnd' || x.leagueDone ? 'break' : 'league',
+  'md': (s, x) => x.md,
+  'act': (s, x) => 1 + STORY_RT.ACT_MD.filter(m => x.md >= m).length,
+  'table.pos': s => s.league ? s.league.position(0) || 1 : 1,
+  'form.winStreak': (s, x) => GameState.streak(x.res, r => r === 'W'),
+  'form.lossStreak': (s, x) => GameState.streak(x.res, r => r === 'L'),
+  'form.unbeaten': (s, x) => GameState.streak(x.res, r => r !== 'L'),
+  'form.lossesLast4': (s, x) => x.res.slice(-4).filter(r => r === 'L').length,
+  'form.goalsFor': (s, x) => x.gf,
+  'form.goalsAgainst': (s, x) => x.ga,
+  'rep.board': s => s.rep?.board ?? REP.START,
+  'rep.parents': s => s.rep?.parents ?? REP.START,
+  'rep.squad': s => s.rep?.squad ?? REP.START,
+  'budget': s => Math.round(s.budget || 0),
+  'ap': s => { const d = s.calendar?.date, w = s.week; return d && w && w.start >= weekStartOf(d) ? w.ap || 0 : 0; },   // no weekState(): reading must not create a week
+  'squad.size': s => s.squad.length,
+  'squad.injured': s => s.squad.filter(p => p.injuryDays > 0).length,
+  'squad.avgMorale': s => s.squad.length ? Math.round(s.squad.reduce((a, p) => a + p.dyn.morale, 0) / s.squad.length) : 0,
+  'squad.minMorale': s => s.squad.length ? Math.min(...s.squad.map(p => p.dyn.morale)) : 0,
+  'squad.benchedLong': s => s.squad.filter(p => (p.benchStreak || 0) >= STORY_RT.BENCH_STREAK).length,
+};
+/** Kid facts: (state, player) → value. */
+GameState.KID_FACT_GET = {
+  'kid.morale': (s, p) => p.dyn.morale,
+  'kid.injured': (s, p) => p.injuryDays > 0,
+  'kid.inXI': (s, p) => s.lineup.includes(p.id),
+  'kid.benchStreak': (s, p) => p.benchStreak || 0,
+  'kid.goalsSeason': (s, p) => s.seasonStats?.[p.id]?.goals || 0,
+  'kid.wealth': (s, p) => p.wealth,
+  'kid.isCaptain': (s, p) => s.duties?.captain === p.id,
+};
+/** Pair facts: (state, idA, idB) → value. pair.band uses the shared v (not one kid's skewed view). */
+GameState.PAIR_FACT_GET = {
+  'pair.band': (s, a, b) => bondBand(s.bondV(a, b)),
+  'pair.cause': (s, a, b) => s.bond(a, b)?.cause || 'none',
+  'pair.clashes': (s, a, b) => s.chronicle.filter(e => (e.t === 'pair.clash' || e.t === 'pair.fight') && (e.a === a && e.b === b || e.a === b && e.b === a)).length,
+};
+/** The length of the run at the end of `res` where ok(r) holds. */
+GameState.streak = (res, ok) => { let n = 0; for (let i = res.length - 1; i >= 0 && ok(res[i]); i--) n++; return n; };
+
+const ChronicleMixin = {
+  /** Append one chronicle entry (date = today unless data.d is given) and drop the facts cache. Does not save (the caller does). */
+  chron(type, data = {}) {
+    if (!type) return null;
+    const c = this.chron_ || (this.chron_ = []);
+    const e = { d: data.d || this.calendar?.date || '', t: type, ...data };
+    e.d ||= this.calendar?.date || '';
+    c.push(e);
+    while (c.length > STORY_RT.CHRON_MAX) {
+      const i = c.findIndex(x => x.t === 'rep.change');
+      c.splice(i >= 0 ? i : 0, 1);
+    }
+    this._facts = null;
+    return e;
+  },
+  /** The user team's league results so far (fixture order by matchday) + goals. */
+  leagueForm() {
+    const fx = (this.league?.fixtures || []).filter(f => (f.home === 0 || f.away === 0) && this.league.played(f)).sort((a, b) => a.md - b.md);
+    const res = [], out = { res, gf: 0, ga: 0, md: fx.length, leagueDone: !!this.league && fx.length >= this.league.matchdays };
+    for (const f of fx) {
+      const our = f.home === 0 ? f.hg : f.ag, their = f.home === 0 ? f.ag : f.hg;
+      out.gf += our; out.ga += their;
+      res.push(our > their ? 'W' : our < their ? 'L' : 'D');
+    }
+    return out;
+  },
+  /** The flat facts summary (scope 'game'), cached for the current date until the next chron(). force = recompute. */
+  facts(force = false) {
+    const date = this.calendar?.date || '';
+    if (!force && this._facts && this._facts.date === date) return this._facts.f;
+    const x = this.leagueForm(), f = {};
+    for (const def of STORY_SCHEMA.facts) if (def.scope === 'game') f[def.id] = GameState.FACT_GET[def.id](this, x);
+    this._facts = { date, f };
+    return f;
+  },
+  /** One kid fact (key 'kid.*'); null for an unknown kid or key. */
+  factOf(kidId, key) {
+    const p = this.squad.find(k => k.id === kidId), g = GameState.KID_FACT_GET[key];
+    return p && g ? g(this, p) : null;
+  },
+  /** One pair fact (key 'pair.*'); null for a bad pair or key. */
+  pairFact(a, b, key) {
+    const g = GameState.PAIR_FACT_GET[key];
+    return g && a && b && a !== b ? g(this, a, b) : null;
+  },
+  /** Any fact by key. `of` = a kid id (kid.*) or [a, b] (pair.*). History families: flag.x → bool, count.x → number,
+      rule.<id>.fired → times, rule.<id>.daysAgo → days since the last time (−1 never), said.x → bool. Unknown → undefined. */
+  fact(key, of = null) {
+    if (key.startsWith('kid.')) return this.factOf(of, key);
+    if (key.startsWith('pair.')) return Array.isArray(of) ? this.pairFact(of[0], of[1], key) : null;
+    const st = this.story || GameState.freshStory();
+    if (key.startsWith('flag.')) return !!st.flags[key.slice(5)];
+    if (key.startsWith('count.')) return Number(st.counts[key.slice(6)]) || 0;
+    if (key.startsWith('said.')) return !!st.said[key.slice(5)];
+    const m = /^rule\.(.+)\.(fired|daysAgo)$/.exec(key);
+    if (m) {
+      const dates = Array.isArray(st.fired[m[1]]) ? st.fired[m[1]] : [];
+      if (m[2] === 'fired') return dates.length;
+      const last = dates[dates.length - 1];
+      return last && this.calendar?.date ? daysBetween(last, this.calendar.date) : -1;
+    }
+    const f = this.facts();
+    return key in f ? f[key] : undefined;
+  },
+};
+for (const k of Object.keys(ChronicleMixin)) GameState.prototype[k] = ChronicleMixin[k];
+/* state.chron: the array lives in chron_ so the name `chron` stays the method (s.chron(type, data)). */
+Object.defineProperty(GameState.prototype, 'chronicle', { get() { return this.chron_ || (this.chron_ = []); }, set(v) { this.chron_ = GameState.validChron(v); this._facts = null; } });

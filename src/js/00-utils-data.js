@@ -629,4 +629,10 @@ const CAMP = { ARRIVE: 16, LATE: 2, MIN: 12, MAX: 15, SWAPS: 3, PENCIL: 3, CARD_
   PEAK: 22, NEWBIES: 3, NEWBIES_MARKET: 1, UNPICKED: 0.6, COME_SAT: 0.7, MARKET_WRONG: 0.1, GK_PROVEN: -1, YES_UNDER: 20,
   NEWBIE_DAYS: [2, 13] /* days after the trial day: Mon 23 Aug – Fri 3 Sep */ };
 const UNLOCKS = [];   // v3.30: declared only — the full registry ({ id, when: s => bool }) comes in v3.33
+/* v3.32 "Chronicle" — story rules runtime (all [П]). MAX_SCENES_DAY = cutscenes / dialogues a day, MAX_NOTES_DAY = notes a day,
+   QUEUE_DAYS = how long a passed rule waits in the queue, BENCH_STREAK = the kid.bench signal threshold, CHRON_MAX = chronicle
+   entries (rep.change dropped first), SAVE_SLOT = the autosave before a gameOver cutscene, ACT_MD = league matchdays played from which
+   acts 2 / 3 / 4 start (act 1 = before matchday 1). Hidden kid attributes reach the facts only as bands (kid.wealth, pair.band). */
+const STORY_RT = { MAX_SCENES_DAY: 1, MAX_NOTES_DAY: 2, QUEUE_DAYS: 3, BENCH_STREAK: 3, CHRON_MAX: 1500, SAVE_SLOT: 'story-before-end',
+  ACT_MD: [1, 7, 13] };
 const COACH_FIRST = ['Mark', 'Steve', 'Paul', 'Gary', 'Neil', 'Ian', 'Andy', 'Martin', 'Simon', 'Graham', 'Colin', 'Keith', 'Alan', 'Rob', 'Phil', 'Tony'];

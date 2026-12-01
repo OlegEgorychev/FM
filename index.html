@@ -3495,6 +3495,12 @@ const CAMP = { ARRIVE: 16, LATE: 2, MIN: 12, MAX: 15, SWAPS: 3, PENCIL: 3, CARD_
   PEAK: 22, NEWBIES: 3, NEWBIES_MARKET: 1, UNPICKED: 0.6, COME_SAT: 0.7, MARKET_WRONG: 0.1, GK_PROVEN: -1, YES_UNDER: 20,
   NEWBIE_DAYS: [2, 13] /* days after the trial day: Mon 23 Aug – Fri 3 Sep */ };
 const UNLOCKS = [];   // v3.30: declared only — the full registry ({ id, when: s => bool }) comes in v3.33
+/* v3.32 "Chronicle" — story rules runtime (all [П]). MAX_SCENES_DAY = cutscenes / dialogues a day, MAX_NOTES_DAY = notes a day,
+   QUEUE_DAYS = how long a passed rule waits in the queue, BENCH_STREAK = the kid.bench signal threshold, CHRON_MAX = chronicle
+   entries (rep.change dropped first), SAVE_SLOT = the autosave before a gameOver cutscene, ACT_MD = league matchdays played from which
+   acts 2 / 3 / 4 start (act 1 = before matchday 1). Hidden kid attributes reach the facts only as bands (kid.wealth, pair.band). */
+const STORY_RT = { MAX_SCENES_DAY: 1, MAX_NOTES_DAY: 2, QUEUE_DAYS: 3, BENCH_STREAK: 3, CHRON_MAX: 1500, SAVE_SLOT: 'story-before-end',
+  ACT_MD: [1, 7, 13] };
 const COACH_FIRST = ['Mark', 'Steve', 'Paul', 'Gary', 'Neil', 'Ian', 'Andy', 'Martin', 'Simon', 'Graham', 'Colin', 'Keith', 'Alan', 'Rob', 'Phil', 'Tony'];
 /* =========================================================
    v3.31.2 SFX — procedural UI sounds (Web Audio, no audio files).
@@ -7175,6 +7181,7 @@ class GameState {
     this.bonds = null; this.bondMeta = { known: {}, matches: {} }; this.draft.twins = {};   // v3.25 bonds (built at the end of the draft)
     this.newSeason(SEASON.FIRST_YEAR, true);   // v3.30: the first Saturday is the trial day (no friendly)
     this.coach = null; this.poster = null; this.tut = null;   // v3.30 (set by NEW_COACH.EXE / the map)
+    this.story = GameState.freshStory();   // v3.32 story rules runtime (05f-chronicle.js)
     this.phase = 'intro'; this.intro = { step: 'coach' };   // v3.30: the story first (see 05c-story.js)
     if (GameState.skipIntro()) this.skipToTrial();
     this.save();
@@ -7244,6 +7251,7 @@ class GameState {
     this.review = null; this.lossStreak = 0;   // v3.19
     this.after = null; this.parentComplaints = [];   // v3.20
     this.camp = null;   // v3.31: the camp belongs to the first preseason of a new academy only
+    this.chronicle = [];   // v3.32: the chronicle is one season long
     this.save();
   }
 
@@ -8731,6 +8739,7 @@ class GameState {
         budget: this.budget, rep: this.rep, duties: this.duties, captaincy: this.captaincy, today: this.today, week: this.week || null, away: this.away || null, worldEvent: this.worldEvent || null, worldLast: this.worldLast || null, worldSalt: this.worldSalt || null, ledger: this.ledger || {}, fees: this.fees || null, cohesion: this.cohesion ?? COH.START, stats: this.stats || {}, newsSeen: this.newsSeen || {}, excuseLog: this.excuseLog || [], fines: this.fines || [], gkByHand: this.gkByHand || null, expelled: this.expelled || [], bonds: this.bonds || null, bondMeta: this.bondMeta || null,
         coach: this.coach || null, tut: this.tut || null, poster: this.poster || null, intro: this.intro || null,   // v3.30
         camp: this.camp || null,   // v3.31
+        chron: this.chronicle, story: this.story || GameState.freshStory(),   // v3.32
         pendingEvent: this.pendingEvent, eventLog: this.eventLog, eventQueue: this.eventQueue,
       }));
     } catch (e) { /* storage unavailable: play in memory */ }
@@ -8757,6 +8766,7 @@ class GameState {
         this.coach = d.coach && d.coach.first ? d.coach : null;
         this.tut = GameState.validTut(d.tut) || (d.phase === 'intro' ? null : GameState.legacyTut());   // a v3.29 draft save: no hints
         this.poster = d.poster && Array.isArray(d.poster.places) ? d.poster : null;
+        this.chronicle = d.chron; this.story = GameState.validStory(d.story);   // v3.32 (lazy: missing → empty)
         this.save();
         return true;
       }
@@ -8837,6 +8847,7 @@ class GameState {
       this.intro = null;
       this.camp = d.camp && typeof d.camp === 'object' && Array.isArray(d.camp.games) && d.calendar?.start ? { news: [], cut: [], late: [], order: [], arrived: {}, gems: {}, ...d.camp } : null;   // v3.31 (in-season saves: none)
       this.campEnsure();   // v3.31.1: a v3.31 camp save gets campFrom + the newcomer plan (no keeper guarantee after the fact)
+      this.chronicle = d.chron; this.story = GameState.validStory(d.story);   // v3.32 (old saves: empty chronicle, nothing fired)
       this.save();
       return true;
     } catch (e) { return false; }
@@ -10427,6 +10438,248 @@ const CampMixin = {
   },
 };
 for (const k of Object.keys(CampMixin)) GameState.prototype[k] = CampMixin[k];
+/* =========================================================
+   v3.32 "Chronicle" — STORY_SCHEMA: the single source of truth for story rules (design: claude/design-v3.32-v3.34-redaktor.md).
+   Pure data (no functions) so `node tools/schema.js` can dump it to JSON for tools/story-editor.html.
+   - triggers: the signals the game sends (story.signal(type, ctx)); `ctx` = the context vars a trigger brings ($kid, $opp …),
+     `params` = what the editor asks for (a date, a window, a scale).
+   - facts: the flat summary GameState.facts() returns. type: number (min / max) | bool | enum (options) | date (ISO string).
+     scope: 'game' (facts()), 'kid' (factOf(kidId, key)), 'pair' (pairFact(a, b, key)).
+   - families: open-ended history facts (flag.<name>, count.<name>, rule.<id>.fired …), resolved by fact(key).
+   - ops: the condition operators allowed per fact type.
+   - effects: the v1 effect catalog with its limits (a rule cannot push the economy further; stronger = code, on purpose).
+   - npcs: adults for labels (dialogue casting comes in v3.33).
+   Labels are for the editor and DEBUG.EXE (developer tools), EN + RU.
+   ========================================================= */
+const STORY_SCHEMA = {
+  version: 1,
+  triggers: [
+    { id: 'time.date', group: 'time', label: { en: 'On a date (morning)', ru: 'В выбранный день (утро)' }, params: [{ id: 'date', type: 'date' }], ctx: [] },
+    { id: 'time.window', group: 'time', label: { en: 'Every morning in a window', ru: 'Каждое утро в окне' },
+      params: [{ id: 'from', type: 'date' }, { id: 'to', type: 'date' }], ctx: ['$daysLeft', '$fallback'] },
+    { id: 'time.week', group: 'time', label: { en: 'Monday', ru: 'Понедельник' }, params: [], ctx: ['$week'] },
+    { id: 'time.month', group: 'time', label: { en: '1st of the month (after KASSA)', ru: '1-е число (после KASSA)' }, params: [], ctx: ['$month'] },
+    { id: 'match.end', group: 'match', label: { en: 'After a match', ru: 'После матча' }, params: [],
+      ctx: ['$opp', '$gf', '$ga', '$res', '$margin', '$md', '$venue', '$scorers', '$motm', '$friendly'] },
+    { id: 'kid.injury', group: 'kid', label: { en: 'A kid got injured', ru: 'Ребёнок травмирован' }, params: [], ctx: ['$kid', '$days'] },
+    { id: 'kid.return', group: 'kid', label: { en: 'A kid is back from injury', ru: 'Вернулся после травмы' }, params: [], ctx: ['$kid', '$daysOut'] },
+    { id: 'kid.bench', group: 'kid', label: { en: 'Bench streak reached the threshold', ru: 'Серия скамейки достигла порога' }, params: [], ctx: ['$kid', '$streak'] },
+    { id: 'kid.leave', group: 'kid', label: { en: 'A kid left', ru: 'Ребёнок ушёл' }, params: [], ctx: ['$kid', '$why'] },
+    { id: 'kid.join', group: 'kid', label: { en: 'A newcomer joined', ru: 'Пришёл новичок' }, params: [], ctx: ['$kid'] },
+    { id: 'pair.clash', group: 'pair', label: { en: 'A clash', ru: 'Стычка' }, params: [], ctx: ['$a', '$b', '$cause'] },
+    { id: 'pair.fight', group: 'pair', label: { en: 'A fight', ru: 'Драка' }, params: [], ctx: ['$a', '$b', '$cause'] },
+    { id: 'pair.band', group: 'pair', label: { en: 'A pair moved to a new bond band', ru: 'Пара перешла в новую полосу связи' }, params: [], ctx: ['$a', '$b', '$band'] },
+    { id: 'captain.change', group: 'team', label: { en: 'New captain', ru: 'Новый капитан' }, params: [], ctx: ['$kid', '$prev'] },
+    { id: 'rep.change', group: 'team', label: { en: 'A scale changed', ru: 'Изменилась шкала' },
+      params: [{ id: 'scale', type: 'enum', options: ['board', 'parents', 'squad'] }], ctx: ['$scale', '$from', '$to'] },
+    { id: 'money.kassa', group: 'money', label: { en: 'KASSA closed', ru: 'Закрыта KASSA' }, params: [], ctx: ['$balance', '$level'] },
+    { id: 'rule.done', group: 'story', label: { en: 'Another rule played', ru: 'Сыграло другое правило' }, params: [{ id: 'rule', type: 'rule' }], ctx: ['$rule', '$choice'] },
+    { id: 'rule.scheduled', group: 'story', label: { en: 'Scheduled run (effect "in N days")', ru: 'Отложенный запуск (эффект «через N дней»)' }, params: [], ctx: ['(source rule context)'] },
+  ],
+  facts: [
+    // time
+    { id: 'date', group: 'time', scope: 'game', type: 'date', label: { en: 'Date', ru: 'Дата' } },
+    { id: 'weekday', group: 'time', scope: 'game', type: 'enum', options: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], label: { en: 'Weekday', ru: 'День недели' } },
+    { id: 'month', group: 'time', scope: 'game', type: 'number', min: 1, max: 12, label: { en: 'Month', ru: 'Месяц' } },
+    { id: 'phase', group: 'time', scope: 'game', type: 'enum', options: ['preseason', 'league', 'break'], label: { en: 'Season phase', ru: 'Фаза сезона' } },
+    { id: 'md', group: 'time', scope: 'game', type: 'number', min: 0, max: 18, label: { en: 'League matches played', ru: 'Сыграно туров' } },
+    { id: 'act', group: 'time', scope: 'game', type: 'number', min: 1, max: 4, label: { en: 'Act', ru: 'Акт' } },
+    // table and form (league matches only)
+    { id: 'table.pos', group: 'form', scope: 'game', type: 'number', min: 1, max: 10, label: { en: 'Table position', ru: 'Место в таблице' } },
+    { id: 'form.winStreak', group: 'form', scope: 'game', type: 'number', min: 0, max: 18, label: { en: 'Wins in a row', ru: 'Побед подряд' } },
+    { id: 'form.lossStreak', group: 'form', scope: 'game', type: 'number', min: 0, max: 18, label: { en: 'Losses in a row', ru: 'Поражений подряд' } },
+    { id: 'form.unbeaten', group: 'form', scope: 'game', type: 'number', min: 0, max: 18, label: { en: 'Unbeaten run', ru: 'Без поражений подряд' } },
+    { id: 'form.lossesLast4', group: 'form', scope: 'game', type: 'number', min: 0, max: 4, label: { en: 'Losses in the last 4', ru: 'Поражений за 4 тура' } },
+    { id: 'form.goalsFor', group: 'form', scope: 'game', type: 'number', min: 0, max: 200, label: { en: 'Goals scored (season)', ru: 'Забито за сезон' } },
+    { id: 'form.goalsAgainst', group: 'form', scope: 'game', type: 'number', min: 0, max: 200, label: { en: 'Goals conceded (season)', ru: 'Пропущено за сезон' } },
+    // scales
+    { id: 'rep.board', group: 'scales', scope: 'game', type: 'number', min: 0, max: 100, label: { en: 'Board trust', ru: 'Доверие Совета' } },
+    { id: 'rep.parents', group: 'scales', scope: 'game', type: 'number', min: 0, max: 100, label: { en: 'Parents', ru: 'Родители' } },
+    { id: 'rep.squad', group: 'scales', scope: 'game', type: 'number', min: 0, max: 100, label: { en: 'Squad', ru: 'Команда' } },
+    { id: 'budget', group: 'scales', scope: 'game', type: 'number', min: -5000, max: 20000, label: { en: 'Academy money ($)', ru: 'Касса академии ($)' } },
+    { id: 'ap', group: 'scales', scope: 'game', type: 'number', min: 0, max: 7, label: { en: 'Action points left this week', ru: 'Осталось ОД на неделю' } },
+    // squad
+    { id: 'squad.size', group: 'squad', scope: 'game', type: 'number', min: 0, max: 30, label: { en: 'Squad size', ru: 'Размер состава' } },
+    { id: 'squad.injured', group: 'squad', scope: 'game', type: 'number', min: 0, max: 30, label: { en: 'Injured kids', ru: 'Травмированных' } },
+    { id: 'squad.avgMorale', group: 'squad', scope: 'game', type: 'number', min: 0, max: 100, label: { en: 'Average morale', ru: 'Средняя мораль' } },
+    { id: 'squad.minMorale', group: 'squad', scope: 'game', type: 'number', min: 0, max: 100, label: { en: 'Lowest morale', ru: 'Минимальная мораль' } },
+    { id: 'squad.benchedLong', group: 'squad', scope: 'game', type: 'number', min: 0, max: 30, label: { en: 'On the bench ≥ 3 matches', ru: 'На скамейке ≥ 3 тура' } },
+    // one kid (via the trigger's $kid or, from v3.33, a cast slot)
+    { id: 'kid.morale', group: 'kid', scope: 'kid', type: 'number', min: 0, max: 100, label: { en: 'Morale', ru: 'Мораль' } },
+    { id: 'kid.injured', group: 'kid', scope: 'kid', type: 'bool', label: { en: 'Injured', ru: 'Травмирован' } },
+    { id: 'kid.inXI', group: 'kid', scope: 'kid', type: 'bool', label: { en: 'In the starting XI', ru: 'В стартовом составе' } },
+    { id: 'kid.benchStreak', group: 'kid', scope: 'kid', type: 'number', min: 0, max: 99, label: { en: 'Bench streak', ru: 'Серия скамейки' } },
+    { id: 'kid.goalsSeason', group: 'kid', scope: 'kid', type: 'number', min: 0, max: 100, label: { en: 'Goals this season', ru: 'Голов за сезон' } },
+    { id: 'kid.wealth', group: 'kid', scope: 'kid', type: 'enum', options: ['rich', 'middle', 'poor'], label: { en: 'Family wealth (band)', ru: 'Достаток семьи (полоса)' } },
+    { id: 'kid.isCaptain', group: 'kid', scope: 'kid', type: 'bool', label: { en: 'Captain', ru: 'Капитан' } },
+    // a pair (via $a / $b)
+    { id: 'pair.band', group: 'pair', scope: 'pair', type: 'enum', options: ['best', 'mates', 'neutral', 'cold', 'war'], label: { en: 'Bond band', ru: 'Полоса связи' } },
+    { id: 'pair.cause', group: 'pair', scope: 'pair', type: 'enum', options: ['none', 'position', 'grudge', 'blame', 'envy', 'temper', 'unfair'], label: { en: 'Cause of the conflict', ru: 'Причина конфликта' } },
+    { id: 'pair.clashes', group: 'pair', scope: 'pair', type: 'number', min: 0, max: 50, label: { en: 'Clashes this season', ru: 'Стычек за сезон' } },
+  ],
+  families: [
+    { prefix: 'flag.', suffix: '', type: 'bool', label: { en: 'Flag', ru: 'Флаг' } },
+    { prefix: 'count.', suffix: '', type: 'number', min: -999, max: 999, label: { en: 'Counter', ru: 'Счётчик' } },
+    { prefix: 'rule.', suffix: '.fired', type: 'number', min: 0, max: 999, label: { en: 'Times a rule played', ru: 'Сколько раз сыграло правило' } },
+    { prefix: 'rule.', suffix: '.daysAgo', type: 'number', min: -1, max: 9999, label: { en: 'Days since a rule played (−1 = never)', ru: 'Дней с последнего срабатывания (−1 = никогда)' } },
+    { prefix: 'said.', suffix: '', type: 'bool', label: { en: 'Line already said', ru: 'Реплика уже звучала' } },
+  ],
+  ops: {
+    number: ['=', '!=', '<', '<=', '>', '>='],
+    bool: ['is', 'not'],
+    enum: ['=', '!=', 'in'],
+    date: ['=', '!=', '<', '<=', '>', '>='],
+  },
+  effects: [
+    { id: 'flag', label: { en: 'Set / clear a flag', ru: 'Поставить / снять флаг' }, params: [{ id: 'name', type: 'string' }, { id: 'on', type: 'bool' }] },
+    { id: 'count', label: { en: 'Counter ±', ru: 'Счётчик ±' }, params: [{ id: 'name', type: 'string' }, { id: 'by', type: 'number' }] },
+    { id: 'morale', label: { en: 'Morale ±', ru: 'Мораль ±' }, params: [{ id: 'who', type: 'enum', options: ['$kid', 'all'] }, { id: 'by', type: 'number' }],
+      limit: { kid: 20, all: 10 } },
+    { id: 'bond', label: { en: 'Bond ±', ru: 'Связь ±' }, params: [{ id: 'a', type: 'slot' }, { id: 'b', type: 'slot' }, { id: 'by', type: 'number' }], limit: { abs: 20 } },
+    { id: 'rep', label: { en: 'Scale ±', ru: 'Шкала ±' }, params: [{ id: 'scale', type: 'enum', options: ['board', 'parents', 'squad'] }, { id: 'by', type: 'number' }], limit: { abs: 15 } },
+    { id: 'money', label: { en: 'Academy money ±', ru: 'Касса академии ±' }, params: [{ id: 'by', type: 'number' }], limit: { abs: 300 } },
+    { id: 'schedule', label: { en: 'Run a rule in N days', ru: 'Запустить правило через N дней' }, params: [{ id: 'rule', type: 'rule' }, { id: 'days', type: 'number' }], limit: { min: 1 } },
+    { id: 'gameOver', label: { en: 'Game over (ending)', ru: 'Конец игры (концовка)' }, params: [{ id: 'ending', type: 'string' }], limit: { only: 'cutscene' } },
+  ],
+  npcs: [
+    { id: 'bailey', name: { en: 'Mr Bailey', ru: 'мистер Бейли' } },
+    { id: 'maggie', name: { en: 'Maggie', ru: 'Мэгги' } },
+    { id: 'fletcher', name: { en: 'Fletcher', ru: 'Флетчер' } },
+    { id: 'bernie', name: { en: 'Bernie', ru: 'Берни' } },
+    { id: 'duffy', name: { en: 'Mrs Duffy', ru: 'миссис Даффи' } },
+  ],
+};
+/* =========================================================
+   v3.32 "Chronicle" — the chronicle and the facts (GameState mixin). Spec: claude/spec-v3.32-hronika.md §2.3–2.4.
+   state.chron = [{ d, t, ...data }] — compact entries written with the same names as the story signals (t: 'match.end',
+     'kid.injury', 'rep.change' …). Reset in newSeason; capped at STORY_RT.CHRON_MAX (rep.change entries go first).
+   state.story = { fired: { ruleId: [dates] }, flags: {}, counts: {}, queue: [], sched: [], said: {} } — the rules runtime state
+     (filled by the executor, 11q-story-rules.js). Kept across seasons. Old saves: empty (= nothing has fired).
+   facts() → a flat object over STORY_SCHEMA.facts (scope 'game'), cached per date, dropped on every chron().
+   factOf(kidId, key) / pairFact(a, b, key) → one kid / pair fact; fact(key, of) resolves any key incl. the history families.
+   Hidden kid attributes are never facts: only bands (kid.wealth, pair.band). Reading facts never changes the state.
+   ========================================================= */
+GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {} });
+/** Lazy migration: anything missing or broken → empty. */
+GameState.validStory = s => {
+  const o = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, a = v => Array.isArray(v) ? v : [];
+  if (!s || typeof s !== 'object') return GameState.freshStory();
+  return { fired: o(s.fired), flags: o(s.flags), counts: o(s.counts), queue: a(s.queue), sched: a(s.sched), said: o(s.said) };
+};
+GameState.validChron = c => Array.isArray(c) ? c.filter(e => e && typeof e === 'object' && typeof e.t === 'string' && typeof e.d === 'string') : [];
+/** The fact getters by id (scope 'game'). Every STORY_SCHEMA.facts game id must have one (smoke check). */
+GameState.FACT_GET = {
+  'date': s => s.calendar?.date || null,
+  'weekday': s => s.calendar?.date ? weekKey(s.calendar.date) : 'mon',
+  'month': s => s.calendar?.date ? Number(s.calendar.date.slice(5, 7)) : 1,
+  'phase': (s, x) => s.noSquad || s.inPreseason() || !x.md && !x.leagueDone ? 'preseason' : s.phase === 'seasonEnd' || x.leagueDone ? 'break' : 'league',
+  'md': (s, x) => x.md,
+  'act': (s, x) => 1 + STORY_RT.ACT_MD.filter(m => x.md >= m).length,
+  'table.pos': s => s.league ? s.league.position(0) || 1 : 1,
+  'form.winStreak': (s, x) => GameState.streak(x.res, r => r === 'W'),
+  'form.lossStreak': (s, x) => GameState.streak(x.res, r => r === 'L'),
+  'form.unbeaten': (s, x) => GameState.streak(x.res, r => r !== 'L'),
+  'form.lossesLast4': (s, x) => x.res.slice(-4).filter(r => r === 'L').length,
+  'form.goalsFor': (s, x) => x.gf,
+  'form.goalsAgainst': (s, x) => x.ga,
+  'rep.board': s => s.rep?.board ?? REP.START,
+  'rep.parents': s => s.rep?.parents ?? REP.START,
+  'rep.squad': s => s.rep?.squad ?? REP.START,
+  'budget': s => Math.round(s.budget || 0),
+  'ap': s => { const d = s.calendar?.date, w = s.week; return d && w && w.start >= weekStartOf(d) ? w.ap || 0 : 0; },   // no weekState(): reading must not create a week
+  'squad.size': s => s.squad.length,
+  'squad.injured': s => s.squad.filter(p => p.injuryDays > 0).length,
+  'squad.avgMorale': s => s.squad.length ? Math.round(s.squad.reduce((a, p) => a + p.dyn.morale, 0) / s.squad.length) : 0,
+  'squad.minMorale': s => s.squad.length ? Math.min(...s.squad.map(p => p.dyn.morale)) : 0,
+  'squad.benchedLong': s => s.squad.filter(p => (p.benchStreak || 0) >= STORY_RT.BENCH_STREAK).length,
+};
+/** Kid facts: (state, player) → value. */
+GameState.KID_FACT_GET = {
+  'kid.morale': (s, p) => p.dyn.morale,
+  'kid.injured': (s, p) => p.injuryDays > 0,
+  'kid.inXI': (s, p) => s.lineup.includes(p.id),
+  'kid.benchStreak': (s, p) => p.benchStreak || 0,
+  'kid.goalsSeason': (s, p) => s.seasonStats?.[p.id]?.goals || 0,
+  'kid.wealth': (s, p) => p.wealth,
+  'kid.isCaptain': (s, p) => s.duties?.captain === p.id,
+};
+/** Pair facts: (state, idA, idB) → value. pair.band uses the shared v (not one kid's skewed view). */
+GameState.PAIR_FACT_GET = {
+  'pair.band': (s, a, b) => bondBand(s.bondV(a, b)),
+  'pair.cause': (s, a, b) => s.bond(a, b)?.cause || 'none',
+  'pair.clashes': (s, a, b) => s.chronicle.filter(e => (e.t === 'pair.clash' || e.t === 'pair.fight') && (e.a === a && e.b === b || e.a === b && e.b === a)).length,
+};
+/** The length of the run at the end of `res` where ok(r) holds. */
+GameState.streak = (res, ok) => { let n = 0; for (let i = res.length - 1; i >= 0 && ok(res[i]); i--) n++; return n; };
+
+const ChronicleMixin = {
+  /** Append one chronicle entry (date = today unless data.d is given) and drop the facts cache. Does not save (the caller does). */
+  chron(type, data = {}) {
+    if (!type) return null;
+    const c = this.chron_ || (this.chron_ = []);
+    const e = { d: data.d || this.calendar?.date || '', t: type, ...data };
+    e.d ||= this.calendar?.date || '';
+    c.push(e);
+    while (c.length > STORY_RT.CHRON_MAX) {
+      const i = c.findIndex(x => x.t === 'rep.change');
+      c.splice(i >= 0 ? i : 0, 1);
+    }
+    this._facts = null;
+    return e;
+  },
+  /** The user team's league results so far (fixture order by matchday) + goals. */
+  leagueForm() {
+    const fx = (this.league?.fixtures || []).filter(f => (f.home === 0 || f.away === 0) && this.league.played(f)).sort((a, b) => a.md - b.md);
+    const res = [], out = { res, gf: 0, ga: 0, md: fx.length, leagueDone: !!this.league && fx.length >= this.league.matchdays };
+    for (const f of fx) {
+      const our = f.home === 0 ? f.hg : f.ag, their = f.home === 0 ? f.ag : f.hg;
+      out.gf += our; out.ga += their;
+      res.push(our > their ? 'W' : our < their ? 'L' : 'D');
+    }
+    return out;
+  },
+  /** The flat facts summary (scope 'game'), cached for the current date until the next chron(). force = recompute. */
+  facts(force = false) {
+    const date = this.calendar?.date || '';
+    if (!force && this._facts && this._facts.date === date) return this._facts.f;
+    const x = this.leagueForm(), f = {};
+    for (const def of STORY_SCHEMA.facts) if (def.scope === 'game') f[def.id] = GameState.FACT_GET[def.id](this, x);
+    this._facts = { date, f };
+    return f;
+  },
+  /** One kid fact (key 'kid.*'); null for an unknown kid or key. */
+  factOf(kidId, key) {
+    const p = this.squad.find(k => k.id === kidId), g = GameState.KID_FACT_GET[key];
+    return p && g ? g(this, p) : null;
+  },
+  /** One pair fact (key 'pair.*'); null for a bad pair or key. */
+  pairFact(a, b, key) {
+    const g = GameState.PAIR_FACT_GET[key];
+    return g && a && b && a !== b ? g(this, a, b) : null;
+  },
+  /** Any fact by key. `of` = a kid id (kid.*) or [a, b] (pair.*). History families: flag.x → bool, count.x → number,
+      rule.<id>.fired → times, rule.<id>.daysAgo → days since the last time (−1 never), said.x → bool. Unknown → undefined. */
+  fact(key, of = null) {
+    if (key.startsWith('kid.')) return this.factOf(of, key);
+    if (key.startsWith('pair.')) return Array.isArray(of) ? this.pairFact(of[0], of[1], key) : null;
+    const st = this.story || GameState.freshStory();
+    if (key.startsWith('flag.')) return !!st.flags[key.slice(5)];
+    if (key.startsWith('count.')) return Number(st.counts[key.slice(6)]) || 0;
+    if (key.startsWith('said.')) return !!st.said[key.slice(5)];
+    const m = /^rule\.(.+)\.(fired|daysAgo)$/.exec(key);
+    if (m) {
+      const dates = Array.isArray(st.fired[m[1]]) ? st.fired[m[1]] : [];
+      if (m[2] === 'fired') return dates.length;
+      const last = dates[dates.length - 1];
+      return last && this.calendar?.date ? daysBetween(last, this.calendar.date) : -1;
+    }
+    const f = this.facts();
+    return key in f ? f[key] : undefined;
+  },
+};
+for (const k of Object.keys(ChronicleMixin)) GameState.prototype[k] = ChronicleMixin[k];
+/* state.chron: the array lives in chron_ so the name `chron` stays the method (s.chron(type, data)). */
+Object.defineProperty(GameState.prototype, 'chronicle', { get() { return this.chron_ || (this.chron_ = []); }, set(v) { this.chron_ = GameState.validChron(v); this._facts = null; } });
 /* =========================================================
    MATCH ENGINE
    Zones are relative to the team in possession:

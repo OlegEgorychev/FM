@@ -36,6 +36,7 @@ class GameState {
     this.bonds = null; this.bondMeta = { known: {}, matches: {} }; this.draft.twins = {};   // v3.25 bonds (built at the end of the draft)
     this.newSeason(SEASON.FIRST_YEAR, true);   // v3.30: the first Saturday is the trial day (no friendly)
     this.coach = null; this.poster = null; this.tut = null;   // v3.30 (set by NEW_COACH.EXE / the map)
+    this.story = GameState.freshStory();   // v3.32 story rules runtime (05f-chronicle.js)
     this.phase = 'intro'; this.intro = { step: 'coach' };   // v3.30: the story first (see 05c-story.js)
     if (GameState.skipIntro()) this.skipToTrial();
     this.save();
@@ -105,6 +106,7 @@ class GameState {
     this.review = null; this.lossStreak = 0;   // v3.19
     this.after = null; this.parentComplaints = [];   // v3.20
     this.camp = null;   // v3.31: the camp belongs to the first preseason of a new academy only
+    this.chronicle = [];   // v3.32: the chronicle is one season long
     this.save();
   }
 
@@ -1592,6 +1594,7 @@ class GameState {
         budget: this.budget, rep: this.rep, duties: this.duties, captaincy: this.captaincy, today: this.today, week: this.week || null, away: this.away || null, worldEvent: this.worldEvent || null, worldLast: this.worldLast || null, worldSalt: this.worldSalt || null, ledger: this.ledger || {}, fees: this.fees || null, cohesion: this.cohesion ?? COH.START, stats: this.stats || {}, newsSeen: this.newsSeen || {}, excuseLog: this.excuseLog || [], fines: this.fines || [], gkByHand: this.gkByHand || null, expelled: this.expelled || [], bonds: this.bonds || null, bondMeta: this.bondMeta || null,
         coach: this.coach || null, tut: this.tut || null, poster: this.poster || null, intro: this.intro || null,   // v3.30
         camp: this.camp || null,   // v3.31
+        chron: this.chronicle, story: this.story || GameState.freshStory(),   // v3.32
         pendingEvent: this.pendingEvent, eventLog: this.eventLog, eventQueue: this.eventQueue,
       }));
     } catch (e) { /* storage unavailable: play in memory */ }
@@ -1618,6 +1621,7 @@ class GameState {
         this.coach = d.coach && d.coach.first ? d.coach : null;
         this.tut = GameState.validTut(d.tut) || (d.phase === 'intro' ? null : GameState.legacyTut());   // a v3.29 draft save: no hints
         this.poster = d.poster && Array.isArray(d.poster.places) ? d.poster : null;
+        this.chronicle = d.chron; this.story = GameState.validStory(d.story);   // v3.32 (lazy: missing → empty)
         this.save();
         return true;
       }
@@ -1698,6 +1702,7 @@ class GameState {
       this.intro = null;
       this.camp = d.camp && typeof d.camp === 'object' && Array.isArray(d.camp.games) && d.calendar?.start ? { news: [], cut: [], late: [], order: [], arrived: {}, gems: {}, ...d.camp } : null;   // v3.31 (in-season saves: none)
       this.campEnsure();   // v3.31.1: a v3.31 camp save gets campFrom + the newcomer plan (no keeper guarantee after the fact)
+      this.chronicle = d.chron; this.story = GameState.validStory(d.story);   // v3.32 (old saves: empty chronicle, nothing fired)
       this.save();
       return true;
     } catch (e) { return false; }
