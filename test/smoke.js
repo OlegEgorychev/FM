@@ -5173,6 +5173,47 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       });
       check('v3.32 rules runtime (units): effect limits (morale 10 / 20, rep 15, bond 20, gameOver cutscene-only); repeat once / season / every N days / always; conditions as data (= ≠ < ≤ > ≥, exists / not, in, all / any / not, kid facts via $kid, $ctx); windows (MM-DD, over New Year, fallback on the last day), dates, scale / self filters; notes: brief = important line, notebook clue, ≤ 2 a day, conditions re-checked; no random event on a story-scene day; ≤ 2 ms a signal with 200 rules',
         Object.entries(ru).every(([k, v]) => k === 'ms' || v === true), JSON.stringify(ru));
+      // DEBUG.EXE → STORY: rules table, "Why not" (✓ / ✗ + values), Fire now (note / cutscene, not a repeat), Reset, Export, Go to date
+      const dg = await rp.evaluate(() => {
+        const s = YAM.game, ui = YAM.ui, D = ui.debug, out = {}, keep = JSON.stringify(s.story), d = s.calendar.date;
+        Object.assign(I18N.en, { 'sr.d.n': 'Debug note', 'sr.d.s': 'Debug scene' }); Object.assign(I18N.ru, { 'sr.d.n': 'Отладочная заметка', 'sr.d.s': 'Отладочная сцена' });
+        StoryRules.use([
+          { id: 'dbg_note', name: 'Note', trigger: { type: 'match.end' }, if: { all: [{ f: 'rep.board', op: '>', v: 200 }, { f: 'squad.size', op: '>=', v: 1 }] },
+            insert: { kind: 'note', channel: 'diary', text: 'sr.d.n' }, effects: [{ type: 'flag', name: 'dn' }] },
+          { id: 'dbg_scene', trigger: { type: 'time.date', date: d.slice(5) }, insert: { kind: 'cutscene', frames: [{ img: 'assets/office.webp', text: ['sr.d.s'] }] } }]);
+        D.open(); D.tab = 'story'; D.stRule = 'dbg_note'; D.render();
+        const why = document.getElementById('dbg-st-why'), txt = why?.textContent || '';
+        out.table = document.querySelectorAll('#dbg-st-rules tbody tr').length === 2 && !!document.querySelector('[data-dtab="story"]') && L.t('dbg.tabStory') !== 'dbg.tabStory';
+        out.why = !!why && why.querySelectorAll('.dbg-no').length >= 1 && why.querySelectorAll('.dbg-ok').length >= 2 && txt.includes('rep.board') && txt.includes(String(s.rep.board))
+          && txt.includes(String(s.squad.length)) && document.getElementById('dbg-st-would').textContent === 'BLOCKED';
+        document.querySelector('[data-cheat="st:fire"]').click();
+        out.fireNote = s.story.flags.dn === true && !(s.story.fired.dbg_note || []).length && s.diary.some(e => e.key === 'sr.d.n' && e.date === d);
+        document.querySelector('[data-cheat="st:sel:dbg_scene"]').click();
+        out.whyScene = document.getElementById('dbg-st-why').textContent.includes('time.date ' + d.slice(5)) && document.getElementById('dbg-st-would').textContent === 'WOULD FIRE';
+        document.querySelector('[data-cheat="st:fire"]').click();
+        out.fireScene = ui.story.cutscene.isOpen && !D.isOpen && ui.storyRules.playing;
+        ui.story.cutscene.skip();
+        out.sceneDone = !ui.storyRules.playing && !(s.story.fired.dbg_scene || []).length && s.story.today.scenes === 0;
+        s.story.fired = { dbg_scene: [d] }; D.open(); D.tab = 'story'; D.render();
+        document.querySelector('[data-cheat="st:reset"]').click();
+        out.reset = !Object.keys(s.story.fired).length && !s.story.queue.length;
+        let got = null; const dl = ui.download; ui.download = (name, text) => { got = { name, text }; };
+        document.querySelector('[data-cheat="st:export"]').click(); ui.download = dl;
+        out.export = !!got && /^yam-chronicle-s\d+-\d{4}-\d\d-\d\d\.json$/.test(got.name) && Array.isArray(JSON.parse(got.text).chron) && JSON.parse(got.text).chron.length === s.chronicle.length;
+        out.kv = document.getElementById('dbg-st-kv').textContent.includes('dn=true');
+        window.__dgKeep = keep; window.__dgTarget = isoAdd(d, 5);
+        document.getElementById('dbg-st-date').value = window.__dgTarget;
+        document.querySelector('[data-cheat="st:goto"]').click();
+        out.gotoStarted = !!D.goto && !D.isOpen;
+        return out;
+      });
+      await rp.waitForFunction(() => !YAM.ui.debug.goto, null, { timeout: 120000, polling: 50 });
+      Object.assign(dg, await rp.evaluate(() => { const s = YAM.game, ui = YAM.ui;
+        const ok = s.calendar.date >= window.__dgTarget && ui.autoPolicy === null && !ui.cal.running;
+        StoryRules.use(null); s.story = GameState.validStory(JSON.parse(window.__dgKeep)); s.save();
+        return { goto: ok }; }));
+      check('v3.32 DEBUG.EXE → STORY: rules table, "Why not" (trigger / repeat / limit / every condition ✓ ✗ with the actual value), Fire now for a note and a cutscene (conditions ignored, not a repeat), Reset fired, Export chronicle .json, flags / queue, Go to date (Quick Sim fast-forward)',
+        Object.values(dg).every(v => v === true), JSON.stringify(dg));
       // a live run: two cutscenes on one day → the second waits a day; effects capped; schedule → rule.scheduled → gameOver → "Season over" → Load save
       const rl0 = await rp.evaluate(() => { const s = YAM.game, d1 = isoAdd(s.calendar.date, 1);
         window.__t = { money0: s.budget, board0: s.rep.board, story0: Object.values(s.ledger || {}).reduce((a, m) => a + (m.story || 0), 0) };

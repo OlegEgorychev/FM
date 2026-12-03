@@ -60,6 +60,7 @@ class DebugConsole {
     document.getElementById('debug-ok').addEventListener('click', () => this.close());
     this.layer.addEventListener('mousedown', e => { if (e.target === this.layer) this.close(); });
     this.layer.querySelectorAll('[data-dtab]').forEach(b => b.addEventListener('click', () => { this.tab = b.dataset.dtab; this.msg = ''; this.render(); }));
+    this.body.addEventListener('change', e => { if (e.target.id === 'dbg-st-kid') { this.stKid = e.target.value; this.render(); } });   // v3.32
     this.body.addEventListener('click', e => {
       const th = e.target.closest('th[data-col]');
       if (th) { const i = +th.dataset.col; this.sort = { i, dir: this.sort.i === i ? -this.sort.dir : 1 }; this.render(); return; }
@@ -88,9 +89,9 @@ class DebugConsole {
   render() {
     if (!this.layer) return;
     this.layer.querySelectorAll('[data-dtab]').forEach(b => b.classList.toggle('on', b.dataset.dtab === this.tab));
-    this.body.innerHTML = this.tab === 'db' ? this.dbHTML() : this.godHTML();
+    this.body.innerHTML = this.tab === 'db' ? this.dbHTML() : this.tab === 'story' ? this.storyHTML() : this.godHTML();
     document.getElementById('debug-status').textContent = this.msg
-      || (this.tab === 'db' ? L.t('dbg.rows', { n: this.ui.state.squad.length, c: DebugConsole.COLS.length }) : L.t('dbg.godHint'));
+      || (this.tab === 'db' ? L.t('dbg.rows', { n: this.ui.state.squad.length, c: DebugConsole.COLS.length }) : this.tab === 'story' ? L.t('dbg.st.hint') : L.t('dbg.godHint'));
   }
 
   dbHTML() {
@@ -183,6 +184,72 @@ class DebugConsole {
       <div class="dbg-scroll"><table class="dbg-pairs"><thead><tr><th>id</th><th>screen</th><th>mode</th><th>rule</th><th>prio</th><th>seen</th><th>text</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
   }
 
+  /** v3.32: STORY — the rules (fired / count / dates / queued), "Why not" for the selected rule today (✓ / ✗ + the actual values),
+      Fire now (no conditions, not a repeat), Reset fired, Go to date (Quick Sim fast-forward), the chronicle export, flags / counters / queue / scheduled. */
+  storyHTML() {
+    const s = this.ui.state, R = StoryRules, st = R.st(s), rules = R.rules;
+    if (!this.stRule || !R.rule(this.stRule)) this.stRule = rules[0]?.id || null;
+    const kid = s.player(this.stKid) ? this.stKid : s.squad[0]?.id || null; this.stKid = kid;
+    const rows = rules.map(r => { const f = st.fired[r.id] || [], q = st.queue.some(x => x.id === r.id);
+      return `<tr class="${r.id === this.stRule ? 'on' : ''}" data-cheat="st:sel:${esc(r.id)}" style="cursor:pointer"><td>${esc(r.id)}</td><td>${esc(r.name || '')}</td><td>${esc(r.trigger?.type || '')}</td>
+        <td>${R.kindOf(r)}</td><td class="${f.length ? 'hi' : ''}">${f.length ? 'yes' : '—'}</td><td>${f.length}</td><td>${esc(f.slice(-3).join(' '))}</td><td>${q ? 'queued' : ''}</td></tr>`; }).join('')
+      || `<tr><td colspan="8">${esc(L.t('dbg.st.none'))}</td></tr>`;
+    let why = '';
+    const r = this.stRule && R.rule(this.stRule);
+    if (r) {
+      const x = R.explain(s, r, { kid, a: kid, b: s.squad[1]?.id || null }), ok = v => v === null ? '' : v ? '<b class="dbg-ok">✓</b>' : '<b class="dbg-no">✗</b>';
+      const lines = [
+        `<li>${ok(x.trigger.today)} trigger: <code>${esc(x.trigger.text)}</code>${x.trigger.today === null ? ' — ' + esc(L.t('dbg.st.waits')) : ''}${x.trigger.fallback ? ' (fallback)' : ''}</li>`,
+        `<li>${ok(x.repeat.ok)} repeat: ${esc(x.repeat.kind)} ${esc(x.repeat.why)}</li>`,
+        `<li>${ok(x.limit)} ${esc(L.t('dbg.st.limit', { k: x.kind, n: x.kind === 'scene' ? st.today.scenes : st.today.notes, m: x.kind === 'scene' ? STORY_RT.MAX_SCENES_DAY : STORY_RT.MAX_NOTES_DAY }))}</li>`,
+        x.queued ? `<li>${ok(false)} ${esc(L.t('dbg.st.queued'))}</li>` : '',
+        ...x.conds.map(c => `<li style="padding-left:${c.depth * 16 + 4}px">${ok(c.ok)} <code>${esc(c.text)}</code>${c.actual !== undefined ? ` → <b>${esc(c.actual)}</b>` : ''}</li>`),
+        !x.conds.length ? `<li>${ok(true)} ${esc(L.t('dbg.st.noConds'))}</li>` : '',
+      ].join('');
+      const kids = s.squad.map(p => `<option value="${p.id}"${p.id === kid ? ' selected' : ''}>${esc(squadName(p, s.squad))}</option>`).join('');
+      why = `<fieldset class="dbg-why" id="dbg-st-why"><legend>${esc(L.t('dbg.st.why', { id: r.id, d: s.calendar.date }))} — <b id="dbg-st-would">${x.would ? 'WOULD FIRE' : 'BLOCKED'}</b></legend>
+        <label>$kid <select id="dbg-st-kid">${kids}</select></label><ul class="dbg-st-conds">${lines}</ul>
+        <span class="dbg-logbtns"><button class="btn" type="button" data-cheat="st:fire">${L.t('dbg.st.fire')}</button></span></fieldset>`;
+    }
+    const kv = o => Object.entries(o || {}).map(([k, v]) => `${esc(k)}=${esc(String(v))}`).join(' · ') || '—';
+    const q = st.queue.map(x => `${x.id} (${x.kind}, ${x.due}${x.fb ? ', fallback' : ''})`).join(' · ') || '—';
+    const sc = st.sched.map(x => `${x.id} @ ${x.at}${x.from ? ' ← ' + x.from : ''}`).join(' · ') || '—';
+    return `<div class="dbg-story" id="dbg-story">
+      <div class="dbg-cheat"><span class="dbg-logbtns"><button class="btn" type="button" data-cheat="st:reset">${L.t('dbg.st.reset')}</button>
+        <button class="btn" type="button" data-cheat="st:export">${L.t('dbg.st.export')}</button></span>
+        <span>${esc(L.t('dbg.st.state', { d: s.calendar.date, n: s.chronicle.length, sc: st.today.scenes, no: st.today.notes }))}</span>
+        <span class="dbg-logbtns"><input type="date" id="dbg-st-date" value="${isoAdd(s.calendar.date, 7)}"><button class="btn" type="button" data-cheat="st:goto">${L.t('dbg.st.goto')}</button></span>
+        <span>${esc(L.t('dbg.st.gotoD'))}</span></div>
+      <div class="dbg-scroll"><table class="dbg-pairs" id="dbg-st-rules"><thead><tr><th>id</th><th>name</th><th>trigger</th><th>insert</th><th>fired</th><th>n</th><th>dates</th><th>queue</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${why}
+      <p class="dbg-st-kv" id="dbg-st-kv"><b>flags</b> ${kv(st.flags)}<br><b>counters</b> ${kv(st.counts)}<br><b>queue</b> ${esc(q)}<br><b>scheduled</b> ${esc(sc)}</p></div>`;
+  }
+  /** v3.32: Go to date — Quick Sim fast-forward (the `reference` script answers windows); stops at the date, a story cutscene, the end or the season end. */
+  gotoDate(target) {
+    const ui = this.ui, s = ui.state;
+    if (!target || target <= s.calendar.date || s.phase === 'seasonEnd' || s.noSquad) return false;
+    this.close();
+    this.goto = { target, n: 0 };
+    const done = () => { this.goto = null; ui.autoPolicy = null; ui.renderAll(); };
+    const tick = () => {
+      const g = this.goto; if (!g) return;
+      if (ui.storyRules.playing || ui.story.cutscene.isOpen || s.over) { done(); return; }   // a story scene: stop here, it plays
+      const busy = ui.cal.running || ui.events.view.autoT || (s.phase === 'calendar' && s.pendingEvent);
+      if (!busy) {
+        if (s.calendar.date >= g.target || s.phase === 'seasonEnd' || ++g.n > 2000) { done(); return; }
+        ui.autoSim({ policy: 'reference' });
+      }
+      setTimeout(tick, 20);
+    };
+    tick();
+    return true;
+  }
+  /** v3.32: the chronicle + story state as .json (for the editor's test situation later). */
+  exportChronicle() {
+    const s = this.ui.state;
+    this.ui.download(`yam-chronicle-s${s.season}-${s.calendar.date}.json`, JSON.stringify({ v: 1, date: s.calendar.date, season: s.season, facts: s.facts(true), story: s.story, chron: s.chronicle }, null, 1), 'application/json');
+  }
+
   /** v3.4 → v3.26: the duel-by-duel log of the last match (kept in memory only, not in the save). */
   get log() { return this.ui.lastMatchLog || null; }
   exportLog(kind) {
@@ -238,6 +305,23 @@ class DebugConsole {
       if (eid === 'fightmum') s.fightFacts(cast.kid, cast.b, s.calendar.date);   // (the mum asks about a fight: make one up)
       ui.events.fire(eid, s.calendar.date, { cast: eid === 'fightmum' ? { kid: cast.b, b: cast.kid } : cast });
       return;
+    } else if (id.startsWith('st:')) {   // v3.32 STORY tab
+      const R = StoryRules, a = id.slice(3);
+      if (a.startsWith('sel:')) { this.stRule = a.slice(4); this.render(); return; }
+      if (a === 'reset') { const st = R.st(s); st.fired = {}; st.queue = []; st.today = null; this.msg = L.t('dbg.st.resetDone'); }
+      else if (a === 'export') { this.exportChronicle(); this.msg = L.t('dbg.st.exported', { n: s.chronicle.length }); this.render(); return; }
+      else if (a === 'goto') {
+        if (eng || ui.events.active || ui.cal.running || s.phase !== 'calendar') { this.msg = L.t('dbg.busy'); this.render(); return; }
+        if (!this.gotoDate(document.getElementById('dbg-st-date')?.value)) { this.msg = L.t('dbg.busy'); this.render(); }
+        return;
+      } else if (a === 'fire') {
+        const r = R.rule(this.stRule);
+        if (!r || eng || ui.events.active || ui.cal.running || ui.storyRules.playing) { this.msg = L.t('dbg.busy'); this.render(); return; }
+        const kid = document.getElementById('dbg-st-kid')?.value || this.stKid, q = R.debugItem(s, r.id, { kid, a: kid, b: s.squad.find(p => p.id !== kid)?.id || null });
+        if (q.kind === 'scene') { this.close(); ui.storyRules.play(q); return; }
+        R.note(s, r, q.ctx); R.finish(s, q, { scene: false });
+        this.msg = L.t('dbg.st.fired', { id: r.id });
+      }
     } else if (id.startsWith('fire:')) {
       if (eng || ui.events.active || ui.cal.running) { this.msg = L.t('dbg.busy'); this.render(); return; }
       this.close();

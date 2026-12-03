@@ -1521,6 +1521,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     this.prepareMatch();
     this.renderAll();
     this.show('dash');
+    if (s.phase === 'calendar') this.storyRules.playNow();   // v3.32: the new day began here (no event roll) — its story scene now
   }
 
   /* ---------- STANDINGS ---------- */

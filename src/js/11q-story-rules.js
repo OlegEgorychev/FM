@@ -152,6 +152,7 @@ const StoryRules = {
   mark(s, q) {
     const st = this.st(s), date = s.calendar.date;
     this.drop(st, q);
+    if (q.dbg) return;   // DEBUG "Fire now": not a repeat, not the day's limit
     (st.fired[q.id] ||= []).push(date);
     if (st.fired[q.id].length > 50) st.fired[q.id].splice(0, st.fired[q.id].length - 50);
     if (q.kind === 'scene') st.today.scenes++; else st.today.notes++;
@@ -163,6 +164,43 @@ const StoryRules = {
     s.signal('rule.done', { rule: q.id, choice: null });
     return ending;
   },
+
+  /* ---------- DEBUG.EXE → STORY ---------- */
+  /** "Why not": the trigger today, repeat, queue, the day's limit and every condition (✓ / ✗ + the actual value). ctx = a test context. */
+  explain(s, r, ctx = {}) {
+    const date = s.calendar?.date || '', st = this.st(s), t = r.trigger || {}, fired = st.fired[r.id] || [], last = fired[fired.length - 1];
+    const timed = t.type === 'time.date' || t.type === 'time.window';
+    const fit = timed ? this.triggerFits(r, 'time.date', { date }, date, false) : null;
+    const trigger = { type: t.type, today: timed ? fit.ok : null, fallback: !!fit?.fallback,
+      text: t.type + (t.date ? ' ' + t.date : '') + (t.from ? ` ${t.from}…${t.to}` : '') + (t.scale ? ' ' + t.scale : '') + (t.rule ? ' ← ' + t.rule : '') };
+    const k = r.repeat?.kind || 'once', rep = { kind: k + (k === 'days' ? ' ' + (r.repeat.days || 1) : ''), ok: this.repeatOk(s, r, date),
+      why: last ? (k === 'days' ? `last ${last} (${isoDays(last, date)} d ago)` : `fired ${last}`) : '' };
+    const kind = this.kindOf(r), limit = kind === 'scene' ? st.today.scenes < STORY_RT.MAX_SCENES_DAY : st.today.notes < STORY_RT.MAX_NOTES_DAY;
+    const conds = [];
+    const walk = (n, depth) => {
+      if (!n) return true;
+      if (Array.isArray(n)) n = { all: n };
+      if (n.all || n.any) {
+        const row = { depth, text: n.all ? 'ALL' : 'ANY', ok: null }; conds.push(row);
+        const res = (n.all || n.any).map(x => walk(x, depth + 1));
+        row.ok = n.all ? res.every(Boolean) : !res.length || res.some(Boolean);
+        return row.ok;
+      }
+      if (n.not) { const row = { depth, text: 'NOT', ok: null }; conds.push(row); row.ok = !walk(n.not, depth + 1); return row.ok; }
+      if (n.f) {
+        const a = this.value(s, n.f, n.of, ctx), ok = this.leaf(s, n, ctx), v = n.v === undefined ? '' : ' ' + JSON.stringify(n.v);
+        conds.push({ depth, text: `${n.f}${n.of ? ' of ' + [].concat(n.of).join(',') : ''} ${n.op || 'exists'}${v}`, ok, actual: a === undefined ? 'undefined' : JSON.stringify(a) });
+        return ok;
+      }
+      return true;
+    };
+    const condOk = walk(r.if, 0);
+    const queued = st.queue.some(q => q.id === r.id);
+    return { id: r.id, kind, trigger, repeat: rep, limit, queued, condOk, conds, fired: fired.slice(-5), count: fired.length,
+      would: (trigger.today !== false) && rep.ok && limit && (condOk || trigger.fallback) && !queued };
+  },
+  /** DEBUG "Fire now": a queue item that ignores conditions and does not count as a repeat. */
+  debugItem(s, id, ctx = {}) { const r = this.rule(id); return r ? { id, ctx: { ...ctx }, due: s.calendar.date, prio: r.prio ?? 50, kind: this.kindOf(r), fb: true, dbg: true } : null; },
 
   /* ---------- notes ---------- */
   /** Text substitutions for a rule's lines (the diary resolves { pid } / { team } itself). */
@@ -224,6 +262,12 @@ class StoryPlayer {
       else this.ui.morning({ cont });
     });
     return true;
+  }
+  /** A new day that began outside the day loop (a closed match day): its due scene now, then back to the dashboard. */
+  playNow() {
+    if (this.playing || this.s.over || this.ui.events.active || this.s.pendingEvent) return false;
+    const q = StoryRules.nextScene(this.s);
+    return q ? this.play(q, () => this.ui.renderAll()) : false;
   }
   /** Plays one queued cutscene now (also DEBUG "Fire now"). */
   play(q, after = () => this.ui.renderAll()) {

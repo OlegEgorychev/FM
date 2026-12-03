@@ -53,3 +53,11 @@
 /* v3.26: removed @media (max-width: 760px) — never true on the ≥1440×900 canvas */
 .dbg-hr{ border: 0; border-top: 1px solid var(--dark); border-bottom: 1px solid #fff; margin: 2px 0; }
 .dbg-queue{ font: var(--fs-s)/1.6 var(--mono); color: #222; padding: 4px 2px; } .dbg-queue code{ background: #fff; border: 1px solid var(--dark); padding: 0 4px; margin-right: 4px; }
+/* v3.32 STORY tab */
+.dbg-story{ display: grid; gap: var(--sp-2); font-size: var(--fs-s); }
+.dbg-story .dbg-cheat{ grid-template-columns: auto 1fr auto auto; }
+.dbg-story tr.on td{ background: #c7d3e6; }
+.dbg-why{ border: 1px solid #888; padding: 4px 8px; font-size: var(--fs-s); }
+.dbg-st-conds{ list-style: none; margin: 4px 0; padding: 0; font-family: var(--mono); }
+.dbg-ok{ color: #1d6b2a; } .dbg-no{ color: #a01818; }
+.dbg-st-kv{ font-family: var(--mono); margin: 0; word-break: break-word; }

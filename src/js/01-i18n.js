@@ -2563,3 +2563,22 @@ Object.assign(I18N.ru, {
   'so.summary': 'Таблица: {pos}-е место после {md} туров · В {w} · Н {d} · П {l} · детей в составе: {n}.',
   'so.load': 'Загрузить сохранение', 'so.new': 'Новая игра', 'so.noSave': 'Нет сохранения до этой концовки',
 });
+/* ---- v3.32 DEBUG.EXE → STORY ---- */
+Object.assign(I18N.en, {
+  'dbg.tabStory': 'STORY', 'dbg.st.hint': 'Story rules: click a rule for "Why not" today. Fire now ignores conditions and does not count as a repeat.',
+  'dbg.st.none': 'No rules yet (src/js/05e-story-rules.js is empty).', 'dbg.st.why': 'Why not: {id} on {d}', 'dbg.st.waits': 'waits for this signal',
+  'dbg.st.limit': "today's limit ({k}): {n} / {m}", 'dbg.st.queued': 'already in the queue', 'dbg.st.noConds': 'no conditions',
+  'dbg.st.fire': 'Fire now', 'dbg.st.fired': 'OK: {id} fired (not counted as a repeat).', 'dbg.st.reset': 'Reset fired', 'dbg.st.resetDone': 'OK: fired dates, queue and today\'s counters cleared.',
+  'dbg.st.export': 'Export chronicle .json', 'dbg.st.exported': 'OK: chronicle exported ({n} entries).',
+  'dbg.st.goto': 'Go to date', 'dbg.st.gotoD': 'Quick Sim fast-forward; stops at a story cutscene.',
+  'dbg.st.state': 'Today {d} · chronicle {n} · today: scenes {sc}, notes {no}',
+});
+Object.assign(I18N.ru, {
+  'dbg.tabStory': 'СЮЖЕТ', 'dbg.st.hint': 'Правила сюжета: клик по правилу — «Почему нет» на сегодня. «Запустить» игнорирует условия и не считается повтором.',
+  'dbg.st.none': 'Правил пока нет (src/js/05e-story-rules.js пуст).', 'dbg.st.why': 'Почему нет: {id} на {d}', 'dbg.st.waits': 'ждёт этого сигнала',
+  'dbg.st.limit': 'лимит дня ({k}): {n} / {m}', 'dbg.st.queued': 'уже в очереди', 'dbg.st.noConds': 'условий нет',
+  'dbg.st.fire': 'Запустить сейчас', 'dbg.st.fired': 'OK: {id} запущено (не считается повтором).', 'dbg.st.reset': 'Сбросить сработавшие', 'dbg.st.resetDone': 'OK: даты срабатываний, очередь и счётчики дня очищены.',
+  'dbg.st.export': 'Экспорт хроники .json', 'dbg.st.exported': 'OK: хроника выгружена ({n} записей).',
+  'dbg.st.goto': 'Перейти к дате', 'dbg.st.gotoD': 'Перемотка через Quick Sim; остановится на кат-сцене сюжета.',
+  'dbg.st.state': 'Сегодня {d} · хроника {n} · сегодня: сцен {sc}, заметок {no}',
+});
