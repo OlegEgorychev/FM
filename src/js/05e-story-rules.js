@@ -2,10 +2,150 @@
    STORY_RULES: the author's rules ("WHEN → IF → THEN"), STORY_TEXT: their lines, merged into I18N as sr.<id>.*.
    The JSON between the markers is what the editor reads and writes. */
 const STORY_DATA = /*@story-data-begin*/{
-  "rules": [],
+  "rules": [
+    {
+      "id": "board_fired",
+      "name": "The Board lets the coach go",
+      "tags": [
+        "board",
+        "ending"
+      ],
+      "trigger": {
+        "type": "rule.scheduled"
+      },
+      "if": {
+        "all": [
+          {
+            "f": "rep.board",
+            "op": "<",
+            "v": 10
+          }
+        ]
+      },
+      "repeat": {
+        "kind": "once"
+      },
+      "prio": 90,
+      "insert": {
+        "kind": "cutscene",
+        "frames": [
+          {
+            "img": "assets/office.webp",
+            "pan": "in",
+            "text": [
+              "sr.board_fired.1",
+              "sr.board_fired.2"
+            ]
+          }
+        ]
+      },
+      "effects": [
+        {
+          "type": "gameOver",
+          "ending": "fired"
+        }
+      ]
+    },
+    {
+      "id": "board_warning",
+      "name": "The Board loses patience",
+      "tags": [
+        "board"
+      ],
+      "trigger": {
+        "type": "rep.change",
+        "scale": "board"
+      },
+      "if": {
+        "all": [
+          {
+            "f": "rep.board",
+            "op": "<",
+            "v": 20
+          },
+          {
+            "not": {
+              "f": "flag.warned_board"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "kind": "season"
+      },
+      "prio": 80,
+      "insert": {
+        "kind": "cutscene",
+        "frames": [
+          {
+            "img": "assets/office.webp",
+            "pan": "in",
+            "text": [
+              "sr.board_warning.1",
+              "sr.board_warning.2"
+            ]
+          }
+        ]
+      },
+      "effects": [
+        {
+          "type": "flag",
+          "name": "warned_board",
+          "on": true
+        },
+        {
+          "type": "schedule",
+          "rule": "board_fired",
+          "days": 14
+        }
+      ]
+    },
+    {
+      "id": "losing_streak_note",
+      "name": "Three defeats in a row",
+      "tags": [
+        "form"
+      ],
+      "trigger": {
+        "type": "match.end"
+      },
+      "if": {
+        "all": [
+          {
+            "f": "form.lossStreak",
+            "op": ">=",
+            "v": 3
+          }
+        ]
+      },
+      "repeat": {
+        "kind": "days",
+        "days": 21
+      },
+      "prio": 50,
+      "insert": {
+        "kind": "note",
+        "channel": "brief",
+        "text": "sr.losing_streak_note.note"
+      },
+      "effects": []
+    }
+  ],
   "text": {
-    "en": {},
-    "ru": {}
+    "en": {
+      "sr.board_fired.1": "The second letter from the Board was even shorter than the first.",
+      "sr.board_fired.2": "“The Board thanks you for your work. Your contract is terminated as of today.”",
+      "sr.board_warning.1": "The letter from the Board came in the morning. One page, on academy paper.",
+      "sr.board_warning.2": "“The Board is concerned about the state of the team. We expect change — and soon.”",
+      "sr.losing_streak_note.note": "Third defeat in a row. The dressing room is quiet."
+    },
+    "ru": {
+      "sr.board_fired.1": "Второе письмо из Совета было ещё короче первого.",
+      "sr.board_fired.2": "«Совет благодарит вас за работу. Ваш контракт расторгнут с сегодняшнего дня».",
+      "sr.board_warning.1": "Письмо из Совета пришло утром. Одна страница на бланке академии.",
+      "sr.board_warning.2": "«Совет обеспокоен положением команды. Мы ждём перемен — и скоро».",
+      "sr.losing_streak_note.note": "Третье поражение подряд. В раздевалке тихо."
+    }
   }
 }/*@story-data-end*/;
 const STORY_RULES = STORY_DATA.rules;

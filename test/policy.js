@@ -8,6 +8,7 @@
  *   node test/policy.js --baseline           v3.20 behaviour for the "before" table: cohesion has no effect (COH.MAX 0,
  *                                            no knock term), the empty-week penalty stays flat −2, no low-training fee rule.
  *                                            Gates are reported but never fail the run in this mode.
+ *   node test/policy.js --no-story          v3.32: without the author's story rules (?nostory) — the regression gate vs v3.31.2
  *   node test/policy.js --nobonds            v3.25: bonds have no effect (duel terms, ATMOS, morale, attendance; the world, the twins
  *                                            and the coach's notes stay) — the "without bonds" column. --notwins: no twins in the world
  *                                            (the v3.24 world and draft for every seed). Gates reported, never fail in these modes.
@@ -102,6 +103,7 @@ const NOBONDS = argv.includes('--nobonds'), NOTWINS = argv.includes('--notwins')
 const BONDSET = flag('--bondset', '');   // v3.25 tuning: --bondset MAX=2,ATMOS_K=0.5 overrides BOND.* in the page
 const CLASHSET = flag('--clashset', '');   // v3.27 tuning: --clashset BASE=0.045,E.clash.a=-4.5,ESCALE=1.5 (ESCALE × every integer in CLASH.E)
 const JSON_OUT = argv.includes('--json');
+const NOSTORY = argv.includes('--no-story');   // v3.32: without the author's story rules (signals + chronicle stay) — the regression gate
 const POLICIES = (flag('--policies', 'first,empty,reference,overload,greedy,random')).split(',');   // v3.27: + random (seeded random button in every event dialogue)
 const OFFERS = parseFloat(flag('--offers', 1));
 const FORCE = !argv.includes('--no-force');
@@ -110,7 +112,7 @@ const MONEY_IDS = ['dad', 'scout', 'pool'], TAKE = { dad: 'ev.dad.a', scout: 'ev
 
 /** One seed of one policy: returns the run's numbers (or throws). */
 async function playOne(page, policy, seed, mode) {
-  await page.goto(`${FILE}?noboot&nointro${mode.oracle ? '&oracle' : ''}${mode.posters ? '&posters=' + mode.posters : ''}&seed=${seed}&offers=${OFFERS}${FORCE ? '&force' : ''}${BASELINE ? '&baseline' : ''}${NOBONDS ? '&nobonds' : ''}${NOTWINS ? '&notwins' : ''}${BONDSET ? '&bondset=' + encodeURIComponent(BONDSET) : ''}${CLASHSET ? '&clashset=' + encodeURIComponent(CLASHSET) : ''}`);
+  await page.goto(`${FILE}?noboot&nointro${mode.oracle ? '&oracle' : ''}${mode.posters ? '&posters=' + mode.posters : ''}&seed=${seed}&offers=${OFFERS}${FORCE ? '&force' : ''}${BASELINE ? '&baseline' : ''}${NOBONDS ? '&nobonds' : ''}${NOTWINS ? '&notwins' : ''}${NOSTORY ? '&nostory' : ''}${BONDSET ? '&bondset=' + encodeURIComponent(BONDSET) : ''}${CLASHSET ? '&clashset=' + encodeURIComponent(CLASHSET) : ''}`);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.waitForFunction(() => window.YAM && window.YAM.ui);
@@ -166,8 +168,8 @@ async function playOne(page, policy, seed, mode) {
   });
   const startDate = await page.evaluate(() => YAM.game.calendar.date);
   for (let guard = 0; guard < (WEEKS + 5) * 12; guard++) {   // v3.29: + the preseason
-    const st = await page.evaluate(() => ({ phase: YAM.game.phase, md: YAM.game.league.playedMatchdays() }));
-    if (st.phase === 'seasonEnd' || (st.md >= WEEKS && st.phase === 'calendar')) break;
+    const st = await page.evaluate(() => ({ phase: YAM.game.phase, md: YAM.game.league.playedMatchdays(), over: !!YAM.game.over }));
+    if (st.phase === 'seasonEnd' || st.over || (st.md >= WEEKS && st.phase === 'calendar')) break;   // v3.32: a story rule can end the game
     await page.evaluate(p => {
       const s = YAM.game, before = s.lastReport;   // v3.31: the camp's internal matches (lastReport.intra) are not friendlies
       window.__peak = Math.max(window.__peak || 0, s.squad.length);   // v3.31.1: the camp's peak (newcomers)
@@ -195,6 +197,7 @@ async function playOne(page, policy, seed, mode) {
             market: nb.seen.filter(x => x.from === 'market').length }; })(),
         ovr: window.__reg ? window.__reg.ids.map(id => s.globalPlayers.find(p => p.id === id)?.overall || 0).reduce((a, b) => a + b, 0) / window.__reg.ids.length : 0 } : null,
       firstShare: a ? a.first : null, clicks: a ? a.clicks : 0,
+      story: { fired: Object.fromEntries(Object.entries(s.story?.fired || {}).map(([k, v]) => [k, v.length])), over: s.over?.ending || null },   // v3.32
       bonds: (() => {   // v3.25: the squad's bonds at the end (hidden v) + what the coach knows
         const v = Object.entries(s.bonds || {}).filter(([k]) => k.split('|').every(id => s.player(id))).map(([, e]) => e.v);
         let known = 0; for (let i = 0; i < s.squad.length; i++) for (let j = i + 1; j < s.squad.length; j++) if (s.knownBond(s.squad[i].id, s.squad[j].id)) known++;
@@ -401,6 +404,11 @@ function summarise(runs) {
       console.log(`${p.padEnd(10)} | ` + MONEY_IDS.map(id => `${id} ${f(id + '.fired')}/${f(id + '.taken')}`).join(' · ')
         + ` | promise keep ${f('promise.keep')} break ${f('promise.break')} | poach keep ${f('poach.keep')} talk→stay ${f('poach.talkStay')} talk→leave ${f('poach.talkLeave')} let go ${f('poach.letGo')} | leaks ${f('pool.leak')}`); }
     console.log('\nMoney by ledger category (average per run, $):');
+    if (!NOSTORY) {   // v3.32: the author's story rules — how often each played, how many runs ended (game over)
+      console.log('STORY RULES — runs where each rule played · game over');
+      for (const p of POLICIES) { const rs = runs[p] || [], ids = [...new Set(rs.flatMap(r => Object.keys(r.story?.fired || {})))].sort();
+        console.log(`${p.padEnd(10)} | ${ids.map(id => `${id} ${rs.filter(r => r.story?.fired?.[id]).length}/${rs.length}`).join(' · ') || '—'} · over ${rs.filter(r => r.story?.over).length}/${rs.length}`); }
+    }
     for (const p of POLICIES) console.log(`${p.padEnd(10)} | ` + ['fee', 'grant', 'donation', 'rent', 'event'].map(k => `${k} ${sg(sum[p].ledger[k] || 0, 0)}`).join(' · ')
       + ' | money offers taken per run: ' + (Object.entries(sum[p].money).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ') || '—'));
     console.log('');

@@ -24,7 +24,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 860 } });
   const errors = [];
-  await page.addInitScript(() => { window.YAM_SKIP_REPORTS = true; window.YAM_AUTO_REVIEW = true; });
+  await page.addInitScript(() => { window.YAM_SKIP_REPORTS = true; window.YAM_AUTO_REVIEW = true; window.YAM_NO_STORY = true; });   // v3.32: the author's rules stay out of the old sections
   // v3.27: the older checks script their own events (EVENTS_CFG chances) — the bond events (clash roll, "It's your fault", envy,
   // "Can I play with him?", twins) are switched off on every load like them; the v3.27 section puts the real CLASH back
   await page.addInitScript(() => window.addEventListener('DOMContentLoaded', () => {
@@ -5036,7 +5036,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     {
       const qp = await browser.newPage({ viewport: { width: 1440, height: 860 } });
       qp.on('pageerror', e => errors.push('v3.32 signals: ' + e.message));
-      await qp.goto(FILE); await qp.evaluate(() => localStorage.clear()); await qp.reload(); await qp.waitForFunction(() => window.YAM && window.YAM.ui);
+      await qp.goto(FILE + '&nostory'); await qp.evaluate(() => localStorage.clear()); await qp.reload(); await qp.waitForFunction(() => window.YAM && window.YAM.ui);
       await qp.evaluate(() => {
         const s = YAM.game, ui = YAM.ui; window.__sig = []; window.__rnd = 0;
         GameState.onSignal = (st, t, ctx) => { window.__sig.push({ t, d: st.calendar.date, ...ctx }); };   // the runtime hook sees every signal
@@ -5095,7 +5095,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     {
       const rp = await browser.newPage({ viewport: { width: 1440, height: 860 } });
       rp.on('pageerror', e => errors.push('v3.32 rules: ' + e.message));
-      await rp.goto(FILE); await rp.evaluate(() => localStorage.clear()); await rp.reload(); await rp.waitForFunction(() => window.YAM && window.YAM.ui);
+      await rp.goto(FILE + '&nostory'); await rp.evaluate(() => localStorage.clear()); await rp.reload(); await rp.waitForFunction(() => window.YAM && window.YAM.ui);
       await rp.evaluate(() => { const s = YAM.game, ui = YAM.ui; ui.modal.close();
         if (s.phase === 'arrival') { ui.arrival.close(); s.finishArrival(); ui.cal.attach(s.calendar); ui.modal.close();
           const reg = s.campRegister.bind(s);
@@ -5223,7 +5223,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
             effects: [{ type: 'flag', name: 'x' }, { type: 'money', by: 900 }, { type: 'rep', scale: 'board', by: -100 }, { type: 'morale', who: 'all', by: 50 }, { type: 'schedule', rule: 'ender', days: 3 }] },
           { id: 'scene_b', trigger: { type: 'time.date', date: d1 }, prio: 10, insert: { kind: 'cutscene', frames: [{ img: 'assets/pitch.webp', text: ['sr.t.b1'] }] } },
           { id: 'ender', trigger: { type: 'rule.scheduled' }, if: { all: [{ f: 'flag.x' }] }, insert: { kind: 'cutscene', frames: [{ img: 'assets/office.webp', text: ['sr.t.end'] }] }, effects: [{ type: 'gameOver', ending: 'fired' }] }];
-        StoryRules.use(window.__rules); window.__m0 = Object.fromEntries(s.squad.map(p => [p.id, p.dyn.morale]));
+        StoryRules.use(window.__rules); window.YAM_STORY_UI = true; window.__m0 = Object.fromEntries(s.squad.map(p => [p.id, p.dyn.morale]));
         return { d1 }; });
       const plays = [];
       for (let g = 0; g < 200; g++) {
@@ -5256,6 +5256,99 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       await rp.close();
       check('v3.32 rules runtime (live): 2 cutscenes on one day → the 2nd the next day (1 a day); effects capped (money +$300 → KASSA "Other", morale ≤ +10 all); schedule → rule.scheduled 3 days later → gameOver → locked "Season over" (no ✕ / Esc) → Load save = that day, the game goes on; New game = fresh academy',
         Object.entries(rl).every(([, v]) => v === true), JSON.stringify(rl));
+    }
+    // v3.32 part 6 — the shipped example rules: 05e parses + validates; each one in its scenario (DEBUG "Why not" + the real signals)
+    {
+      const src05e = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '05e-story-rules.js'), 'utf8');
+      const m05e = /\/\*@story-data-begin\*\/([\s\S]*)\/\*@story-data-end\*\//.exec(src05e);
+      const disk = m05e ? JSON.parse(m05e[1]) : null;
+      const assets = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'tools', 'story-schema.json'), 'utf8')).assets;
+      const ep = await browser.newPage({ viewport: { width: 1440, height: 860 } });
+      ep.on('pageerror', e => errors.push('v3.32 examples: ' + e.message));
+      await ep.goto(FILE); await ep.evaluate(() => localStorage.clear()); await ep.reload(); await ep.waitForFunction(() => window.YAM && window.YAM.ui);
+      const ex = await ep.evaluate(({ disk, assets }) => {
+        const out = {}, v = StoryValidate(STORY_RULES, STORY_TEXT, { assets });
+        out.parse = !!disk && JSON.stringify(disk) === JSON.stringify(STORY_DATA);
+        out.valid = !v.errors.length; out.errs = JSON.stringify(v.errors);
+        out.ids = STORY_RULES.map(r => r.id).join() === 'board_fired,board_warning,losing_streak_note';
+        out.texts = Object.keys(STORY_TEXT.en).length === 5 && Object.keys(STORY_TEXT.ru).length === 5 && L.t('sr.losing_streak_note.note') === STORY_TEXT[L.lang || 'ru']?.['sr.losing_streak_note.note'];
+        // the validator catches the design §9 errors
+        const bad = [
+          { id: 'b1', trigger: { type: 'nope' }, insert: { kind: 'note', channel: 'diary' } },
+          { id: 'b2', trigger: { type: 'match.end' }, if: { all: [{ f: 'kid.morale', op: '<', v: 3 }, { f: 'zz.x', op: '>', v: 1 }, { f: '$kid' }] },
+            insert: { kind: 'cutscene', frames: [{ img: 'assets/none.webp', text: ['sr.b2.1'] }] },
+            effects: [{ type: 'money', by: 900 }, { type: 'schedule', rule: 'ghost', days: 0 }, { type: 'gameOver' }] },
+          { id: 'b3', trigger: { type: 'rule.done' }, insert: { kind: 'note', channel: 'brief', text: 'sr.b3.n' }, effects: [{ type: 'gameOver' }] }];
+        const bv = StoryValidate(bad, { en: { 'sr.b2.1': 'Hi {nobody}', 'sr.b3.n': 'x' }, ru: { 'sr.b3.n': 'x' } }, { assets }).errors.map(e => e.id + ':' + e.msg);
+        const has = (id, re) => bv.some(x => x.startsWith(id + ':') && re.test(x));
+        out.catches = has('b1', /unknown trigger/) && has('b2', /needs "of"/) && has('b2', /unknown fact/) && has('b2', /brings no \$kid/) && has('b2', /art not found/)
+          && has('b2', /no RU text/) && has('b2', /unknown substitution \{nobody\}/) && has('b2', /over the limit/) && has('b2', /no rule "ghost"/) && has('b2', /N ≥ 1/)
+          && has('b3', /gameOver works only after a cutscene/) && has('b3', /loops back/);
+        return out;
+      }, { disk, assets }).catch(e => ({ crash: e.message }));
+      // (src05eHeader is checked here, in Node)
+      if ('parse' in ex) ex.parse = !!disk && src05e.startsWith('/* generated by tools/story-editor.html') && (await ep.evaluate(d => JSON.stringify(d) === JSON.stringify(STORY_DATA), disk));
+      // a live academy: the camp registered, the league on
+      await ep.evaluate(() => { const s = YAM.game, ui = YAM.ui; ui.modal.close();
+        if (s.phase === 'arrival') { ui.arrival.close(); s.finishArrival(); ui.cal.attach(s.calendar); ui.modal.close();
+          const reg = s.campRegister.bind(s);
+          s.campRegister = ids => { const ok = reg(ids); if (ok) { const free = [...s.squad];
+            s.lineup = s.slots().map(sl => { const i = free.findIndex(p => NATURAL_LINE[p.archetype] === sl.line); return free.splice(i < 0 ? 0 : i, 1)[0]; }).map(p => p.id);
+            s.save(); ui.prepareMatch(); } return ok; }; } });
+      for (let g = 0; g < 400; g++) {
+        const st = await ep.evaluate(() => ({ ok: YAM.game.league.playedMatchdays() >= 1 && YAM.game.phase === 'calendar', cs: YAM.ui.story.cutscene.isOpen }));
+        if (st.ok) break;
+        if (st.cs) { await ep.evaluate(() => YAM.ui.story.cutscene.skip()); continue; }
+        await ep.evaluate(() => YAM.ui.autoSim({ policy: 'reference' }));
+        await ep.waitForFunction(() => { const s = YAM.game, ui = YAM.ui; return !ui.cal.running && !ui.events.view.autoT && (s.phase !== 'calendar' || !s.pendingEvent); }, null, { timeout: 60000, polling: 20 });
+      }
+      Object.assign(ex, await ep.evaluate(() => {
+        const s = YAM.game, ui = YAM.ui, R = StoryRules, out = {}, d = s.calendar.date;
+        ui.autoPolicy = null;   // a person plays now (autoSim left the scripted coach on)
+        s.story.fired = {}; s.story.flags = {}; s.story.queue = []; s.story.sched = []; s.story.today = null;
+        // losing_streak_note: match.end + form.lossStreak ≥ 3 → the briefing line; again the same day → "every 21 days" blocks it
+        const why0 = R.explain(s, R.rule('losing_streak_note'), {});
+        const f0 = s.facts; s.facts = function (force) { return { ...f0.call(this, force), 'form.lossStreak': 3 }; };
+        const why1 = R.explain(s, R.rule('losing_streak_note'), {});
+        const ctx = { opp: 1, gf: 0, ga: 2, res: 'L', margin: -2, md: 3, venue: 'away', scorers: [], motm: null, friendly: false };
+        s.signal('match.end', ctx); s.signal('match.end', ctx);
+        delete s.facts;
+        const note = s.diary.filter(e => e.key === 'sr.losing_streak_note.note' && e.date === d);
+        out.losing = !why0.would && why0.conds.some(c => c.ok === false && /form.lossStreak/.test(c.text)) && why1.would && note.length === 1 && note[0].imp === true
+          && (s.story.fired.losing_streak_note || []).length === 1 && MorningBriefing.awayLines({ ...s, away: note, newsFresh: () => true }).imp.length === 1;
+        // board_warning: rep.change (board) under 20 → the Board's letter (office.webp) → flag + board_fired in 14 days; once per season
+        s.rep.board = 22;
+        out.warnWhy = !R.explain(s, R.rule('board_warning'), {}).condOk;
+        s.addRep('board', -5);
+        out.warnQueued = s.story.queue.some(q => q.id === 'board_warning');
+        ui.storyRules.playNow();
+        out.warnScene = ui.story.cutscene.isOpen && /office\.webp$/.test(document.getElementById('cs-img')?.getAttribute('src') || '');
+        ui.story.cutscene.typer?.finish?.();
+        out.warnText = (document.getElementById('cs-text')?.textContent || '').includes(L.t('sr.board_warning.1').slice(0, 12));
+        ui.story.cutscene.skip();
+        const sc = s.story.sched.find(e => e.id === 'board_fired');
+        out.warnAfter = s.story.flags.warned_board === true && !!sc && sc.at === isoAdd(d, 14) && sc.from === 'board_warning';
+        s.addRep('board', -2);
+        out.warnOnce = !s.story.queue.some(q => q.id === 'board_warning') && (s.story.fired.board_warning || []).length === 1;
+        // board_fired: on its day with board ≥ 10 → nothing (the flag stays); with board < 10 → the cutscene → "Season over"
+        s.rep.board = 15; sc.at = d;
+        s.signal('time.date', { date: d });
+        out.firedNot = !s.story.queue.some(q => q.id === 'board_fired') && !s.story.sched.length && !s.story.fired.board_fired && s.story.flags.warned_board === true;
+        s.rep.board = 5; s.story.sched.push({ id: 'board_fired', at: d, ctx: {}, from: 'board_warning' });
+        s.signal('time.date', { date: d });
+        out.firedQueued = s.story.queue.some(q => q.id === 'board_fired');
+        s.story.today.scenes = 0;   // (today's scene was the warning)
+        ui.storyRules.playNow(); ui.story.cutscene.skip();
+        out.over = s.over?.ending === 'fired' && ui.modal.isOpen && document.getElementById('modal-text').textContent.includes(L.t('so.end.fired').slice(0, 12));
+        window.__exD = d;
+        return out;
+      }));
+      await ep.evaluate(() => document.querySelector('#modal-btns button').click());
+      await ep.waitForFunction(() => window.YAM && window.YAM.ui && YAM.game); await ep.waitForTimeout(300);
+      Object.assign(ex, await ep.evaluate(() => ({ restored: !YAM.game.over && !YAM.ui.modal.isOpen && YAM.game.story.fired.board_fired?.length === 1 && YAM.game.rep.board === 5 })));
+      await ep.close();
+      check('v3.32 example rules: 05e = generated, parses, the 3 rules + 5 lines validate (the validator catches design §9 errors); losing_streak_note → briefing line, every 21 days; board_warning → office.webp letter → flag + board_fired in 14 days, once; board_fired: board ≥ 10 → nothing, < 10 → "Season over" → Load save',
+        Object.entries(ex).every(([k, v]) => k === 'errs' || v === true), JSON.stringify(ex));
     }
     // v3.32 tools/schema.js: tools/story-schema.json is up to date with STORY_SCHEMA + assets (regenerated in memory)
     {

@@ -39,9 +39,11 @@ const StoryRules = {
     if (!this.rules.length) return;
     const date = s.calendar?.date;
     if (!date) return;
-    this.st(s);
+    const st = this.st(s), cands = this.byType(type);
+    if (!cands.length && type !== 'time.date' && !st.queue.length) return;
+    s.facts(true);   // fresh facts once per signal (money, morale … change without a chronicle entry)
     if (type === 'time.date') this.morning(s, ctx.date || date);
-    for (const r of this.byType(type)) this.consider(s, r, type, ctx, date);
+    for (const r of cands) this.consider(s, r, type, ctx, date);
     this.flushNotes(s);
   },
   /** A new date: stale queue entries drop, scheduled rules come due (rule.scheduled, only the targeted rule). */
@@ -142,7 +144,8 @@ const StoryRules = {
   /** The first due cutscene today (null = none / today's limit reached). Entries whose conditions broke are dropped. */
   nextScene(s) {
     const st = this.st(s);
-    if (st.today.scenes >= STORY_RT.MAX_SCENES_DAY) return null;
+    if (st.today.scenes >= STORY_RT.MAX_SCENES_DAY || !st.queue.some(q => q.kind === 'scene')) return null;
+    s.facts(true);
     for (const q of this.sorted(st, 'scene')) { if (this.stillOk(s, q)) return q; this.drop(st, q); }
     return null;
   },
@@ -168,6 +171,7 @@ const StoryRules = {
   /* ---------- DEBUG.EXE → STORY ---------- */
   /** "Why not": the trigger today, repeat, queue, the day's limit and every condition (✓ / ✗ + the actual value). ctx = a test context. */
   explain(s, r, ctx = {}) {
+    s.facts(true);
     const date = s.calendar?.date || '', st = this.st(s), t = r.trigger || {}, fired = st.fired[r.id] || [], last = fired[fired.length - 1];
     const timed = t.type === 'time.date' || t.type === 'time.window';
     const fit = timed ? this.triggerFits(r, 'time.date', { date }, date, false) : null;
@@ -245,6 +249,8 @@ const StoryRules = {
     return ending;
   },
 };
+/* ?nostory (policy.js --no-story) / window.YAM_NO_STORY (smoke's main page): the game without the author's rules (signals + chronicle stay) */
+if ((typeof location !== 'undefined' && /[?&]nostory\b/.test(location.search)) || (typeof window !== 'undefined' && window.YAM_NO_STORY)) StoryRules.use([]);
 GameState.onSignal = (s, type, ctx) => { try { StoryRules.onSignal(s, type, ctx); } catch (e) { console.warn('story rules', type, e); } };
 
 /* ---------- UI: rule cutscenes + the end of the game ---------- */
@@ -257,6 +263,7 @@ class StoryPlayer {
     if (this.playing || this.s.over) return false;
     const q = StoryRules.nextScene(this.s);
     if (!q) return false;
+    if (this.scripted) { this.playScripted(q); return false; }   // a scripted coach (policy.js): no cutscene UI, the day goes on (random events stay silent)
     this.play(q, () => {
       if (resume && this.s.phase === 'calendar') this.ui.runCalendar();
       else this.ui.morning({ cont });
@@ -267,7 +274,20 @@ class StoryPlayer {
   playNow() {
     if (this.playing || this.s.over || this.ui.events.active || this.s.pendingEvent) return false;
     const q = StoryRules.nextScene(this.s);
+    if (q && this.scripted) { this.playScripted(q); return false; }
     return q ? this.play(q, () => this.ui.renderAll()) : false;
+  }
+  /** A scripted coach drives the game (policy.js / smoke autoSim) — but DEBUG "Go to date" stops at a scene instead. */
+  get scripted() { return !!this.ui.autoPolicy && !this.ui.debug?.goto && !window.YAM_STORY_UI; }   // (YAM_STORY_UI: smoke drives autoSim but wants the real cutscenes)
+  /** policy.js: the scene "plays" at once — bookkeeping + effects; a gameOver ends the run (state.over, no modal; the slot is kept). */
+  playScripted(q) {
+    const s = this.s, r = StoryRules.rule(q.id);
+    if (!r) return;
+    StoryRules.mark(s, q);
+    if ((r.effects || []).some(e => e.type === 'gameOver')) { s.save(); try { localStorage.setItem(StoryPlayer.slotKey(), localStorage.getItem(GameState.KEY)); } catch (e) {} }
+    const ending = StoryRules.finish(s, q, { scene: true });
+    if (ending) s.over = { ending, rule: r.id, date: s.calendar.date, epilogue: r.insert.epilogue || null };
+    s.save();
   }
   /** Plays one queued cutscene now (also DEBUG "Fire now"). */
   play(q, after = () => this.ui.renderAll()) {
