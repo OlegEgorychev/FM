@@ -241,7 +241,7 @@ const StoryRules = {
         }
         else if (e.type === 'bond') { const a = this.slot(e.a, ctx), b = this.slot(e.b, ctx); if (s.player(a) && s.player(b)) s.addBond(a, b, cap(e.by, this.limit('bond').abs)); }
         else if (e.type === 'rep') s.addRep(e.scale, cap(e.by, this.limit('rep').abs));
-        else if (e.type === 'money') { const d = cap(e.by, this.limit('money').abs); if (d) s.addMoney(d, 'story', true, date); }
+        else if (e.type === 'money') { const d = cap(e.by, this.limit('money').abs); if (d) s.addMoney(d, 'story', false, date); }   // never into debt (a loss stops at $0)
         else if (e.type === 'schedule') { if (e.rule) st.sched.push({ id: e.rule, at: isoAdd(date, Math.max(this.limit('schedule').min || 1, Math.round(e.days) || 1)), ctx: { ...ctx }, from: r.id }); }
         else if (e.type === 'gameOver') { if (scene) ending = e.ending || 'end'; }
       } catch (err) { console.warn('story effect', r.id, e, err); }
@@ -294,9 +294,8 @@ class StoryPlayer {
     const s = this.s, r = StoryRules.rule(q.id);
     if (!r) return false;
     const ends = (r.effects || []).some(e => e.type === 'gameOver');
-    StoryRules.mark(s, q);
-    s.save();
-    if (ends) { try { localStorage.setItem(StoryPlayer.slotKey(), localStorage.getItem(GameState.KEY)); } catch (e) {} }   // the save before the end (this rule already played)
+    StoryRules.mark(s, q);   // in memory only: closing the game mid-scene → the saved queue still has it, it plays again (effects are never lost)
+    if (ends) { s.save(); try { localStorage.setItem(StoryPlayer.slotKey(), localStorage.getItem(GameState.KEY)); } catch (e) {} }   // the save before the end (this rule already played)
     const vars = Object.fromEntries(Object.entries(StoryRules.vars(s, q.ctx)).map(([k, v]) => [k, v && typeof v === 'object' ? this.ui.v(v) : v]));
     const scene = { frames: (r.insert.frames || []).map(f => ({ img: f.img, pan: f.pan || 'in', text: (f.text || []).map(t => L.t(t, vars)) })) };
     this.playing = true;

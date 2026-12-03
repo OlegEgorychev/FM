@@ -5151,7 +5151,8 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
             { type: 'rep', scale: 'board', by: 99 }, { type: 'gameOver', ending: 'x' }] }, { kid: kid.id }, { scene: false });
           out.caps = end1 === null && kid.dyn.morale === 40 && s.squad[2].dyn.morale === 60 && s.rep.board === Math.min(100, rb + 15) && s.bondV(kid.id, k2.id) - bv <= 20
             && R.effects(s, { id: 'e', effects: [{ type: 'gameOver', ending: 'x' }] }, {}, { scene: true }) === 'x';
-          s.squad.forEach((p, i) => { p.dyn.morale = m[i]; }); s.rep.board = rb; }
+          s.squad.forEach((p, i) => { p.dyn.morale = m[i]; }); s.rep.board = rb;
+          const b0 = s.budget; s.budget = 100; R.effects(s, { id: 'e', effects: [{ type: 'money', by: -300 }] }, {}, { scene: false }); out.noDebt = s.budget === 0; s.budget = b0; }
         // the random-event silence on a story-scene day (scheduled events still fire)
         const E = YAM.ui.events, ev = NARRATIVE_EVENTS.find(e => (e.when || 'day') === 'day'), tr = ev.trigger, fired = [], fire = E.fire.bind(E), en = E.enabled, logLen = s.eventLog.length;
         ev.trigger = () => true; E.enabled = true; E.fire = id => { fired.push(id); return true; };
@@ -5171,7 +5172,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         s.save();
         return out;
       });
-      check('v3.32 rules runtime (units): effect limits (morale 10 / 20, rep 15, bond 20, gameOver cutscene-only); repeat once / season / every N days / always; conditions as data (= ≠ < ≤ > ≥, exists / not, in, all / any / not, kid facts via $kid, $ctx); windows (MM-DD, over New Year, fallback on the last day), dates, scale / self filters; notes: brief = important line, notebook clue, ≤ 2 a day, conditions re-checked; no random event on a story-scene day; ≤ 2 ms a signal with 200 rules',
+      check('v3.32 rules runtime (units): effect limits (morale 10 / 20, rep 15, bond 20, gameOver cutscene-only, money never into debt); repeat once / season / every N days / always; conditions as data (= ≠ < ≤ > ≥, exists / not, in, all / any / not, kid facts via $kid, $ctx); windows (MM-DD, over New Year, fallback on the last day), dates, scale / self filters; notes: brief = important line, notebook clue, ≤ 2 a day, conditions re-checked; no random event on a story-scene day; ≤ 2 ms a signal with 200 rules',
         Object.entries(ru).every(([k, v]) => k === 'ms' || v === true), JSON.stringify(ru));
       // DEBUG.EXE → STORY: rules table, "Why not" (✓ / ✗ + values), Fire now (note / cutscene, not a repeat), Reset, Export, Go to date
       const dg = await rp.evaluate(() => {
@@ -5311,7 +5312,9 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         const f0 = s.facts; s.facts = function (force) { return { ...f0.call(this, force), 'form.lossStreak': 3 }; };
         const why1 = R.explain(s, R.rule('losing_streak_note'), {});
         const ctx = { opp: 1, gf: 0, ga: 2, res: 'L', margin: -2, md: 3, venue: 'away', scorers: [], motm: null, friendly: false };
-        s.signal('match.end', ctx); s.signal('match.end', ctx);
+        s.signal('match.end', ctx);
+        s.facts = function (force) { return { ...f0.call(this, force), 'form.lossStreak': 4 }; };   // the 4th loss in a row: no second line
+        s.signal('match.end', ctx);
         delete s.facts;
         const note = s.diary.filter(e => e.key === 'sr.losing_streak_note.note' && e.date === d);
         out.losing = !why0.would && why0.conds.some(c => c.ok === false && /form.lossStreak/.test(c.text)) && why1.would && note.length === 1 && note[0].imp === true
@@ -5321,7 +5324,9 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         out.warnWhy = !R.explain(s, R.rule('board_warning'), {}).condOk;
         s.addRep('board', -5);
         out.warnQueued = s.story.queue.some(q => q.id === 'board_warning');
+        s.save();   // (the day's save before the scene)
         ui.storyRules.playNow();
+        { const disk = JSON.parse(localStorage.getItem(GameState.KEY)); out.midScene = disk.story.queue.some(q => q.id === 'board_warning') && !disk.story.fired.board_warning && !disk.story.flags.warned_board; }
         out.warnScene = ui.story.cutscene.isOpen && /office\.webp$/.test(document.getElementById('cs-img')?.getAttribute('src') || '');
         ui.story.cutscene.typer?.finish?.();
         out.warnText = (document.getElementById('cs-text')?.textContent || '').includes(L.t('sr.board_warning.1').slice(0, 12));
@@ -5340,6 +5345,8 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         s.story.today.scenes = 0;   // (today's scene was the warning)
         ui.storyRules.playNow(); ui.story.cutscene.skip();
         out.over = s.over?.ending === 'fired' && ui.modal.isOpen && document.getElementById('modal-text').textContent.includes(L.t('so.end.fired').slice(0, 12));
+        ui.alert('another window', 'x');
+        out.overStays = ui.modal.isOpen && document.getElementById('modal-title').textContent === L.t('so.title') && document.getElementById('modal-x').hidden;
         window.__exD = d;
         return out;
       }));
@@ -5347,7 +5354,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       await ep.waitForFunction(() => window.YAM && window.YAM.ui && YAM.game); await ep.waitForTimeout(300);
       Object.assign(ex, await ep.evaluate(() => ({ restored: !YAM.game.over && !YAM.ui.modal.isOpen && YAM.game.story.fired.board_fired?.length === 1 && YAM.game.rep.board === 5 })));
       await ep.close();
-      check('v3.32 example rules: 05e = generated, parses, the 3 rules + 5 lines validate (the validator catches design §9 errors); losing_streak_note → briefing line, every 21 days; board_warning → office.webp letter → flag + board_fired in 14 days, once; board_fired: board ≥ 10 → nothing, < 10 → "Season over" → Load save',
+      check('v3.32 example rules: 05e = generated, parses, the 3 rules + 5 lines validate (the validator catches design §9 errors); losing_streak_note → briefing line at exactly 3 losses (not at 4); closing mid-scene keeps the rule queued in the save; the locked "Season over" is not replaced; board_warning → office.webp letter → flag + board_fired in 14 days, once; board_fired: board ≥ 10 → nothing, < 10 → "Season over" → Load save',
         Object.entries(ex).every(([k, v]) => k === 'errs' || v === true), JSON.stringify(ex));
     }
     // v3.32 tools/story-editor.html: loads the shipped rules, re-saves them byte for byte, builds the 2 acceptance rules with the mouse
@@ -5374,6 +5381,10 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         return { built: !!ny && ny.trigger.date === '12-31' && ny.insert.kind === 'cutscene' && S.text.ru['sr.new_year_letter.1'] === 'Тридцать первое декабря.'
             && !!ti && ti.trigger.type === 'time.week' && JSON.stringify(ti.if) === JSON.stringify({ all: [{ f: 'squad.injured', op: '>=', v: 2 }] }) && ti.insert.channel === 'brief',
           valid: !StoryEditor.validate().errors.length && !!d && d.rules.length === STORY_RULES.length + 2 && d.rules.map(r => r.id).join() === [...d.rules.map(r => r.id)].sort().join() }; }));
+      // a Russian title → a readable id
+      await xp.click('#b-new'); await xp.fill('[data-k="name"]', 'Письмо Совета'); await xp.click('[data-act="idFromTitle"]');
+      xe.translit = await xp.evaluate(() => StoryEditor.S.sel === 'pismo_soveta');
+      xp.once('dialog', d => d.accept()); await xp.click('#b-del');
       // an error blocks Download; Duplicate copies texts; Delete drops them
       await xp.click('#b-new');
       Object.assign(xe, await xp.evaluate(() => { const dl = []; const a = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { dl.push(this.download); };
@@ -5385,7 +5396,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       Object.assign(xe, await xp.evaluate(() => ({ del: !StoryEditor.S.rules.some(r => r.id === 'two_injured_copy') && !('sr.two_injured_copy.note' in StoryEditor.S.text.ru) })));
       xe.noErrors = !xerr.length;
       await xp.close();
-      check('v3.32 tools/story-editor.html: loads the shipped rules (no errors), re-saves 05e byte for byte; "31.12 → cutscene" and "2 injured → morning brief" built with the mouse validate; an error blocks Download (badge); Duplicate copies the texts, Delete drops them; no console errors',
+      check('v3.32 tools/story-editor.html: loads the shipped rules (no errors), re-saves 05e byte for byte; a Russian title → a transliterated id; "31.12 → cutscene" and "2 injured → morning brief" built with the mouse validate; an error blocks Download (badge); Duplicate copies the texts, Delete drops them; no console errors',
         Object.values(xe).every(v => v === true), JSON.stringify(xe) + (xerr.length ? ' ' + xerr.slice(0, 2).join(' | ') : ''));
     }
     // v3.32 tools/schema.js: tools/story-schema.json is up to date with STORY_SCHEMA + assets (regenerated in memory)

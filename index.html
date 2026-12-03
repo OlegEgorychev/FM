@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Youth Academy Manager v3.31.2</title>
+<title>Youth Academy Manager v3.32</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=PT+Sans:ital,wght@0,400;0,700;1,400&family=PT+Mono&display=swap" rel="stylesheet">
 <style>
@@ -12004,8 +12004,24 @@ class RadarView {
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.31.2';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.32';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.32', name: { en: 'Chronicle', ru: 'Хроника' },
+    en: [
+      'The Board is watching: if its trust falls below 20, a letter arrives. Two weeks later, under 10, you are out — and the season is over.',
+      '"Season over" shows where you finished. Load the save from the day of the ending to try again, or start a new academy.',
+      'Three defeats in a row now leave a line in the morning brief.',
+      'KASSA has a new line, "Other", for money that comes with story events.',
+      'Under the hood: the season keeps a chronicle, and story scenes are now written as rules in a new editor (tools/story-editor.html). DEBUG.EXE has a STORY tab.',
+    ],
+    ru: [
+      'Совет следит за тобой: если его доверие упадёт ниже 20, придёт письмо. Через две недели, если оно ниже 10, тебя уволят — и сезон окончен.',
+      '«Сезон окончен» показывает, где ты финишировал. Можно загрузить сохранение со дня концовки и попробовать снова или начать новую академию.',
+      'Три поражения подряд теперь оставляют строку в утренней сводке.',
+      'В KASSA новая строка «Прочее» — деньги из сюжетных событий.',
+      'Под капотом: сезон ведёт хронику, а сюжетные сцены теперь пишутся правилами в новом редакторе (tools/story-editor.html). В DEBUG.EXE — вкладка СЮЖЕТ.',
+    ],
+  },
   { v: '3.31.2', name: { en: 'Sound', ru: 'Звук' },
     en: [
       'Quiet retro UI sounds, synthesized on the fly: clicks, toggles, tabs, windows opening and closing, confirm / cancel, drag & drop.',

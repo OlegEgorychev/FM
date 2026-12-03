@@ -26,6 +26,7 @@ class Modal {
   get isOpen() { return !this.layer.hidden; }
   /** buttons: [{ label, primary, onClick }]; locked (v3.32) = only a button closes it (no ✕, Esc, click outside). */
   show({ title, html, icon = 'info', buttons, locked = false }) {
+    if (this.locked && this.isOpen && !locked) return;   // v3.32: a locked window ("Season over") is never replaced by another one
     this.locked = locked; this.xBtn.hidden = locked;
     buttons = buttons?.length ? buttons : [{ label: L.t('ui.ok'), primary: true }];
     this.titleEl.textContent = title;

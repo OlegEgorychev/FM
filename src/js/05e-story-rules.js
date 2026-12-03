@@ -113,14 +113,13 @@ const STORY_DATA = /*@story-data-begin*/{
         "all": [
           {
             "f": "form.lossStreak",
-            "op": ">=",
+            "op": "=",
             "v": 3
           }
         ]
       },
       "repeat": {
-        "kind": "days",
-        "days": 21
+        "kind": "always"
       },
       "prio": 50,
       "insert": {

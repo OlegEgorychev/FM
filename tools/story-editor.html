@@ -193,7 +193,9 @@ const ctxVars = r => {
   return [...v];
 };
 const slotVars = r => ctxVars(r).filter(v => ['$kid', '$a', '$b', '$motm', '$prev'].includes(v));
-const slug = s => (s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, 'r_$1').slice(0, 40) || 'rule';
+const TRANSLIT = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't',
+  у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya' };   // a Russian title → a readable id ("Письмо Совета" → pismo_soveta)
+const slug = s => [...(s || '').toLowerCase()].map(c => TRANSLIT[c] ?? c).join('').normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, 'r_$1').slice(0, 40) || 'rule';
 const T = k => ({ ru: S.text.ru[k] ?? '', en: S.text.en[k] ?? '' });
 const setT = (k, l, v) => { S.text[l][k] = v; };
 const keysOf = r => r.insert?.kind === 'cutscene' ? (r.insert.frames || []).flatMap(f => f.text || []).concat(r.insert.epilogue ? [r.insert.epilogue] : []) : [r.insert?.text || `sr.${r.id}.note`];
