@@ -5030,6 +5030,19 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       check('v3.32 save: chronicle + story survive a reload; an old save without chron / story loads (empty chronicle, nothing fired) and is saved with them; broken fields → empty; newSeason clears the chronicle, keeps the story flags',
         Object.values(sv).every(Boolean), JSON.stringify(sv));
     }
+    // v3.32 tools/schema.js: tools/story-schema.json is up to date with STORY_SCHEMA + assets (regenerated in memory)
+    {
+      let up = false, info = '';
+      try {
+        const { buildJson, OUT } = require(path.join(__dirname, '..', 'tools', 'schema.js'));
+        const fresh = buildJson(), disk = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
+        const o = JSON.parse(fresh);
+        up = fresh === disk && fresh === buildJson() && JSON.stringify(Object.keys(o)) === JSON.stringify(['version', 'triggers', 'facts', 'families', 'ops', 'effects', 'npcs', 'assets'])
+          && o.assets.length > 0 && o.assets.every(a => /^assets\/.+\.webp$/.test(a) && fs.existsSync(path.join(__dirname, '..', a)));
+        info = up ? '' : fresh !== disk ? 'out of date — run `node tools/schema.js`' : 'bad shape';
+      } catch (e) { info = e.message; }
+      check('v3.32 tools/story-schema.json matches STORY_SCHEMA + assets/*.webp (same output twice, editor keys, every asset exists)', up, info);
+    }
     // v3.31.2 SFX: the module in bare Node (no window, no AudioContext) — every call is a no-op and never throws
     {
       const vm = require('vm');
@@ -5063,7 +5076,8 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         window.__mr = 0; const mr = Math.random; Math.random = () => { window.__mr++; return mr(); };
       });
       const played = () => sp.evaluate(() => { const p = [...Sfx.played]; Sfx.played.length = 0; return p; });
-      await sp.click('#btn-snd'); await sp.waitForTimeout(40);
+      await sp.click('#btn-snd');   // v3.32: wait for the sound (the setTimeout flush can land after 40 ms on a busy runner)
+      await sp.waitForFunction(() => Sfx.played.length > 0, null, { timeout: 1000 }).catch(() => {});
       r.first = (await sp.evaluate(() => Sfx.state === 'running' || Sfx.state === 'suspended')) && (await played()).join() === 'click';
       await sp.click('#btn-snd'); await sp.waitForTimeout(40); await played();
       await sp.click('#sfx-dis', { force: true }); await sp.waitForTimeout(40);

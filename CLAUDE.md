@@ -7,6 +7,7 @@ Read `docs/DESIGN.md` first (mechanics, formulas, balance). Do NOT read whole fi
 - Every change = new version:
   1. bump `APP_VERSION` in `src/js/08-version-patch-notes.js`,
   2. add a new entry at the TOP of `PATCH_NOTES` (EN + RU, 3–6 short bullets),
+  2a. if `STORY_SCHEMA` (`src/js/05d-story-schema.js`) or `assets/*.webp` changed: `node tools/schema.js` (regenerates `tools/story-schema.json` for the story editor; smoke fails if it is stale),
   3. `node build.js` (injects the version into `<title>`; fails if version and notes differ),
   4. `node test/smoke.js` (must print "All N checks passed"; add a check for new features),
   5. commit `vX.Y: <summary>` + annotated tag `vX.Y`, push `main` and the tag.

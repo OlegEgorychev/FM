@@ -1,0 +1,983 @@
+{
+  "version": 1,
+  "triggers": [
+    {
+      "id": "time.date",
+      "group": "time",
+      "label": {
+        "en": "On a date (morning)",
+        "ru": "В выбранный день (утро)"
+      },
+      "params": [
+        {
+          "id": "date",
+          "type": "date"
+        }
+      ],
+      "ctx": []
+    },
+    {
+      "id": "time.window",
+      "group": "time",
+      "label": {
+        "en": "Every morning in a window",
+        "ru": "Каждое утро в окне"
+      },
+      "params": [
+        {
+          "id": "from",
+          "type": "date"
+        },
+        {
+          "id": "to",
+          "type": "date"
+        }
+      ],
+      "ctx": [
+        "$daysLeft",
+        "$fallback"
+      ]
+    },
+    {
+      "id": "time.week",
+      "group": "time",
+      "label": {
+        "en": "Monday",
+        "ru": "Понедельник"
+      },
+      "params": [],
+      "ctx": [
+        "$week"
+      ]
+    },
+    {
+      "id": "time.month",
+      "group": "time",
+      "label": {
+        "en": "1st of the month (after KASSA)",
+        "ru": "1-е число (после KASSA)"
+      },
+      "params": [],
+      "ctx": [
+        "$month"
+      ]
+    },
+    {
+      "id": "match.end",
+      "group": "match",
+      "label": {
+        "en": "After a match",
+        "ru": "После матча"
+      },
+      "params": [],
+      "ctx": [
+        "$opp",
+        "$gf",
+        "$ga",
+        "$res",
+        "$margin",
+        "$md",
+        "$venue",
+        "$scorers",
+        "$motm",
+        "$friendly"
+      ]
+    },
+    {
+      "id": "kid.injury",
+      "group": "kid",
+      "label": {
+        "en": "A kid got injured",
+        "ru": "Ребёнок травмирован"
+      },
+      "params": [],
+      "ctx": [
+        "$kid",
+        "$days"
+      ]
+    },
+    {
+      "id": "kid.return",
+      "group": "kid",
+      "label": {
+        "en": "A kid is back from injury",
+        "ru": "Вернулся после травмы"
+      },
+      "params": [],
+      "ctx": [
+        "$kid",
+        "$daysOut"
+      ]
+    },
+    {
+      "id": "kid.bench",
+      "group": "kid",
+      "label": {
+        "en": "Bench streak reached the threshold",
+        "ru": "Серия скамейки достигла порога"
+      },
+      "params": [],
+      "ctx": [
+        "$kid",
+        "$streak"
+      ]
+    },
+    {
+      "id": "kid.leave",
+      "group": "kid",
+      "label": {
+        "en": "A kid left",
+        "ru": "Ребёнок ушёл"
+      },
+      "params": [],
+      "ctx": [
+        "$kid",
+        "$why"
+      ]
+    },
+    {
+      "id": "kid.join",
+      "group": "kid",
+      "label": {
+        "en": "A newcomer joined",
+        "ru": "Пришёл новичок"
+      },
+      "params": [],
+      "ctx": [
+        "$kid"
+      ]
+    },
+    {
+      "id": "pair.clash",
+      "group": "pair",
+      "label": {
+        "en": "A clash",
+        "ru": "Стычка"
+      },
+      "params": [],
+      "ctx": [
+        "$a",
+        "$b",
+        "$cause"
+      ]
+    },
+    {
+      "id": "pair.fight",
+      "group": "pair",
+      "label": {
+        "en": "A fight",
+        "ru": "Драка"
+      },
+      "params": [],
+      "ctx": [
+        "$a",
+        "$b",
+        "$cause"
+      ]
+    },
+    {
+      "id": "pair.band",
+      "group": "pair",
+      "label": {
+        "en": "A pair moved to a new bond band",
+        "ru": "Пара перешла в новую полосу связи"
+      },
+      "params": [],
+      "ctx": [
+        "$a",
+        "$b",
+        "$band"
+      ]
+    },
+    {
+      "id": "captain.change",
+      "group": "team",
+      "label": {
+        "en": "New captain",
+        "ru": "Новый капитан"
+      },
+      "params": [],
+      "ctx": [
+        "$kid",
+        "$prev"
+      ]
+    },
+    {
+      "id": "rep.change",
+      "group": "team",
+      "label": {
+        "en": "A scale changed",
+        "ru": "Изменилась шкала"
+      },
+      "params": [
+        {
+          "id": "scale",
+          "type": "enum",
+          "options": [
+            "board",
+            "parents",
+            "squad"
+          ]
+        }
+      ],
+      "ctx": [
+        "$scale",
+        "$from",
+        "$to"
+      ]
+    },
+    {
+      "id": "money.kassa",
+      "group": "money",
+      "label": {
+        "en": "KASSA closed",
+        "ru": "Закрыта KASSA"
+      },
+      "params": [],
+      "ctx": [
+        "$balance",
+        "$level"
+      ]
+    },
+    {
+      "id": "rule.done",
+      "group": "story",
+      "label": {
+        "en": "Another rule played",
+        "ru": "Сыграло другое правило"
+      },
+      "params": [
+        {
+          "id": "rule",
+          "type": "rule"
+        }
+      ],
+      "ctx": [
+        "$rule",
+        "$choice"
+      ]
+    },
+    {
+      "id": "rule.scheduled",
+      "group": "story",
+      "label": {
+        "en": "Scheduled run (effect \"in N days\")",
+        "ru": "Отложенный запуск (эффект «через N дней»)"
+      },
+      "params": [],
+      "ctx": [
+        "(source rule context)"
+      ]
+    }
+  ],
+  "facts": [
+    {
+      "id": "date",
+      "group": "time",
+      "scope": "game",
+      "type": "date",
+      "label": {
+        "en": "Date",
+        "ru": "Дата"
+      }
+    },
+    {
+      "id": "weekday",
+      "group": "time",
+      "scope": "game",
+      "type": "enum",
+      "options": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "label": {
+        "en": "Weekday",
+        "ru": "День недели"
+      }
+    },
+    {
+      "id": "month",
+      "group": "time",
+      "scope": "game",
+      "type": "number",
+      "min": 1,
+      "max": 12,
+      "label": {
+        "en": "Month",
+        "ru": "Месяц"
+      }
+    },
+    {
+      "id": "phase",
+      "group": "time",
+      "scope": "game",
+      "type": "enum",
+      "options": [
+        "preseason",
+        "league",
+        "break"
+      ],
+      "label": {
+        "en": "Season phase",
+        "ru": "Фаза сезона"
+      }
+    },
+    {
+      "id": "md",
+      "group": "time",
+      "scope": "game",
+      "type": "number",
+      "min": 0,
+      "max": 18,
+      "label": {
+        "en": "League matches played",
+        "ru": "Сыграно туров"
+      }
+    },
+    {
+      "id": "act",
+      "group": "time",
+      "scope": "game",
+      "type": "number",
+      "min": 1,
+      "max": 4,
+      "label": {
+        "en": "Act",
+        "ru": "Акт"
+      }
+    },
+    {
+      "id": "table.pos",
+      "group": "form",
+      "scope": "game",
+      "type": "number",
+      "min": 1,
+      "max": 10,
+      "label": {
+        "en": "Table position",
+        "ru": "Место в таблице"
+      }
+    },
+    {
+      "id": "form.winStreak",
+      "group": "form",
+      "scope": "game",
+      "type": "number",
+      "min": 0,
+      "max": 18,
+      "label": {
+        "en": "Wins in a row",
+        "ru": "Побед подряд"
+      }
+    },
+    {
+      "id": "form.lossStreak",
+      "group": "form",
+      "scope": "game",
+      "type": "number",
+      "min": 0,
+      "max": 18,
+      "label": {
+        "en": "Losses in a row",
+        "ru": "Поражений подряд"
+      }
+    },
+    {
+      "id": "form.unbeaten",
+      "group": "form",
+      "scope": "game",
+      "type": "number",
+      "min": 0,
+      "max": 18,
+      "label": {
+        "en": "Unbeaten run",
+        "ru": "Без поражений подряд"
+      }
+    },
+    {
+      "id": "form.lossesLast4",
+      "group": "form",
+      "scope": "game",
+      "type": "number",
+      "min": 0,
+      "max": 4,
+      "label": {
+        "en": "Losses in the last 4",
+        "ru": "Поражений за 4 тура"
+      }
+    },
+    {
+      "id": "form.goalsFor",
+      "group": "form",
+      "scope": "game",
+      "type": "number",
+      "min": 0,
+      "max": 200,
+      "label": {
+        "en": "Goals scored (season)",
+        "ru": "Забито за сезон"
+      }
+    },
+    {
+      "id": "form.goalsAgainst",
+      "group": "form",
+      "scope": "game",
+      "type": "number",
+      "min": 0,
+      "max": 200,
+      "label": {
+        "en": "Goals conceded (season)",
+        "ru": "Пропущено за сезон"
+      }
+    },
+    {
+      "id": "rep.board",
+      "group": "scales",
+      "scope": "game",
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "label": {
+        "en": "Board trust",
+        "ru": "Доверие Совета"
+      }
+    },
+    {
+      "id": "rep.parents",
+      "group": "scales",
+      "scope": "game",
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "label": {
+        "en": "Parents",
+        "ru": "Родители"
+      }
+    },
+    {
+      "id": "rep.squad",
+      "group": "scales",
+      "scope": "game",
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "label": {
+        "en": "Squad",
+        "ru": "Команда"
+      }
+    },
+    {
+      "id": "budget",
+      "group": "scales",
+      "scope": "game",
+      "type": "number",
+      "min": -5000,
+      "max": 20000,
+      "label": {
+        "en": "Academy money ($)",
+        "ru": "Касса академии ($)"
+      }
+    },
+    {
+      "id": "ap",
+      "group": "scales",
+      "scope": "game",
+      "type": "number",
+      "min": 0,
+      "max": 7,
+      "label": {
+        "en": "Action points left this week",
+        "ru": "Осталось ОД на неделю"
+      }
+    },
+    {
+      "id": "squad.size",
+      "group": "squad",
+      "scope": "game",
+      "type": "number",
+      "min": 0,
+      "max": 30,
+      "label": {
+        "en": "Squad size",
+        "ru": "Размер состава"
+      }
+    },
+    {
+      "id": "squad.injured",
+      "group": "squad",
+      "scope": "game",
+      "type": "number",
+      "min": 0,
+      "max": 30,
+      "label": {
+        "en": "Injured kids",
+        "ru": "Травмированных"
+      }
+    },
+    {
+      "id": "squad.avgMorale",
+      "group": "squad",
+      "scope": "game",
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "label": {
+        "en": "Average morale",
+        "ru": "Средняя мораль"
+      }
+    },
+    {
+      "id": "squad.minMorale",
+      "group": "squad",
+      "scope": "game",
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "label": {
+        "en": "Lowest morale",
+        "ru": "Минимальная мораль"
+      }
+    },
+    {
+      "id": "squad.benchedLong",
+      "group": "squad",
+      "scope": "game",
+      "type": "number",
+      "min": 0,
+      "max": 30,
+      "label": {
+        "en": "On the bench ≥ 3 matches",
+        "ru": "На скамейке ≥ 3 тура"
+      }
+    },
+    {
+      "id": "kid.morale",
+      "group": "kid",
+      "scope": "kid",
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "label": {
+        "en": "Morale",
+        "ru": "Мораль"
+      }
+    },
+    {
+      "id": "kid.injured",
+      "group": "kid",
+      "scope": "kid",
+      "type": "bool",
+      "label": {
+        "en": "Injured",
+        "ru": "Травмирован"
+      }
+    },
+    {
+      "id": "kid.inXI",
+      "group": "kid",
+      "scope": "kid",
+      "type": "bool",
+      "label": {
+        "en": "In the starting XI",
+        "ru": "В стартовом составе"
+      }
+    },
+    {
+      "id": "kid.benchStreak",
+      "group": "kid",
+      "scope": "kid",
+      "type": "number",
+      "min": 0,
+      "max": 99,
+      "label": {
+        "en": "Bench streak",
+        "ru": "Серия скамейки"
+      }
+    },
+    {
+      "id": "kid.goalsSeason",
+      "group": "kid",
+      "scope": "kid",
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "label": {
+        "en": "Goals this season",
+        "ru": "Голов за сезон"
+      }
+    },
+    {
+      "id": "kid.wealth",
+      "group": "kid",
+      "scope": "kid",
+      "type": "enum",
+      "options": [
+        "rich",
+        "middle",
+        "poor"
+      ],
+      "label": {
+        "en": "Family wealth (band)",
+        "ru": "Достаток семьи (полоса)"
+      }
+    },
+    {
+      "id": "kid.isCaptain",
+      "group": "kid",
+      "scope": "kid",
+      "type": "bool",
+      "label": {
+        "en": "Captain",
+        "ru": "Капитан"
+      }
+    },
+    {
+      "id": "pair.band",
+      "group": "pair",
+      "scope": "pair",
+      "type": "enum",
+      "options": [
+        "best",
+        "mates",
+        "neutral",
+        "cold",
+        "war"
+      ],
+      "label": {
+        "en": "Bond band",
+        "ru": "Полоса связи"
+      }
+    },
+    {
+      "id": "pair.cause",
+      "group": "pair",
+      "scope": "pair",
+      "type": "enum",
+      "options": [
+        "none",
+        "position",
+        "grudge",
+        "blame",
+        "envy",
+        "temper",
+        "unfair"
+      ],
+      "label": {
+        "en": "Cause of the conflict",
+        "ru": "Причина конфликта"
+      }
+    },
+    {
+      "id": "pair.clashes",
+      "group": "pair",
+      "scope": "pair",
+      "type": "number",
+      "min": 0,
+      "max": 50,
+      "label": {
+        "en": "Clashes this season",
+        "ru": "Стычек за сезон"
+      }
+    }
+  ],
+  "families": [
+    {
+      "prefix": "flag.",
+      "suffix": "",
+      "type": "bool",
+      "label": {
+        "en": "Flag",
+        "ru": "Флаг"
+      }
+    },
+    {
+      "prefix": "count.",
+      "suffix": "",
+      "type": "number",
+      "min": -999,
+      "max": 999,
+      "label": {
+        "en": "Counter",
+        "ru": "Счётчик"
+      }
+    },
+    {
+      "prefix": "rule.",
+      "suffix": ".fired",
+      "type": "number",
+      "min": 0,
+      "max": 999,
+      "label": {
+        "en": "Times a rule played",
+        "ru": "Сколько раз сыграло правило"
+      }
+    },
+    {
+      "prefix": "rule.",
+      "suffix": ".daysAgo",
+      "type": "number",
+      "min": -1,
+      "max": 9999,
+      "label": {
+        "en": "Days since a rule played (−1 = never)",
+        "ru": "Дней с последнего срабатывания (−1 = никогда)"
+      }
+    },
+    {
+      "prefix": "said.",
+      "suffix": "",
+      "type": "bool",
+      "label": {
+        "en": "Line already said",
+        "ru": "Реплика уже звучала"
+      }
+    }
+  ],
+  "ops": {
+    "number": [
+      "=",
+      "!=",
+      "<",
+      "<=",
+      ">",
+      ">="
+    ],
+    "bool": [
+      "is",
+      "not"
+    ],
+    "enum": [
+      "=",
+      "!=",
+      "in"
+    ],
+    "date": [
+      "=",
+      "!=",
+      "<",
+      "<=",
+      ">",
+      ">="
+    ]
+  },
+  "effects": [
+    {
+      "id": "flag",
+      "label": {
+        "en": "Set / clear a flag",
+        "ru": "Поставить / снять флаг"
+      },
+      "params": [
+        {
+          "id": "name",
+          "type": "string"
+        },
+        {
+          "id": "on",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "id": "count",
+      "label": {
+        "en": "Counter ±",
+        "ru": "Счётчик ±"
+      },
+      "params": [
+        {
+          "id": "name",
+          "type": "string"
+        },
+        {
+          "id": "by",
+          "type": "number"
+        }
+      ]
+    },
+    {
+      "id": "morale",
+      "label": {
+        "en": "Morale ±",
+        "ru": "Мораль ±"
+      },
+      "params": [
+        {
+          "id": "who",
+          "type": "enum",
+          "options": [
+            "$kid",
+            "all"
+          ]
+        },
+        {
+          "id": "by",
+          "type": "number"
+        }
+      ],
+      "limit": {
+        "kid": 20,
+        "all": 10
+      }
+    },
+    {
+      "id": "bond",
+      "label": {
+        "en": "Bond ±",
+        "ru": "Связь ±"
+      },
+      "params": [
+        {
+          "id": "a",
+          "type": "slot"
+        },
+        {
+          "id": "b",
+          "type": "slot"
+        },
+        {
+          "id": "by",
+          "type": "number"
+        }
+      ],
+      "limit": {
+        "abs": 20
+      }
+    },
+    {
+      "id": "rep",
+      "label": {
+        "en": "Scale ±",
+        "ru": "Шкала ±"
+      },
+      "params": [
+        {
+          "id": "scale",
+          "type": "enum",
+          "options": [
+            "board",
+            "parents",
+            "squad"
+          ]
+        },
+        {
+          "id": "by",
+          "type": "number"
+        }
+      ],
+      "limit": {
+        "abs": 15
+      }
+    },
+    {
+      "id": "money",
+      "label": {
+        "en": "Academy money ±",
+        "ru": "Касса академии ±"
+      },
+      "params": [
+        {
+          "id": "by",
+          "type": "number"
+        }
+      ],
+      "limit": {
+        "abs": 300
+      }
+    },
+    {
+      "id": "schedule",
+      "label": {
+        "en": "Run a rule in N days",
+        "ru": "Запустить правило через N дней"
+      },
+      "params": [
+        {
+          "id": "rule",
+          "type": "rule"
+        },
+        {
+          "id": "days",
+          "type": "number"
+        }
+      ],
+      "limit": {
+        "min": 1
+      }
+    },
+    {
+      "id": "gameOver",
+      "label": {
+        "en": "Game over (ending)",
+        "ru": "Конец игры (концовка)"
+      },
+      "params": [
+        {
+          "id": "ending",
+          "type": "string"
+        }
+      ],
+      "limit": {
+        "only": "cutscene"
+      }
+    }
+  ],
+  "npcs": [
+    {
+      "id": "bailey",
+      "name": {
+        "en": "Mr Bailey",
+        "ru": "мистер Бейли"
+      }
+    },
+    {
+      "id": "maggie",
+      "name": {
+        "en": "Maggie",
+        "ru": "Мэгги"
+      }
+    },
+    {
+      "id": "fletcher",
+      "name": {
+        "en": "Fletcher",
+        "ru": "Флетчер"
+      }
+    },
+    {
+      "id": "bernie",
+      "name": {
+        "en": "Bernie",
+        "ru": "Берни"
+      }
+    },
+    {
+      "id": "duffy",
+      "name": {
+        "en": "Mrs Duffy",
+        "ru": "миссис Даффи"
+      }
+    }
+  ],
+  "assets": [
+    "assets/boot-credits.webp",
+    "assets/district-map.webp",
+    "assets/father-notebook.webp",
+    "assets/flash-father-pitch.webp",
+    "assets/intro-call.webp",
+    "assets/intro-funeral.webp",
+    "assets/intro-gate.webp",
+    "assets/intro-office-night.webp",
+    "assets/locker-room.webp",
+    "assets/notebook-desk.webp",
+    "assets/office.webp",
+    "assets/pitch.webp",
+    "assets/roster-board.webp",
+    "assets/trial-desk.webp"
+  ]
+}
