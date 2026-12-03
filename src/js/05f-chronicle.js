@@ -7,13 +7,21 @@
    facts() → a flat object over STORY_SCHEMA.facts (scope 'game'), cached per date, dropped on every chron().
    factOf(kidId, key) / pairFact(a, b, key) → one kid / pair fact; fact(key, of) resolves any key incl. the history families.
    Hidden kid attributes are never facts: only bands (kid.wealth, pair.band). Reading facts never changes the state.
+   v3.32 part 3 — signals: signal(type, ctx) = one chronicle entry (ids, not objects; time.* are not chronicled) + the runtime hook
+     GameState.onSignal (set by 11q-story-rules.js; until then a no-op). Signals never throw into gameplay and use no RNG.
+     timeTick() fires time.date / time.week / time.month once per new date (story.day); time.month waits for KASSA when it is due.
+     scanHealth() turns injuryDays transitions into kid.injury / kid.return (story.hurt = { kidId: firstDay }), so every source of
+     an injury (training, match, events, DEBUG) is covered by calling it at the few points where days / matches / events end.
    ========================================================= */
-GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {} });
+GameState.onSignal = null;   // (state, type, ctx) — the rules runtime plugs in here
+GameState.TIME_SIGNALS = ['time.date', 'time.window', 'time.week', 'time.month'];
+GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {}, hurt: {}, day: null, monthPending: null });
 /** Lazy migration: anything missing or broken → empty. */
 GameState.validStory = s => {
   const o = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, a = v => Array.isArray(v) ? v : [];
   if (!s || typeof s !== 'object') return GameState.freshStory();
-  return { fired: o(s.fired), flags: o(s.flags), counts: o(s.counts), queue: a(s.queue), sched: a(s.sched), said: o(s.said) };
+  return { fired: o(s.fired), flags: o(s.flags), counts: o(s.counts), queue: a(s.queue), sched: a(s.sched), said: o(s.said),
+    hurt: o(s.hurt), day: typeof s.day === 'string' ? s.day : null, monthPending: typeof s.monthPending === 'string' ? s.monthPending : null };
 };
 GameState.validChron = c => Array.isArray(c) ? c.filter(e => e && typeof e === 'object' && typeof e.t === 'string' && typeof e.d === 'string') : [];
 /** The fact getters by id (scope 'game'). Every STORY_SCHEMA.facts game id must have one (smoke check). */
@@ -75,6 +83,53 @@ const ChronicleMixin = {
     }
     this._facts = null;
     return e;
+  },
+  /** v3.32: emit a story signal. ctx keys without '$' (kid, a, b, opp …); players are stored as ids. Returns the chronicle entry. */
+  signal(type, ctx = {}) {
+    try {
+      const data = {};
+      for (const [k, v] of Object.entries(ctx || {})) {
+        if (v === undefined) continue;
+        data[k] = v instanceof Player ? v.id : Array.isArray(v) ? v.map(x => x instanceof Player ? x.id : x) : v;
+      }
+      const e = type.startsWith('time.') ? null : this.chron(type, data);
+      GameState.onSignal?.(this, type, data);
+      return e;
+    } catch (err) { console.warn('story signal', type, err); return null; }
+  },
+  /** v3.32: the morning clock — time.* once per new date (catches up skipped dates, at most 62). Called by CalendarEngine.advanceDay (onMorning) and nextMorning(). */
+  timeTick(date = this.calendar?.date) {
+    const st = this.story || (this.story = GameState.freshStory());
+    if (!date || this.noSquad) return;
+    let d = st.day && st.day < date ? isoAdd(st.day, 1) : st.day ? null : date;
+    if (st.day && isoDays(st.day, date) > 62) d = isoAdd(date, -62);
+    for (; d && d <= date; d = isoAdd(d, 1)) {
+      st.day = d;
+      this.signal('time.date', { date: d });
+      if (weekKey(d) === 'mon') this.signal('time.week', { week: weekStartOf(d) });
+      if (d.slice(8) === '01') {
+        if (d === date && this.squad.length && this.fees?.month !== this.monthOf(d) && !this.moneyOff(d)) st.monthPending = d;   // after KASSA (confirmKassa fires it)
+        else this.signal('time.month', { month: Number(d.slice(5, 7)) });
+      }
+    }
+    this.scanHealth();
+  },
+  /** v3.32: kid.injury / kid.return from injuryDays transitions (idempotent; ids that left the squad are dropped silently). */
+  scanHealth(date = this.calendar?.date) {
+    const st = this.story || (this.story = GameState.freshStory()), h = st.hurt;
+    const ids = new Set(this.squad.map(p => p.id));
+    for (const id of Object.keys(h)) if (!ids.has(id)) delete h[id];
+    for (const p of this.squad) {
+      if (p.injuryDays > 0 && !h[p.id]) { h[p.id] = date; this.signal('kid.injury', { kid: p.id, days: p.injuryDays }); }
+      else if (!(p.injuryDays > 0) && h[p.id]) { const from = h[p.id]; delete h[p.id]; this.signal('kid.return', { kid: p.id, daysOut: Math.max(0, isoDays(from, date)) }); }
+    }
+  },
+  /** v3.32: old saves — today's injured kids are known (no kid.injury burst), the clock starts today. */
+  storyAdopt() {
+    const st = this.story;
+    if (!st) return;
+    st.day ||= this.calendar?.date || null;
+    for (const p of this.squad) if (p.injuryDays > 0 && !st.hurt[p.id]) st.hurt[p.id] = this.calendar?.date || '';
   },
   /** The user team's league results so far (fixture order by matchday) + goals. */
   leagueForm() {

@@ -150,6 +150,7 @@ const ClashMixin = {
       if (hot && (!e.cause || e.cause === 'grudge' || e.cause === 'temper')) this.setCause(a, b, 'temper', date);   // a sharper cause stays
     }
     if (id === 'fight') m.fight = date;
+    if (id === 'clash' || id === 'fight') this.signal('pair.' + id, { a, b, cause: e?.cause || null });   // v3.32
     if (id === 'envy') { m.envy = date; m.last = date; }
     if (id === 'twinfight') { m.twin = date; m.last = date; }
     if (id === 'pairreq') (m.pairreq ||= {})[bondKey(a, b)] = date;

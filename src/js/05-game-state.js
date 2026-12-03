@@ -255,6 +255,7 @@ class GameState {
     this.duties[duty] = next;
     let line = null;
     if (duty === 'captain' && prev && prev !== next) line = this.relieveCaptain(this.player(prev));
+    if (duty === 'captain' && next && next !== prev) this.signal('captain.change', { kid: next, prev: prev || null });   // v3.32
     this.save();
     return line;
   }
@@ -336,7 +337,7 @@ class GameState {
     if (k.id) { k.matches++; k.shock = result === 'L' || (cap?.id === k.id && cap.breakdown != null); if (k.hold > 0) k.hold--; }
     for (const p of this.squad) {
       const played = eng.everPlayed.has(p.id);
-      if (played) p.benchStreak = 0; else if (p.available) p.benchStreak++;
+      if (played) p.benchStreak = 0; else if (p.available && ++p.benchStreak === STORY_RT.BENCH_STREAK) this.signal('kid.bench', { kid: p.id, streak: p.benchStreak });   // v3.32
       if (p.promisedPitchTime) {
         p.promisedPitchTime = false;
         const ok = played;
@@ -972,7 +973,9 @@ class GameState {
   addRep(key, delta) {
     if (!this.rep || !(key in this.rep)) return;
     if (delta && this.inPreseason()) delta = Math.sign(delta) * Math.max(1, Math.trunc(Math.abs(delta) * PRESEASON.REP_MULT));   // v3.29 honeymoon
+    const from = this.rep[key];
     this.rep[key] = clamp(Math.round(this.rep[key] + delta), 0, 100);
+    if (this.rep[key] !== from) this.signal('rep.change', { scale: key, from, to: this.rep[key] });   // v3.32
   }
   /** Daily: squad rep drifts 1 toward the squad's average morale; 1st of the month: board grant; Sundays: parents. */
   repDaily(date) {
@@ -1145,6 +1148,7 @@ class GameState {
   removeFromSquad(p, to = 'free_agent', { mates = true } = {}) {
     const id = p.id, slot = this.lineup.indexOf(id);
     this.squad = this.squad.filter(x => x !== p);
+    this.signal('kid.leave', { kid: id, why: to });   // v3.32
     if (slot >= 0) {
       const bench = this.squad.filter(x => !this.lineup.includes(x.id));
       const want = slot === 0 ? 'GK' : LINE_POS[this.slots()[slot].line];
@@ -1264,11 +1268,13 @@ class GameState {
   }
   /** v2.2: one calendar day of healing (rest days AND the match day itself). Returns kids who just got fit. */
   tickInjuries() {
+    this.scanHealth();   // v3.32: today's new injuries first (a 1-day knock still signals)
     const healed = [];
     for (const p of this.squad) if (p.injuryDays > 0 && --p.injuryDays === 0) healed.push(p);
     for (const p of healed) this.addDiary({ date: this.calendar.date, key: 'inj.healed', vars: { k: { pid: p.id } }, cls: 'ev' });
     for (const p of this.squad) if (p.awayDays > 0 && --p.awayDays === 0)   // v2.3: back from "home arrest"
       this.addDiary({ date: this.calendar.date, key: 'home.back', vars: { k: { pid: p.id } }, cls: 'ev' });
+    this.scanHealth();   // v3.32: kid.return
     return healed;
   }
   /** v2.2: injured / suspended / benched-by-deal starters are replaced by the best available bench kid
@@ -1494,6 +1500,8 @@ class GameState {
     this.fees = { month, level, amount: L.fee, started: false, status: Object.fromEntries(this.squad.map(p => [p.id, 'owed'])),
       reminded: {}, reason: {}, carry, next: {}, got: {} };
     this.addDiary({ date: this.calendar.date, key: 'fee.set.' + level, vars: { m: '$' + L.fee }, cls: 'ev' });
+    this.signal('money.kassa', { balance: Math.round(this.budget), level });   // v3.32
+    if (this.story?.monthPending) { const d = this.story.monthPending; this.story.monthPending = null; this.signal('time.month', { month: Number(d.slice(5, 7)) }); }
     this.save();
     return this.fees;
   }
@@ -1621,7 +1629,7 @@ class GameState {
         this.coach = d.coach && d.coach.first ? d.coach : null;
         this.tut = GameState.validTut(d.tut) || (d.phase === 'intro' ? null : GameState.legacyTut());   // a v3.29 draft save: no hints
         this.poster = d.poster && Array.isArray(d.poster.places) ? d.poster : null;
-        this.chronicle = d.chron; this.story = GameState.validStory(d.story);   // v3.32 (lazy: missing → empty)
+        this.chronicle = d.chron; this.story = GameState.validStory(d.story); this.storyAdopt();   // v3.32 (lazy: missing → empty)
         this.save();
         return true;
       }
@@ -1702,7 +1710,7 @@ class GameState {
       this.intro = null;
       this.camp = d.camp && typeof d.camp === 'object' && Array.isArray(d.camp.games) && d.calendar?.start ? { news: [], cut: [], late: [], order: [], arrived: {}, gems: {}, ...d.camp } : null;   // v3.31 (in-season saves: none)
       this.campEnsure();   // v3.31.1: a v3.31 camp save gets campFrom + the newcomer plan (no keeper guarantee after the fact)
-      this.chronicle = d.chron; this.story = GameState.validStory(d.story);   // v3.32 (old saves: empty chronicle, nothing fired)
+      this.chronicle = d.chron; this.story = GameState.validStory(d.story); this.storyAdopt();   // v3.32 (old saves: empty chronicle, nothing fired)
       this.save();
       return true;
     } catch (e) { return false; }

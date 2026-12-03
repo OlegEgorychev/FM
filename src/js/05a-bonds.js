@@ -79,8 +79,10 @@ const BondsMixin = {
     let v = clamp(Math.round(e.v + dv), -100, 100);
     if (areTwins(this.player(ia), this.player(ib))) v = Math.max(TWINS.FLOOR, v);
     if (dv < 0 && cause && (!e.cause || dv <= (e.cd ?? 0) || !e.cdate || isoDays(e.cdate, date) > BOND.STALE_DAYS)) { e.cause = cause; e.cd = dv; e.cdate = date; }
+    const was = bondBand(e.v);
     e.v = v; e.last = date;
-    this.bonds[k] = e;   // (small entries are dropped by the Sunday decay — dropping them here would stop any +1 from ever adding up)
+    this.bonds[k] = e;
+    if (bondBand(v) !== was) this.signal?.('pair.band', { a: ia, b: ib, band: bondBand(v) });   // v3.32   // (small entries are dropped by the Sunday decay — dropping them here would stop any +1 from ever adding up)
     return v;
   },
   bondBand(v) { return bondBand(v); },

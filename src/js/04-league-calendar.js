@@ -340,7 +340,7 @@ class CalendarEngine {
   eventsOn(date) { return this.pending().filter(e => e.date === date); }
   blockingToday() { return this.eventsOn(this.date).find(e => this.types[e.type]?.blocking) || null; }
   label(ev) { return this.types[ev.type]?.label?.(ev) ?? ev.type; }
-  advanceDay() { this.data.date = isoAdd(this.data.date, 1); }
+  advanceDay() { this.data.date = isoAdd(this.data.date, 1); this.onMorning?.(this.data.date); }   // v3.32: onMorning = the story clock
   completeEvent(id) { const e = this.data.events.find(x => x.id === id); if (e) e.done = true; }
 
   /** Runs one day. Returns { stopped: event|null, infos: [...] } */

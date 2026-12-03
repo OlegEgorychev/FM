@@ -899,6 +899,7 @@ class EventEngine {
     if (s.eventLog.length > 60) s.eventLog.shift();
     s.addDiary({ date: pe.date, key: (choice.diary || key) + '.diary', vars: { ...vars, m: delta ? (delta > 0 ? '+$' : '−$') + Math.abs(delta) : vars.m ?? '' }, cls: 'ev' });
     s.pendingEvent = null;
+    s.scanHealth();   // v3.32: an event's knock / clinic → kid.injury
     // v3.28: ensureAvailableXI itself ignores absentToday outside match day (was a v3.27 bond-only workaround)
     s.xiAutoDiary(s.ensureAvailableXI(), pe.date);
     s.save();

@@ -77,6 +77,7 @@ class UIController {
     // Future event types plug in here, e.g.:
     // cal.registerType('training', { blocking: false, label: ev => '…', onArrive: ev => this.state.applyTraining(ev) });
     // cal.registerType('dialogue', { blocking: true,  label: ev => '…', onArrive: ev => this.openDialogue(ev) });
+    cal.onMorning = date => this.state.timeTick(date);   // v3.32: every new date (calendar run, CONTINUE, closed match day) → time.* signals
     cal.onDay(date => {   // v2.4/2.5 → v3.13: our training days + regimes come from the weekly plan (auto-sim: Tue + Thu Match Practice)
       const s = this.state, r = s.dayRoutine(date);
       s.repDaily(date);   // v2.8: faction reputation (board grant on the 1st, parents on Sundays, squad drift)
@@ -1011,6 +1012,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
       if (r.stopped) { this.cal.types[r.stopped.type]?.onArrive?.(r.stopped); return false; }
     }
     if (s.phase === 'calendar' && !this.cal.nextEvent()) { s.phase = 'seasonEnd'; s.save(); this.renderAll(); return false; }
+    s.timeTick();   // v3.32: time.date / time.week / time.month (+ the health scan)
     return true;
   }
   /** After an evening event. cont = it stopped a [ CONTINUE ] run → keep skipping empty days to the next stop. */
@@ -2011,6 +2013,9 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     s.bondMatch(eng, result);   // v3.25: side by side, assists, the win, blame, the fight for a place, twins
     s.lastReport.bondCause = s.bondCauseOf(eng);   // v3.25: a lost pass between two kids the coach knows don't get on
     if (fr) this.applyFriendlyKnocks(eng); else this.applyAvailabilityAfterMatch(eng, ctx);   // v2.2; v3.29: a friendly — knocks only (≤ 3 days), no bans
+    s.signal('match.end', { opp: ctx.opp.id ?? ctx.opp.name, gf: a.score, ga: b.score, res: result, margin: a.score - b.score, md: ctx.md ?? null,   // v3.32
+      venue: ctx.venue, scorers: played.filter(p => eng.st(p).goals > 0).map(p => p.id), motm, friendly: fr });
+    s.scanHealth();   // v3.32: match injuries / knocks
     if (s.cheats?.forceWin) s.cheats.forceWin = false;   // v1.8: one-shot debug cheat
     this.debug?.render();
     s.phase = 'post';

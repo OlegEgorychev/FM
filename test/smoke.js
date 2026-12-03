@@ -5017,7 +5017,8 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       await vp.reload(); await vload();
       Object.assign(sv, await vp.evaluate(p0 => { const s = YAM.game;
         const out = { old: s.phase === p0 && s.squad.length >= 11 && Array.isArray(s.chronicle) && !s.chronicle.length
-          && JSON.stringify(s.story) === JSON.stringify(GameState.freshStory()) && s.fact('rule.x.fired') === 0 && typeof s.facts().date === 'string' };
+          && !Object.keys(s.story.fired).length && !Object.keys(s.story.flags).length && s.story.day === s.calendar.date
+          && s.squad.every(p => !(p.injuryDays > 0) || s.story.hurt[p.id]) && s.fact('rule.x.fired') === 0 && typeof s.facts().date === 'string' };
         const d = JSON.parse(localStorage.getItem('yam_save_v1'));
         out.resaved = Array.isArray(d.chron) && d.story && typeof d.story.fired === 'object';
         out.broken = JSON.stringify(GameState.validStory({ fired: [], flags: null, queue: {} })) === JSON.stringify(GameState.freshStory())
@@ -5029,6 +5030,65 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       await vp.close();
       check('v3.32 save: chronicle + story survive a reload; an old save without chron / story loads (empty chronicle, nothing fired) and is saved with them; broken fields → empty; newSeason clears the chronicle, keeps the story flags',
         Object.values(sv).every(Boolean), JSON.stringify(sv));
+    }
+    // v3.32 part 3 — signals: a Quick Sim season (scripted `reference` coach, own tab) writes the chronicle from the game's own events
+    {
+      const qp = await browser.newPage({ viewport: { width: 1440, height: 860 } });
+      qp.on('pageerror', e => errors.push('v3.32 signals: ' + e.message));
+      await qp.goto(FILE); await qp.evaluate(() => localStorage.clear()); await qp.reload(); await qp.waitForFunction(() => window.YAM && window.YAM.ui);
+      await qp.evaluate(() => {
+        const s = YAM.game, ui = YAM.ui; window.__sig = []; window.__rnd = 0;
+        GameState.onSignal = (st, t, ctx) => { window.__sig.push({ t, d: st.calendar.date, ...ctx }); };   // the runtime hook sees every signal
+        ui.modal.close();
+        if (s.phase === 'arrival') { ui.arrival.close(); s.finishArrival(); ui.cal.attach(s.calendar); ui.modal.close();
+          const reg = s.campRegister.bind(s);
+          s.campRegister = ids => { const ok = reg(ids); if (ok) { const free = [...s.squad];
+            s.lineup = s.slots().map(sl => { const i = free.findIndex(p => NATURAL_LINE[p.archetype] === sl.line); return free.splice(i < 0 ? 0 : i, 1)[0]; }).map(p => p.id);
+            s.save(); ui.prepareMatch(); } return ok; }; }
+        window.__start = s.calendar.date;
+      });
+      for (let g = 0; g < 600; g++) {
+        if (await qp.evaluate(() => YAM.game.phase === 'seasonEnd')) break;
+        await qp.evaluate(() => YAM.ui.autoSim({ policy: 'reference' }));
+        await qp.waitForFunction(() => { const s = YAM.game, ui = YAM.ui; return !ui.cal.running && !ui.events.view.autoT && (s.phase !== 'calendar' || !s.pendingEvent); }, null, { timeout: 60000, polling: 20 });
+      }
+      const sg = await qp.evaluate(() => {
+        const s = YAM.game, c = s.chronicle, sig = window.__sig, out = {}, by = t => c.filter(e => e.t === t), n = t => sig.filter(e => e.t === t).length;
+        out.season = s.phase === 'seasonEnd' && s.league.playedMatchdays() === s.league.matchdays;
+        const me = by('match.end'), lg = me.filter(e => !e.friendly);
+        out.matchEnd = lg.length === s.league.matchdays && me.every(e => ['W', 'D', 'L'].includes(e.res) && e.margin === e.gf - e.ga && Array.isArray(e.scorers)
+          && (e.res === 'W') === (e.gf > e.ga) && e.opp != null && e.venue && typeof e.friendly === 'boolean' && (e.friendly || e.md >= 1))
+          && JSON.stringify(lg.map(e => e.md)) === JSON.stringify(lg.map((e, i) => i + 1));
+        const inj = by('kid.injury'), ret = by('kid.return'), open = {};
+        let pairs = true;
+        for (const e of c) if (e.t === 'kid.injury') { if (open[e.kid]) pairs = false; open[e.kid] = e.d; } else if (e.t === 'kid.return') { if (!open[e.kid] || e.daysOut !== isoDays(open[e.kid], e.d)) pairs = false; delete open[e.kid]; }
+        out.injury = inj.length > 0 && inj.every(e => e.kid && e.days > 0) && pairs && Object.keys(open).sort().join() === Object.keys(s.story.hurt).sort().join();
+        const rc = by('rep.change');
+        out.rep = rc.length > 0 && rc.every(e => ['board', 'parents', 'squad'].includes(e.scale) && e.from !== e.to && e.to >= 0 && e.to <= 100);
+        const days = isoDays(window.__start, s.calendar.date);
+        let mons = 0, firsts = 0; for (let d = isoAdd(window.__start, 1); d <= s.calendar.date; d = isoAdd(d, 1)) { if (weekKey(d) === 'mon') mons++; if (d.slice(8) === '01') firsts++; }
+        out.time = n('time.date') >= days && n('time.date') <= days + 1 && n('time.week') >= mons && n('time.week') <= mons + 1 && n('time.month') >= firsts && n('time.month') <= firsts + 1
+          && new Set(sig.filter(e => e.t === 'time.date').map(e => e.date)).size === n('time.date') && !c.some(e => e.t.startsWith('time.'));
+        const kassa = by('money.kassa');
+        out.kassa = kassa.length > 0 && kassa.every(e => Number.isFinite(e.balance) && FINANCE.FEES[e.level]);
+        out.bench = by('kid.bench').every(e => e.kid && e.streak === STORY_RT.BENCH_STREAK);
+        out.known = c.every(e => STORY_SCHEMA.triggers.some(t => t.id === e.t) && typeof e.d === 'string' && e.d <= s.calendar.date)
+          && c.every((e, i) => !i || c[i - 1].d <= e.d);
+        out.sameAsHook = sig.filter(e => !e.t.startsWith('time.')).length === c.length;   // nothing trimmed in one season
+        out.size = c.length < STORY_RT.CHRON_MAX && JSON.stringify(c).length < 60 * 1024;
+        out.stats = JSON.stringify(Object.fromEntries([...new Set(c.map(e => e.t))].map(t => [t, by(t).length])));
+        // a broken runtime hook never breaks the game; signals use no RNG
+        GameState.onSignal = () => { throw new Error('hook'); };
+        const r0 = Math.random; let calls = 0; Math.random = () => { calls++; return r0(); };
+        let safe = true;
+        try { s.signal('kid.join', { kid: s.squad[0].id }); s.addRep('parents', s.rep.parents > 50 ? -1 : 1); s.scanHealth(); s.timeTick(); } catch (e) { safe = false; }
+        Math.random = r0; GameState.onSignal = null;
+        out.safe = safe && calls === 0;
+        return out;
+      });
+      await qp.close();
+      check('v3.32 signals in a Quick Sim season: match.end for every league match (ctx opp / gf / ga / res / margin / md / venue / scorers / motm / friendly), kid.injury ↔ kid.return pairs (daysOut), rep.change only on real changes, time.date / week / month once per day (not chronicled), money.kassa, kid.bench at STORY_RT.BENCH_STREAK; every entry a catalog trigger, dated, in order; < 60 KB; a throwing hook is harmless; no RNG',
+        Object.entries(sg).every(([k, v]) => k === 'stats' || v === true), JSON.stringify(sg));
     }
     // v3.32 tools/schema.js: tools/story-schema.json is up to date with STORY_SCHEMA + assets (regenerated in memory)
     {

@@ -132,6 +132,7 @@ const CampMixin = {
       while (taken.has(n)) n++;
       p.teamId = 'player_team'; p.number = n; taken.add(n); p.tag = null; p.refreshPortrait(); p.energy = 100;
       this.squad.push(p); c.arrived[id] = date; out.push(p);
+      this.signal('kid.join', { kid: id });   // v3.32
       this.addYardClues(p, date);
     }
     if (out.length) this.campBondsFor(c.late, date);   // their yard / school / twin links (the same seeded table; nothing else changed on the trial day)
@@ -208,6 +209,7 @@ const CampMixin = {
     const c = this.camp;
     p.teamId = 'player_team'; p.number = Math.max(0, ...this.squad.map(q => q.number)) + 1; p.tag = null; p.energy = 100; p.refreshPortrait();
     this.squad.push(p); c.arrived[p.id] = date; if (!c.order.includes(p.id)) c.order.push(p.id);
+    this.signal('kid.join', { kid: p.id });   // v3.32
     this.addYardClues(p, date);
     this.campBondsFor([p.id], date);
   },
@@ -507,6 +509,7 @@ const CampMixin = {
     let n = p.number || 1; while (taken.has(n)) n++;
     p.teamId = 'player_team'; p.number = n; p.energy = 100;
     this.squad.push(p);
+    this.signal('kid.join', { kid: p.id, back: true });   // v3.32
     this.camp.cut = this.camp.cut.filter(r => r !== x);
     this.addDiary({ date: this.calendar.date, key: 'camp.back', vars: { k: { pid: p.id } }, cls: 'ev' });
     this.save();

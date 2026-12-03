@@ -7112,7 +7112,7 @@ class CalendarEngine {
   eventsOn(date) { return this.pending().filter(e => e.date === date); }
   blockingToday() { return this.eventsOn(this.date).find(e => this.types[e.type]?.blocking) || null; }
   label(ev) { return this.types[ev.type]?.label?.(ev) ?? ev.type; }
-  advanceDay() { this.data.date = isoAdd(this.data.date, 1); }
+  advanceDay() { this.data.date = isoAdd(this.data.date, 1); this.onMorning?.(this.data.date); }   // v3.32: onMorning = the story clock
   completeEvent(id) { const e = this.data.events.find(x => x.id === id); if (e) e.done = true; }
 
   /** Runs one day. Returns { stopped: event|null, infos: [...] } */
@@ -7400,6 +7400,7 @@ class GameState {
     this.duties[duty] = next;
     let line = null;
     if (duty === 'captain' && prev && prev !== next) line = this.relieveCaptain(this.player(prev));
+    if (duty === 'captain' && next && next !== prev) this.signal('captain.change', { kid: next, prev: prev || null });   // v3.32
     this.save();
     return line;
   }
@@ -7481,7 +7482,7 @@ class GameState {
     if (k.id) { k.matches++; k.shock = result === 'L' || (cap?.id === k.id && cap.breakdown != null); if (k.hold > 0) k.hold--; }
     for (const p of this.squad) {
       const played = eng.everPlayed.has(p.id);
-      if (played) p.benchStreak = 0; else if (p.available) p.benchStreak++;
+      if (played) p.benchStreak = 0; else if (p.available && ++p.benchStreak === STORY_RT.BENCH_STREAK) this.signal('kid.bench', { kid: p.id, streak: p.benchStreak });   // v3.32
       if (p.promisedPitchTime) {
         p.promisedPitchTime = false;
         const ok = played;
@@ -8117,7 +8118,9 @@ class GameState {
   addRep(key, delta) {
     if (!this.rep || !(key in this.rep)) return;
     if (delta && this.inPreseason()) delta = Math.sign(delta) * Math.max(1, Math.trunc(Math.abs(delta) * PRESEASON.REP_MULT));   // v3.29 honeymoon
+    const from = this.rep[key];
     this.rep[key] = clamp(Math.round(this.rep[key] + delta), 0, 100);
+    if (this.rep[key] !== from) this.signal('rep.change', { scale: key, from, to: this.rep[key] });   // v3.32
   }
   /** Daily: squad rep drifts 1 toward the squad's average morale; 1st of the month: board grant; Sundays: parents. */
   repDaily(date) {
@@ -8290,6 +8293,7 @@ class GameState {
   removeFromSquad(p, to = 'free_agent', { mates = true } = {}) {
     const id = p.id, slot = this.lineup.indexOf(id);
     this.squad = this.squad.filter(x => x !== p);
+    this.signal('kid.leave', { kid: id, why: to });   // v3.32
     if (slot >= 0) {
       const bench = this.squad.filter(x => !this.lineup.includes(x.id));
       const want = slot === 0 ? 'GK' : LINE_POS[this.slots()[slot].line];
@@ -8409,11 +8413,13 @@ class GameState {
   }
   /** v2.2: one calendar day of healing (rest days AND the match day itself). Returns kids who just got fit. */
   tickInjuries() {
+    this.scanHealth();   // v3.32: today's new injuries first (a 1-day knock still signals)
     const healed = [];
     for (const p of this.squad) if (p.injuryDays > 0 && --p.injuryDays === 0) healed.push(p);
     for (const p of healed) this.addDiary({ date: this.calendar.date, key: 'inj.healed', vars: { k: { pid: p.id } }, cls: 'ev' });
     for (const p of this.squad) if (p.awayDays > 0 && --p.awayDays === 0)   // v2.3: back from "home arrest"
       this.addDiary({ date: this.calendar.date, key: 'home.back', vars: { k: { pid: p.id } }, cls: 'ev' });
+    this.scanHealth();   // v3.32: kid.return
     return healed;
   }
   /** v2.2: injured / suspended / benched-by-deal starters are replaced by the best available bench kid
@@ -8639,6 +8645,8 @@ class GameState {
     this.fees = { month, level, amount: L.fee, started: false, status: Object.fromEntries(this.squad.map(p => [p.id, 'owed'])),
       reminded: {}, reason: {}, carry, next: {}, got: {} };
     this.addDiary({ date: this.calendar.date, key: 'fee.set.' + level, vars: { m: '$' + L.fee }, cls: 'ev' });
+    this.signal('money.kassa', { balance: Math.round(this.budget), level });   // v3.32
+    if (this.story?.monthPending) { const d = this.story.monthPending; this.story.monthPending = null; this.signal('time.month', { month: Number(d.slice(5, 7)) }); }
     this.save();
     return this.fees;
   }
@@ -8766,7 +8774,7 @@ class GameState {
         this.coach = d.coach && d.coach.first ? d.coach : null;
         this.tut = GameState.validTut(d.tut) || (d.phase === 'intro' ? null : GameState.legacyTut());   // a v3.29 draft save: no hints
         this.poster = d.poster && Array.isArray(d.poster.places) ? d.poster : null;
-        this.chronicle = d.chron; this.story = GameState.validStory(d.story);   // v3.32 (lazy: missing → empty)
+        this.chronicle = d.chron; this.story = GameState.validStory(d.story); this.storyAdopt();   // v3.32 (lazy: missing → empty)
         this.save();
         return true;
       }
@@ -8847,7 +8855,7 @@ class GameState {
       this.intro = null;
       this.camp = d.camp && typeof d.camp === 'object' && Array.isArray(d.camp.games) && d.calendar?.start ? { news: [], cut: [], late: [], order: [], arrived: {}, gems: {}, ...d.camp } : null;   // v3.31 (in-season saves: none)
       this.campEnsure();   // v3.31.1: a v3.31 camp save gets campFrom + the newcomer plan (no keeper guarantee after the fact)
-      this.chronicle = d.chron; this.story = GameState.validStory(d.story);   // v3.32 (old saves: empty chronicle, nothing fired)
+      this.chronicle = d.chron; this.story = GameState.validStory(d.story); this.storyAdopt();   // v3.32 (old saves: empty chronicle, nothing fired)
       this.save();
       return true;
     } catch (e) { return false; }
@@ -8939,8 +8947,10 @@ const BondsMixin = {
     let v = clamp(Math.round(e.v + dv), -100, 100);
     if (areTwins(this.player(ia), this.player(ib))) v = Math.max(TWINS.FLOOR, v);
     if (dv < 0 && cause && (!e.cause || dv <= (e.cd ?? 0) || !e.cdate || isoDays(e.cdate, date) > BOND.STALE_DAYS)) { e.cause = cause; e.cd = dv; e.cdate = date; }
+    const was = bondBand(e.v);
     e.v = v; e.last = date;
-    this.bonds[k] = e;   // (small entries are dropped by the Sunday decay — dropping them here would stop any +1 from ever adding up)
+    this.bonds[k] = e;
+    if (bondBand(v) !== was) this.signal?.('pair.band', { a: ia, b: ib, band: bondBand(v) });   // v3.32   // (small entries are dropped by the Sunday decay — dropping them here would stop any +1 from ever adding up)
     return v;
   },
   bondBand(v) { return bondBand(v); },
@@ -9562,6 +9572,7 @@ const ClashMixin = {
       if (hot && (!e.cause || e.cause === 'grudge' || e.cause === 'temper')) this.setCause(a, b, 'temper', date);   // a sharper cause stays
     }
     if (id === 'fight') m.fight = date;
+    if (id === 'clash' || id === 'fight') this.signal('pair.' + id, { a, b, cause: e?.cause || null });   // v3.32
     if (id === 'envy') { m.envy = date; m.last = date; }
     if (id === 'twinfight') { m.twin = date; m.last = date; }
     if (id === 'pairreq') (m.pairreq ||= {})[bondKey(a, b)] = date;
@@ -10056,6 +10067,7 @@ const CampMixin = {
       while (taken.has(n)) n++;
       p.teamId = 'player_team'; p.number = n; taken.add(n); p.tag = null; p.refreshPortrait(); p.energy = 100;
       this.squad.push(p); c.arrived[id] = date; out.push(p);
+      this.signal('kid.join', { kid: id });   // v3.32
       this.addYardClues(p, date);
     }
     if (out.length) this.campBondsFor(c.late, date);   // their yard / school / twin links (the same seeded table; nothing else changed on the trial day)
@@ -10132,6 +10144,7 @@ const CampMixin = {
     const c = this.camp;
     p.teamId = 'player_team'; p.number = Math.max(0, ...this.squad.map(q => q.number)) + 1; p.tag = null; p.energy = 100; p.refreshPortrait();
     this.squad.push(p); c.arrived[p.id] = date; if (!c.order.includes(p.id)) c.order.push(p.id);
+    this.signal('kid.join', { kid: p.id });   // v3.32
     this.addYardClues(p, date);
     this.campBondsFor([p.id], date);
   },
@@ -10431,6 +10444,7 @@ const CampMixin = {
     let n = p.number || 1; while (taken.has(n)) n++;
     p.teamId = 'player_team'; p.number = n; p.energy = 100;
     this.squad.push(p);
+    this.signal('kid.join', { kid: p.id, back: true });   // v3.32
     this.camp.cut = this.camp.cut.filter(r => r !== x);
     this.addDiary({ date: this.calendar.date, key: 'camp.back', vars: { k: { pid: p.id } }, cls: 'ev' });
     this.save();
@@ -10558,13 +10572,21 @@ const STORY_SCHEMA = {
    facts() → a flat object over STORY_SCHEMA.facts (scope 'game'), cached per date, dropped on every chron().
    factOf(kidId, key) / pairFact(a, b, key) → one kid / pair fact; fact(key, of) resolves any key incl. the history families.
    Hidden kid attributes are never facts: only bands (kid.wealth, pair.band). Reading facts never changes the state.
+   v3.32 part 3 — signals: signal(type, ctx) = one chronicle entry (ids, not objects; time.* are not chronicled) + the runtime hook
+     GameState.onSignal (set by 11q-story-rules.js; until then a no-op). Signals never throw into gameplay and use no RNG.
+     timeTick() fires time.date / time.week / time.month once per new date (story.day); time.month waits for KASSA when it is due.
+     scanHealth() turns injuryDays transitions into kid.injury / kid.return (story.hurt = { kidId: firstDay }), so every source of
+     an injury (training, match, events, DEBUG) is covered by calling it at the few points where days / matches / events end.
    ========================================================= */
-GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {} });
+GameState.onSignal = null;   // (state, type, ctx) — the rules runtime plugs in here
+GameState.TIME_SIGNALS = ['time.date', 'time.window', 'time.week', 'time.month'];
+GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {}, hurt: {}, day: null, monthPending: null });
 /** Lazy migration: anything missing or broken → empty. */
 GameState.validStory = s => {
   const o = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, a = v => Array.isArray(v) ? v : [];
   if (!s || typeof s !== 'object') return GameState.freshStory();
-  return { fired: o(s.fired), flags: o(s.flags), counts: o(s.counts), queue: a(s.queue), sched: a(s.sched), said: o(s.said) };
+  return { fired: o(s.fired), flags: o(s.flags), counts: o(s.counts), queue: a(s.queue), sched: a(s.sched), said: o(s.said),
+    hurt: o(s.hurt), day: typeof s.day === 'string' ? s.day : null, monthPending: typeof s.monthPending === 'string' ? s.monthPending : null };
 };
 GameState.validChron = c => Array.isArray(c) ? c.filter(e => e && typeof e === 'object' && typeof e.t === 'string' && typeof e.d === 'string') : [];
 /** The fact getters by id (scope 'game'). Every STORY_SCHEMA.facts game id must have one (smoke check). */
@@ -10626,6 +10648,53 @@ const ChronicleMixin = {
     }
     this._facts = null;
     return e;
+  },
+  /** v3.32: emit a story signal. ctx keys without '$' (kid, a, b, opp …); players are stored as ids. Returns the chronicle entry. */
+  signal(type, ctx = {}) {
+    try {
+      const data = {};
+      for (const [k, v] of Object.entries(ctx || {})) {
+        if (v === undefined) continue;
+        data[k] = v instanceof Player ? v.id : Array.isArray(v) ? v.map(x => x instanceof Player ? x.id : x) : v;
+      }
+      const e = type.startsWith('time.') ? null : this.chron(type, data);
+      GameState.onSignal?.(this, type, data);
+      return e;
+    } catch (err) { console.warn('story signal', type, err); return null; }
+  },
+  /** v3.32: the morning clock — time.* once per new date (catches up skipped dates, at most 62). Called by CalendarEngine.advanceDay (onMorning) and nextMorning(). */
+  timeTick(date = this.calendar?.date) {
+    const st = this.story || (this.story = GameState.freshStory());
+    if (!date || this.noSquad) return;
+    let d = st.day && st.day < date ? isoAdd(st.day, 1) : st.day ? null : date;
+    if (st.day && isoDays(st.day, date) > 62) d = isoAdd(date, -62);
+    for (; d && d <= date; d = isoAdd(d, 1)) {
+      st.day = d;
+      this.signal('time.date', { date: d });
+      if (weekKey(d) === 'mon') this.signal('time.week', { week: weekStartOf(d) });
+      if (d.slice(8) === '01') {
+        if (d === date && this.squad.length && this.fees?.month !== this.monthOf(d) && !this.moneyOff(d)) st.monthPending = d;   // after KASSA (confirmKassa fires it)
+        else this.signal('time.month', { month: Number(d.slice(5, 7)) });
+      }
+    }
+    this.scanHealth();
+  },
+  /** v3.32: kid.injury / kid.return from injuryDays transitions (idempotent; ids that left the squad are dropped silently). */
+  scanHealth(date = this.calendar?.date) {
+    const st = this.story || (this.story = GameState.freshStory()), h = st.hurt;
+    const ids = new Set(this.squad.map(p => p.id));
+    for (const id of Object.keys(h)) if (!ids.has(id)) delete h[id];
+    for (const p of this.squad) {
+      if (p.injuryDays > 0 && !h[p.id]) { h[p.id] = date; this.signal('kid.injury', { kid: p.id, days: p.injuryDays }); }
+      else if (!(p.injuryDays > 0) && h[p.id]) { const from = h[p.id]; delete h[p.id]; this.signal('kid.return', { kid: p.id, daysOut: Math.max(0, isoDays(from, date)) }); }
+    }
+  },
+  /** v3.32: old saves — today's injured kids are known (no kid.injury burst), the clock starts today. */
+  storyAdopt() {
+    const st = this.story;
+    if (!st) return;
+    st.day ||= this.calendar?.date || null;
+    for (const p of this.squad) if (p.injuryDays > 0 && !st.hurt[p.id]) st.hurt[p.id] = this.calendar?.date || '';
   },
   /** The user team's league results so far (fixture order by matchday) + goals. */
   leagueForm() {
@@ -14615,6 +14684,7 @@ class EventEngine {
     if (s.eventLog.length > 60) s.eventLog.shift();
     s.addDiary({ date: pe.date, key: (choice.diary || key) + '.diary', vars: { ...vars, m: delta ? (delta > 0 ? '+$' : '−$') + Math.abs(delta) : vars.m ?? '' }, cls: 'ev' });
     s.pendingEvent = null;
+    s.scanHealth();   // v3.32: an event's knock / clinic → kid.injury
     // v3.28: ensureAvailableXI itself ignores absentToday outside match day (was a v3.27 bond-only workaround)
     s.xiAutoDiary(s.ensureAvailableXI(), pe.date);
     s.save();
@@ -16726,6 +16796,7 @@ class UIController {
     // Future event types plug in here, e.g.:
     // cal.registerType('training', { blocking: false, label: ev => '…', onArrive: ev => this.state.applyTraining(ev) });
     // cal.registerType('dialogue', { blocking: true,  label: ev => '…', onArrive: ev => this.openDialogue(ev) });
+    cal.onMorning = date => this.state.timeTick(date);   // v3.32: every new date (calendar run, CONTINUE, closed match day) → time.* signals
     cal.onDay(date => {   // v2.4/2.5 → v3.13: our training days + regimes come from the weekly plan (auto-sim: Tue + Thu Match Practice)
       const s = this.state, r = s.dayRoutine(date);
       s.repDaily(date);   // v2.8: faction reputation (board grant on the 1st, parents on Sundays, squad drift)
@@ -17660,6 +17731,7 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
       if (r.stopped) { this.cal.types[r.stopped.type]?.onArrive?.(r.stopped); return false; }
     }
     if (s.phase === 'calendar' && !this.cal.nextEvent()) { s.phase = 'seasonEnd'; s.save(); this.renderAll(); return false; }
+    s.timeTick();   // v3.32: time.date / time.week / time.month (+ the health scan)
     return true;
   }
   /** After an evening event. cont = it stopped a [ CONTINUE ] run → keep skipping empty days to the next stop. */
@@ -18660,6 +18732,9 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     s.bondMatch(eng, result);   // v3.25: side by side, assists, the win, blame, the fight for a place, twins
     s.lastReport.bondCause = s.bondCauseOf(eng);   // v3.25: a lost pass between two kids the coach knows don't get on
     if (fr) this.applyFriendlyKnocks(eng); else this.applyAvailabilityAfterMatch(eng, ctx);   // v2.2; v3.29: a friendly — knocks only (≤ 3 days), no bans
+    s.signal('match.end', { opp: ctx.opp.id ?? ctx.opp.name, gf: a.score, ga: b.score, res: result, margin: a.score - b.score, md: ctx.md ?? null,   // v3.32
+      venue: ctx.venue, scorers: played.filter(p => eng.st(p).goals > 0).map(p => p.id), motm, friendly: fr });
+    s.scanHealth();   // v3.32: match injuries / knocks
     if (s.cheats?.forceWin) s.cheats.forceWin = false;   // v1.8: one-shot debug cheat
     this.debug?.render();
     s.phase = 'post';
