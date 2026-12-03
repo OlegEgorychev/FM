@@ -5350,6 +5350,44 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       check('v3.32 example rules: 05e = generated, parses, the 3 rules + 5 lines validate (the validator catches design §9 errors); losing_streak_note → briefing line, every 21 days; board_warning → office.webp letter → flag + board_fired in 14 days, once; board_fired: board ≥ 10 → nothing, < 10 → "Season over" → Load save',
         Object.entries(ex).every(([k, v]) => k === 'errs' || v === true), JSON.stringify(ex));
     }
+    // v3.32 tools/story-editor.html: loads the shipped rules, re-saves them byte for byte, builds the 2 acceptance rules with the mouse
+    {
+      const xp = await browser.newPage({ viewport: { width: 1500, height: 950 } });
+      const xerr = []; xp.on('pageerror', e => xerr.push(e.message)); xp.on('console', m => { if (m.type() === 'error') xerr.push(m.text()); });
+      await xp.goto('file://' + path.join(__dirname, '..', 'tools', 'story-editor.html')); await xp.waitForFunction(() => window.StoryEditor);
+      const disk05e = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '05e-story-rules.js'), 'utf8');
+      const xe = await xp.evaluate(src => ({ load: StoryEditor.S.rules.length === STORY_RULES.length && document.querySelectorAll('#list li[data-id]').length === STORY_RULES.length,
+        round: StoryEditor.file() === src, clean: /no errors/.test(document.getElementById('issues').textContent) }), disk05e);
+      // "31.12 → cutscene"
+      await xp.click('#b-new'); await xp.fill('[data-k="name"]', 'New Year letter'); await xp.click('[data-act="idFromTitle"]');
+      await xp.fill('[data-k="t.date"]', '12-31'); await xp.dispatchEvent('[data-k="t.date"]', 'change');
+      await xp.check('input[name="ik"][value="cutscene"]');
+      await xp.fill('textarea[data-l="ru"]', 'Тридцать первое декабря.'); await xp.fill('textarea[data-l="en"]', 'December the 31st.');
+      // "2 injured → morning brief note"
+      await xp.click('#b-new'); await xp.fill('[data-k="name"]', 'Two injured'); await xp.click('[data-act="idFromTitle"]');
+      await xp.selectOption('[data-k="t.type"]', 'time.week');
+      await xp.click('[data-c-act="if.addLeaf"]'); await xp.selectOption('[data-c="if.all.0.f"]', 'squad.injured'); await xp.selectOption('[data-c="if.all.0.op"]', '>=');
+      await xp.fill('[data-c="if.all.0.v"]', '2'); await xp.dispatchEvent('[data-c="if.all.0.v"]', 'change');
+      await xp.fill('textarea[data-l="ru"]', 'В лазарете двое.'); await xp.fill('textarea[data-l="en"]', 'Two in the sick bay.');
+      Object.assign(xe, await xp.evaluate(() => { const S = StoryEditor.S, ny = S.rules.find(r => r.id === 'new_year_letter'), ti = S.rules.find(r => r.id === 'two_injured');
+        const d = StoryFormat.parse(StoryEditor.file());
+        return { built: !!ny && ny.trigger.date === '12-31' && ny.insert.kind === 'cutscene' && S.text.ru['sr.new_year_letter.1'] === 'Тридцать первое декабря.'
+            && !!ti && ti.trigger.type === 'time.week' && JSON.stringify(ti.if) === JSON.stringify({ all: [{ f: 'squad.injured', op: '>=', v: 2 }] }) && ti.insert.channel === 'brief',
+          valid: !StoryEditor.validate().errors.length && !!d && d.rules.length === STORY_RULES.length + 2 && d.rules.map(r => r.id).join() === [...d.rules.map(r => r.id)].sort().join() }; }));
+      // an error blocks Download; Duplicate copies texts; Delete drops them
+      await xp.click('#b-new');
+      Object.assign(xe, await xp.evaluate(() => { const dl = []; const a = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { dl.push(this.download); };
+        document.getElementById('b-download').click(); const blocked = !dl.length && /blocked/.test(document.getElementById('status').textContent);
+        HTMLAnchorElement.prototype.click = a; return { blocked, badge: !!document.querySelector('#list li.on .badge') }; }));
+      await xp.click('#list li[data-id="two_injured"]'); await xp.click('#b-dup');
+      Object.assign(xe, await xp.evaluate(() => ({ dup: StoryEditor.S.sel === 'two_injured_copy' && StoryEditor.S.text.ru['sr.two_injured_copy.note'] === 'В лазарете двое.' && StoryEditor.S.text.ru['sr.two_injured.note'] === 'В лазарете двое.' })));
+      xp.once('dialog', d => d.accept()); await xp.click('#b-del');
+      Object.assign(xe, await xp.evaluate(() => ({ del: !StoryEditor.S.rules.some(r => r.id === 'two_injured_copy') && !('sr.two_injured_copy.note' in StoryEditor.S.text.ru) })));
+      xe.noErrors = !xerr.length;
+      await xp.close();
+      check('v3.32 tools/story-editor.html: loads the shipped rules (no errors), re-saves 05e byte for byte; "31.12 → cutscene" and "2 injured → morning brief" built with the mouse validate; an error blocks Download (badge); Duplicate copies the texts, Delete drops them; no console errors',
+        Object.values(xe).every(v => v === true), JSON.stringify(xe) + (xerr.length ? ' ' + xerr.slice(0, 2).join(' | ') : ''));
+    }
     // v3.32 tools/schema.js: tools/story-schema.json is up to date with STORY_SCHEMA + assets (regenerated in memory)
     {
       let up = false, info = '';

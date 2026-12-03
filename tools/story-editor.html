@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>STORY_EDITOR.EXE — Youth Academy Manager</title>
+<!-- v3.32 "Chronicle": the story rules editor. One file, no libraries. Open it from the repo (tools/story-editor.html) in Chrome / Edge.
+     The game's own data is loaded with plain <script> tags (works from file://): the schema, the validator + file format, the current rules.
+     [Open FM folder] (File System Access API) re-reads the files and saves src/js/05e-story-rules.js in place; without the API: Import / Download. -->
+<script src="../src/js/05d-story-schema.js"></script>
+<script src="../src/js/05g-story-validate.js"></script>
+<script src="../src/js/05e-story-rules.js"></script>
+<style>
+:root{
+  --face: #b6bab4; --hi: #eceee9; --shadow: #5c605b; --dark: #0b0d0c; --title-a: #18263d; --title-b: #4b6276;
+  --red: #a63b30; --green: #3e6a3f; --amber: #8a6a12; --info: #2f6fd0;
+  --ui: "MS Sans Serif", "Microsoft Sans Serif", "Pixelated MS Sans Serif", Tahoma, Geneva, Verdana, sans-serif;
+  --mono: "VT323", "Courier New", Courier, monospace;
+}
+*{ box-sizing: border-box; }
+html, body{ margin: 0; height: 100%; background: #2f4f4f; font: 13px/1.35 var(--ui); color: #111; }
+.win{ position: absolute; inset: 8px; display: grid; grid-template-rows: auto auto 1fr auto; background: var(--face);
+  border: 2px solid; border-color: var(--hi) var(--dark) var(--dark) var(--hi); box-shadow: inset -1px -1px var(--shadow), inset 1px 1px #fff; }
+.title{ background: linear-gradient(90deg, var(--title-a), var(--title-b)); color: #fff; font-weight: bold; padding: 3px 6px; display: flex; justify-content: space-between; }
+.bar{ display: flex; gap: 6px; align-items: center; padding: 4px 6px; border-bottom: 1px solid var(--shadow); flex-wrap: wrap; }
+.bar .status{ margin-left: auto; color: #333; }
+button, .btn{ font: 13px var(--ui); background: var(--face); color: #111; padding: 3px 10px; min-height: 24px; cursor: pointer;
+  border: 2px solid; border-color: var(--hi) var(--dark) var(--dark) var(--hi); }
+button:active{ border-color: var(--dark) var(--hi) var(--hi) var(--dark); }
+button:disabled{ color: #777; cursor: default; }
+button.small{ padding: 0 6px; min-height: 20px; }
+button.primary{ font-weight: bold; }
+input, select, textarea{ font: 13px var(--ui); background: #fff; color: #111; border: 2px solid; border-color: var(--shadow) var(--hi) var(--hi) var(--shadow); padding: 2px 4px; }
+input:disabled{ background: #ddd; }
+textarea{ resize: vertical; width: 100%; min-height: 34px; }
+.main{ display: grid; grid-template-columns: 250px 1fr 420px; min-height: 0; }
+.pane{ min-height: 0; overflow: auto; padding: 6px; border-right: 1px solid var(--shadow); }
+.inset{ background: #fff; border: 2px solid; border-color: var(--shadow) var(--hi) var(--hi) var(--shadow); }
+#list{ list-style: none; margin: 6px 0 0; padding: 0; }
+#list li{ padding: 3px 6px; cursor: pointer; display: flex; justify-content: space-between; gap: 6px; border-bottom: 1px dotted #bbb; }
+#list li.on{ background: #000080; color: #fff; }
+#list li small{ display: block; color: #666; } #list li.on small{ color: #ccd; }
+.badge{ background: var(--red); color: #fff; padding: 0 5px; font-weight: bold; align-self: center; }
+.badge.warn{ background: var(--amber); }
+fieldset{ border: 2px groove var(--hi); margin: 0 0 8px; padding: 6px 8px; }
+legend{ font-weight: bold; padding: 0 4px; }
+.row{ display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 3px 0; }
+.row label{ display: inline-flex; gap: 4px; align-items: center; }
+.grow{ flex: 1; }
+.hint{ color: #444; font-size: 12px; }
+.over{ background: #f6c9c2 !important; }
+.group{ border-left: 3px solid #7f8b95; padding-left: 8px; margin: 4px 0; }
+.cond{ background: #e3e5e0; padding: 3px 4px; }
+.frame{ border: 1px solid #888; padding: 6px; margin: 6px 0; background: #d0d3cd; }
+.frame img.thumb{ width: 96px; height: 54px; object-fit: cover; image-rendering: pixelated; border: 1px solid #333; background: #111; vertical-align: middle; }
+.line{ display: grid; grid-template-columns: 26px 1fr 1fr auto; gap: 4px; align-items: start; margin: 3px 0; }
+.line b{ text-align: right; padding-top: 4px; }
+.effect{ background: #e3e5e0; padding: 3px 4px; margin: 3px 0; }
+.ro{ color: #555; }
+#issues{ max-height: 140px; overflow: auto; margin: 0; padding: 4px 8px; list-style: none; border-top: 1px solid var(--shadow); }
+#issues li{ cursor: pointer; } #issues li.err::before{ content: '✗ '; color: var(--red); font-weight: bold; } #issues li.wrn::before{ content: '! '; color: var(--amber); font-weight: bold; }
+#issues li.ok::before{ content: '✓ '; color: var(--green); font-weight: bold; }
+/* preview: the game's cutscene look */
+.pv{ position: relative; width: 100%; aspect-ratio: 16 / 9; background: #050607; overflow: hidden; cursor: pointer; }
+.pv-art{ position: absolute; inset: 0; overflow: hidden; }
+.pv-art > img{ position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; animation: 10000ms linear forwards; }
+.pv-art.pan-in > img{ animation-name: csPanIn; } .pv-art.pan-out > img{ animation-name: csPanOut; }
+.pv-art.pan-left > img{ animation-name: csPanLeft; } .pv-art.pan-right > img{ animation-name: csPanRight; } .pv-art.pan-none > img{ animation: none; }
+@keyframes csPanIn{ from{ transform: scale(1); } to{ transform: scale(1.09); } }
+@keyframes csPanOut{ from{ transform: scale(1.1); } to{ transform: scale(1); } }
+@keyframes csPanLeft{ from{ transform: scale(1.08) translateX(2.5%); } to{ transform: scale(1.08) translateX(-2.5%); } }
+@keyframes csPanRight{ from{ transform: scale(1.08) translateX(-2.5%); } to{ transform: scale(1.08) translateX(2.5%); } }
+.pv-art::after{ content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 50%, rgba(0,0,0,.82) 90%); }
+.pv-text{ position: absolute; left: 6%; right: 6%; bottom: 7%; display: flex; flex-direction: column; gap: 4px; }
+.pv-line{ margin: 0; font: 17px/1.3 var(--mono); color: #efe7cf; text-shadow: 2px 2px 0 #000; }
+.pv-hint{ position: absolute; right: 8px; top: 6px; color: #aaa; font: 12px var(--ui); }
+.note-pv{ background: #1c2228; color: #d5dce2; padding: 10px; font: 13px var(--ui); }
+.note-pv .imp{ color: #ffcf5a; font-weight: bold; }
+.hidden{ display: none !important; }
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="title"><span>STORY_EDITOR.EXE — rules "WHEN → IF → THEN"</span><span id="ver"></span></div>
+  <div class="bar">
+    <button id="b-open" class="primary" title="Pick your FM folder (the repo root). Chrome / Edge.">Open FM folder…</button>
+    <button id="b-save" class="primary" disabled>Save 05e-story-rules.js</button>
+    <span>|</span>
+    <button id="b-new">New rule</button><button id="b-dup">Duplicate</button><button id="b-del">Delete</button>
+    <span>|</span>
+    <button id="b-import" title="Load a 05e-story-rules.js file">Import…</button><button id="b-download" title="Save 05e-story-rules.js as a download">Download</button>
+    <input type="file" id="f-import" accept=".js" class="hidden">
+    <span class="status" id="status"></span>
+  </div>
+  <div class="main">
+    <div class="pane">
+      <input id="q" placeholder="Search id / title / text" style="width:100%">
+      <div class="row"><select id="f-trig" class="grow"><option value="">all triggers</option></select>
+        <select id="f-kind"><option value="">all inserts</option><option value="cutscene">cutscene</option><option value="note">note</option></select></div>
+      <label class="row"><input type="checkbox" id="f-err"> with errors only</label>
+      <ul id="list" class="inset"></ul>
+    </div>
+    <div class="pane" id="form"></div>
+    <div class="pane">
+      <fieldset><legend>Preview</legend>
+        <div class="row"><label>Language <select id="pv-lang"><option value="ru">RU</option><option value="en">EN</option></select></label>
+          <button id="pv-play" class="small">▶ Play</button><span class="hint">click the picture = next line</span></div>
+        <div id="pv"></div>
+        <p class="hint">Test values: {kid} Danny Walker · {a} Jamie Ross · {b} Kyle Mason · {opp} Ironworks · {score} 2:1 · {coach} Hart · {days} 3</p>
+      </fieldset>
+      <fieldset><legend>Trigger context</legend><div id="ctxinfo" class="hint"></div></fieldset>
+    </div>
+  </div>
+  <ul id="issues"></ul>
+</div>
+<script>
+'use strict';
+/* ---------- state ---------- */
+const S = {
+  rules: [], text: { en: {}, ru: {} }, sel: null, dir: null, assets: null, saved: new Set(), dirty: false, src: '',
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const clone = o => JSON.parse(JSON.stringify(o));
+const SCH = STORY_SCHEMA;
+const TEST = { kid: 'Danny Walker', a: 'Jamie Ross', b: 'Kyle Mason', opp: 'Ironworks', score: '2:1', coach: 'Hart', days: 3, motm: 'Danny Walker', prev: 'Ollie Turner',
+  gf: 2, ga: 1, res: 'W', margin: 1, md: 7, venue: 'home', streak: 3, daysOut: 5, why: 'expelled', band: 'war', cause: 'position', scale: 'board', from: 22, to: 18,
+  balance: 1250, level: 'normal', rule: 'board_warning', week: '2004-10-04', month: 10, daysLeft: 2 };
+const PANS = ['in', 'out', 'left', 'right', 'none'];
+const CHANNELS = { diary: 'Diary (routine line)', brief: 'Morning brief (important line)', notebook: 'Notebook (a kid\'s note)' };
+const REPEATS = { once: 'once per game', season: 'once per season', days: 'not more often than every N days', always: 'every time' };
+
+/* ---------- loading ---------- */
+function load(data, label) {
+  const d = data || { rules: [], text: { en: {}, ru: {} } };
+  S.rules = clone(d.rules || []); S.text = { en: { ...(d.text?.en || {}) }, ru: { ...(d.text?.ru || {}) } };
+  S.saved = new Set(S.rules.map(r => r.id));
+  S.sel = S.rules[0]?.id || null; S.dirty = false;
+  S.src = StoryFormat.file(S.rules, S.text);
+  status(label);
+  render();
+}
+async function openFolder() {
+  if (!window.showDirectoryPicker) { status('No folder access in this browser — use Import / Download (or Chrome / Edge).'); return; }
+  try {
+    const dir = await window.showDirectoryPicker({ id: 'fm-repo', mode: 'readwrite' });
+    const js = await (await dir.getDirectoryHandle('src')).getDirectoryHandle('js');
+    const file = await (await js.getFileHandle('05e-story-rules.js')).getFile();
+    const text = await file.text(), data = StoryFormat.parse(text);
+    if (!data) { status('05e-story-rules.js: the markers /*@story-data-begin*/ … /*@story-data-end*/ are missing or the JSON is broken.'); return; }
+    S.dir = dir;
+    try { const a = await dir.getDirectoryHandle('assets'); S.assets = []; for await (const [n, h] of a.entries()) if (h.kind === 'file' && /\.webp$/i.test(n)) S.assets.push('assets/' + n); S.assets.sort(); }
+    catch (e) { S.assets = null; }
+    try {   // the schema JSON (tools/schema.js) — only a sanity check: the editor uses the game's own STORY_SCHEMA script
+      const t = await (await (await dir.getDirectoryHandle('tools')).getFileHandle('story-schema.json')).getFile();
+      const j = JSON.parse(await t.text());
+      if (JSON.stringify(j.triggers) !== JSON.stringify(SCH.triggers) || JSON.stringify(j.facts) !== JSON.stringify(SCH.facts)) status('tools/story-schema.json is stale — run `node tools/schema.js`.');
+      if (!S.assets) S.assets = j.assets;
+    } catch (e) {}
+    load(data, `Folder: ${dir.name} · ${data.rules.length} rules · ${S.assets ? S.assets.length + ' arts' : 'no assets/'}`);
+    $('b-save').disabled = false;
+  } catch (e) { if (e.name !== 'AbortError') status('Could not open the folder: ' + e.message); }
+}
+async function save() {
+  const v = validate();
+  if (v.errors.length) { status(`Not saved: ${v.errors.length} error(s) — see the list below.`); return false; }
+  const text = StoryFormat.file(S.rules, S.text);
+  if (S.dir) {
+    try {
+      const js = await (await S.dir.getDirectoryHandle('src')).getDirectoryHandle('js');
+      const w = await (await js.getFileHandle('05e-story-rules.js', { create: true })).createWritable();
+      await w.write(text); await w.close();
+    } catch (e) { status('Save failed: ' + e.message); return false; }
+  } else download(text);
+  S.src = text; S.saved = new Set(S.rules.map(r => r.id)); S.dirty = false;
+  status(`Saved ${S.rules.length} rules${v.warnings.length ? ` (${v.warnings.length} warning(s))` : ''}. Rebuild the game: node build.js`);
+  render();
+  return true;
+}
+function download(text = StoryFormat.file(S.rules, S.text)) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); a.download = '05e-story-rules.js'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function status(t) { if (t) $('status').textContent = t; }
+function touch() { S.dirty = true; $('ver').textContent = '● unsaved'; renderList(); renderIssues(); renderPreview(); }
+
+/* ---------- helpers ---------- */
+const rule = () => S.rules.find(r => r.id === S.sel) || null;
+const trig = id => SCH.triggers.find(t => t.id === id);
+const ctxVars = r => {
+  const t = trig(r?.trigger?.type); const v = new Set((t?.ctx || []).filter(c => c[0] === '$'));
+  if (r?.trigger?.type === 'rule.scheduled') for (const x of S.rules) for (const e of x.effects || []) if (e.type === 'schedule' && e.rule === r.id) (trig(x.trigger?.type)?.ctx || []).forEach(c => c[0] === '$' && v.add(c));
+  return [...v];
+};
+const slotVars = r => ctxVars(r).filter(v => ['$kid', '$a', '$b', '$motm', '$prev'].includes(v));
+const slug = s => (s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, 'r_$1').slice(0, 40) || 'rule';
+const T = k => ({ ru: S.text.ru[k] ?? '', en: S.text.en[k] ?? '' });
+const setT = (k, l, v) => { S.text[l][k] = v; };
+const keysOf = r => r.insert?.kind === 'cutscene' ? (r.insert.frames || []).flatMap(f => f.text || []).concat(r.insert.epilogue ? [r.insert.epilogue] : []) : [r.insert?.text || `sr.${r.id}.note`];
+const newKey = r => { let n = 1; const used = new Set(keysOf(r)); while (used.has(`sr.${r.id}.${n}`)) n++; return `sr.${r.id}.${n}`; };
+/** Rename a rule (before its first save): its text keys follow. */
+function renameRule(r, id) {
+  const old = r.id; if (old === id) return;
+  const map = {};
+  for (const k of keysOf(r)) { const nk = k.replace(`sr.${old}.`, `sr.${id}.`); map[k] = nk; for (const l of ['en', 'ru']) { if (k in S.text[l]) { S.text[l][nk] = S.text[l][k]; delete S.text[l][k]; } } }
+  if (r.insert?.kind === 'cutscene') { for (const f of r.insert.frames || []) f.text = (f.text || []).map(k => map[k] || k); if (r.insert.epilogue) r.insert.epilogue = map[r.insert.epilogue] || r.insert.epilogue; }
+  else if (r.insert?.text) r.insert.text = map[r.insert.text] || r.insert.text;
+  for (const x of S.rules) for (const e of x.effects || []) if (e.type === 'schedule' && e.rule === old) e.rule = id;
+  for (const x of S.rules) if (x.trigger?.type === 'rule.done' && x.trigger.rule === old) x.trigger.rule = id;
+  r.id = id; S.sel = id;
+}
+function dropTexts(r) { for (const k of keysOf(r)) for (const l of ['en', 'ru']) delete S.text[l][k]; }
+function factDef(f) {
+  if (!f) return null;
+  if (f[0] === '$') return { id: f, type: typeOfCtx(f), scope: 'ctx' };
+  const d = SCH.facts.find(x => x.id === f); if (d) return d;
+  const fam = SCH.families.find(x => f.startsWith(x.prefix) && f.endsWith(x.suffix));
+  return fam ? { ...fam, id: f, scope: 'family' } : null;
+}
+function typeOfCtx(v) { return ['$gf', '$ga', '$margin', '$md', '$days', '$daysOut', '$streak', '$from', '$to', '$balance', '$week', '$month', '$daysLeft'].includes(v) ? 'number'
+  : ['$friendly', '$fallback'].includes(v) ? 'bool' : v === '$res' ? 'enum' : 'string'; }
+const OPS = { number: ['=', '!=', '<', '<=', '>', '>='], bool: ['is', 'not'], enum: ['=', '!=', 'in'], date: ['=', '!=', '<', '<=', '>', '>='], string: ['=', '!='] };
+const OPL = { '=': '=', '!=': '≠', '<': '<', '<=': '≤', '>': '>', '>=': '≥', is: 'is set / true', not: 'is not set / false', in: 'in list' };
+
+/* ---------- validation ---------- */
+function validate() { return StoryValidate(S.rules, S.text, { assets: S.assets }); }
+
+/* ---------- rendering ---------- */
+function render() { renderFilters(); renderList(); renderForm(); renderIssues(); renderPreview(); $('ver').textContent = S.dirty ? '● unsaved' : ''; }
+function renderFilters() {
+  const f = $('f-trig'), cur = f.value;
+  f.innerHTML = '<option value="">all triggers</option>' + SCH.triggers.map(t => `<option value="${t.id}">${t.id}</option>`).join('');
+  f.value = cur;
+}
+function renderList() {
+  const v = validate(), q = $('q').value.trim().toLowerCase(), ft = $('f-trig').value, fk = $('f-kind').value, fe = $('f-err').checked;
+  const n = id => v.errors.filter(e => e.id === id).length, w = id => v.warnings.filter(e => e.id === id).length;
+  const hay = r => [r.id, r.name, ...keysOf(r).flatMap(k => [S.text.ru[k], S.text.en[k]])].join(' ').toLowerCase();
+  const list = [...S.rules].sort((a, b) => a.id < b.id ? -1 : 1).filter(r => (!q || hay(r).includes(q)) && (!ft || r.trigger?.type === ft) && (!fk || r.insert?.kind === fk) && (!fe || n(r.id)));
+  $('list').innerHTML = list.map(r => `<li data-id="${esc(r.id)}" class="${r.id === S.sel ? 'on' : ''}"><span>${esc(r.id)}<small>${esc(r.name || '')} · ${esc(r.trigger?.type || '?')} → ${esc(r.insert?.kind || '?')}</small></span>
+    ${n(r.id) ? `<span class="badge" title="errors">${n(r.id)}</span>` : w(r.id) ? `<span class="badge warn" title="warnings">${w(r.id)}</span>` : ''}</li>`).join('') || '<li class="ro">no rules</li>';
+}
+function renderIssues() {
+  const v = validate();
+  $('issues').innerHTML = v.errors.map(e => `<li class="err" data-id="${esc(e.id || '')}">${esc(e.id || '—')}: ${esc(e.msg)}</li>`).join('')
+    + v.warnings.map(e => `<li class="wrn" data-id="${esc(e.id || '')}">${esc(e.id || '—')}: ${esc(e.msg)}</li>`).join('')
+    || `<li class="ok">${S.rules.length} rules — no errors.</li>`;
+  $('b-save').disabled = !S.dir || !!v.errors.length;
+}
+function opts(list, cur) { return list.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(cur ?? '') ? ' selected' : ''}>${esc(l)}</option>`).join(''); }
+
+function renderForm() {
+  const r = rule(), F = $('form');
+  if (!r) { F.innerHTML = '<p class="hint">No rule selected. [New rule] makes one.</p>'; $('ctxinfo').textContent = ''; return; }
+  const locked = S.saved.has(r.id), t = r.trigger || {}, rep = r.repeat || { kind: 'once' };
+  const trigOpts = SCH.triggers.map(x => [x.id, `${x.id} — ${x.label.en}`]);
+  let params = '';
+  if (t.type === 'time.date') params = `<label>date <input data-k="t.date" value="${esc(t.date || '')}" placeholder="12-31 (every year) or 2004-12-31" size="16"></label>`;
+  if (t.type === 'time.window') params = `<label>from <input data-k="t.from" value="${esc(t.from || '')}" placeholder="12-20" size="11"></label><label>to <input data-k="t.to" value="${esc(t.to || '')}" placeholder="01-10" size="11"></label><span class="hint">last day = fallback (fires without conditions)</span>`;
+  if (t.type === 'rep.change') params = `<label>scale <select data-k="t.scale">${opts([['', 'any'], ['board', 'board'], ['parents', 'parents'], ['squad', 'squad']], t.scale)}</select></label>`;
+  if (t.type === 'rule.done') params = `<label>after rule <select data-k="t.rule">${opts([['', 'any rule'], ...S.rules.filter(x => x.id !== r.id).map(x => [x.id, x.id])], t.rule)}</select></label>`;
+  if (t.type === 'rule.scheduled') params = `<span class="hint">runs only when another rule's "schedule" effect points here: ${esc(S.rules.filter(x => (x.effects || []).some(e => e.type === 'schedule' && e.rule === r.id)).map(x => x.id).join(', ') || 'none yet')}</span>`;
+  F.innerHTML = `
+  <fieldset><legend>Rule</legend>
+    <div class="row"><label class="grow">Title <input data-k="name" value="${esc(r.name || '')}" style="width:100%"></label></div>
+    <div class="row"><label>id <input data-k="id" value="${esc(r.id)}" ${locked ? 'disabled title="saved rules keep their id forever"' : ''} size="26"></label>
+      ${locked ? '<span class="hint">locked (saved)</span>' : '<button class="small" data-act="idFromTitle">from title</button>'}
+      <label>tags <input data-k="tags" value="${esc((r.tags || []).join(', '))}" size="18"></label></div>
+    <div class="row"><label>Repeat <select data-k="repeat.kind">${opts(Object.entries(REPEATS), rep.kind)}</select></label>
+      ${rep.kind === 'days' ? `<label>N <input type="number" min="1" data-k="repeat.days" value="${rep.days || 7}" style="width:60px"></label>` : ''}
+      <label>Priority <input type="number" min="0" max="100" data-k="prio" value="${r.prio ?? 50}" style="width:60px"></label></div>
+  </fieldset>
+  <fieldset><legend>WHEN</legend>
+    <div class="row"><select data-k="t.type" class="grow">${opts(trigOpts, t.type)}</select></div>
+    <div class="row">${params}</div>
+  </fieldset>
+  <fieldset><legend>IF</legend><div id="cond">${condHTML(r.if || { all: [] }, 'if', r)}</div>
+    <p class="hint">Facts are read on the trigger's day. "of" = which kid ($kid from the trigger). Hidden skills are never facts — only bands.</p></fieldset>
+  <fieldset><legend>THEN</legend>
+    <div class="row"><label><input type="radio" name="ik" value="cutscene" ${r.insert?.kind === 'cutscene' ? 'checked' : ''}> cutscene</label>
+      <label><input type="radio" name="ik" value="note" ${r.insert?.kind === 'note' ? 'checked' : ''}> note</label></div>
+    ${r.insert?.kind === 'cutscene' ? cutsceneHTML(r) : noteHTML(r)}
+  </fieldset>
+  <fieldset><legend>AFTER (effects)</legend>${effectsHTML(r)}</fieldset>`;
+  const tr = trig(t.type);
+  $('ctxinfo').innerHTML = tr ? `<b>${esc(tr.id)}</b> — ${esc(tr.label.en)}<br>brings: ${esc(ctxVars(r).join(' ') || '—')}<br>use them in conditions ($res, $margin…), as "of" for kid facts, and in text as {kid}, {opp}, {score}…` : '';
+}
+function factOptions(r, cur) {
+  const g = (label, list) => `<optgroup label="${esc(label)}">${list.map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('')}</optgroup>`;
+  const by = sc => SCH.facts.filter(f => f.scope === sc).map(f => [f.id, `${f.id} — ${f.label.en}`]);
+  const fams = SCH.families.map(f => [f.prefix + '…' + f.suffix, `${f.prefix}<name>${f.suffix} — ${f.label.en}`]);
+  const ctx = ctxVars(r).map(v => [v, `${v} (from the trigger)`]);
+  const known = [...by('game'), ...by('kid'), ...by('pair'), ...ctx, ...fams].some(([v]) => v === cur);
+  return (cur && !known ? g('this rule', [[cur, cur]]) : '') + g('game', by('game')) + g('one kid (needs "of")', by('kid')) + g('a pair (needs "of")', by('pair')) + (ctx.length ? g('trigger context', ctx) : '') + g('history (type a name)', fams);
+}
+function valueWidget(def, n, path) {
+  const v = n.v;
+  if (!def || def.type === 'bool' || n.op === 'is' || n.op === 'not' || !n.op) return '';
+  if (def.type === 'enum' || n.f === '$res') {
+    const o = n.f === '$res' ? ['W', 'D', 'L'] : def.options;
+    if (n.op === 'in') return `<span>${o.map(x => `<label><input type="checkbox" data-c="${path}.vin" value="${x}" ${[].concat(v || []).includes(x) ? 'checked' : ''}>${x}</label>`).join(' ')}</span>`;
+    return `<select data-c="${path}.v">${opts(o.map(x => [x, x]), v)}</select>`;
+  }
+  if (def.type === 'number') return `<input type="number" data-c="${path}.v" value="${v ?? ''}" ${def.min != null ? `min="${def.min}"` : ''} ${def.max != null ? `max="${def.max}"` : ''} style="width:80px" title="${def.min != null ? def.min + '…' + def.max : ''}">`;
+  return `<input data-c="${path}.v" value="${esc(v ?? '')}" size="12" placeholder="${def.type === 'date' ? '2004-12-31' : ''}">`;
+}
+function condHTML(node, path, r, depth = 0) {
+  if (node.all || node.any) {
+    const list = node.all || node.any;
+    return `<div class="group"><div class="row"><select data-c="${path}.mode">${opts([['all', 'ALL of these'], ['any', 'ANY of these']], node.all ? 'all' : 'any')}</select>
+      ${depth ? `<button class="small" data-c-act="${path}.remove">× group</button>` : ''}</div>
+      ${list.map((c, i) => condHTML(c, `${path}.${node.all ? 'all' : 'any'}.${i}`, r, depth + 1)).join('')}
+      <div class="row"><button class="small" data-c-act="${path}.addLeaf">+ condition</button>${depth < 2 ? `<button class="small" data-c-act="${path}.addGroup">+ group</button>` : ''}</div></div>`;
+  }
+  const neg = !!node.not, leaf = neg ? node.not : node;
+  if (leaf.all || leaf.any) return `<div class="row cond">NOT ${condHTML(leaf, path + '.not', r, depth)}</div>`;
+  const famP = SCH.families.find(f => leaf.f && leaf.f.startsWith(f.prefix) && leaf.f.endsWith(f.suffix) && !SCH.facts.some(x => x.id === leaf.f));
+  const famKey = famP ? famP.prefix + '…' + famP.suffix : null, famName = famP ? leaf.f.slice(famP.prefix.length, leaf.f.length - famP.suffix.length || undefined) : '';
+  const def = factDef(leaf.f), ty = def?.type || 'number';
+  const ofs = def?.scope === 'kid' ? `<label>of <select data-c="${path}.of">${opts(slotVars(r).map(v => [v, v]), leaf.of)}</select></label>`
+    : def?.scope === 'pair' ? `<label>of <select data-c="${path}.ofp">${opts([['$a,$b', '$a, $b']], [].concat(leaf.of || []).join(','))}</select></label>` : '';
+  return `<div class="row cond"><label title="NOT"><input type="checkbox" data-c="${path}.neg" ${neg ? 'checked' : ''}>NOT</label>
+    <select data-c="${path}.f" style="max-width:260px">${factOptions(r, famKey || leaf.f)}</select>
+    ${famP ? `<input data-c="${path}.fam" value="${esc(famName)}" placeholder="name" size="14">` : ''}
+    ${ofs}<select data-c="${path}.op">${opts((OPS[ty] || OPS.number).map(o => [o, OPL[o]]), leaf.op || (ty === 'bool' ? 'is' : '='))}</select>
+    ${valueWidget(def, { ...leaf, op: leaf.op || (ty === 'bool' ? 'is' : '=') }, path)}
+    <button class="small" data-c-act="${path}.remove">×</button></div>`;
+}
+function textRows(r, keys, owner) {
+  return keys.map((k, i) => { const t = T(k); return `<div class="line"><b>${i + 1}</b><textarea data-tx="${esc(k)}" data-l="ru" placeholder="RU">${esc(t.ru)}</textarea>
+    <textarea data-tx="${esc(k)}" data-l="en" placeholder="EN">${esc(t.en)}</textarea>${owner ? `<button class="small" data-act="${owner}.delLine.${i}">×</button>` : '<span></span>'}</div>`; }).join('');
+}
+function cutsceneHTML(r) {
+  const fr = r.insert.frames || [], arts = artList(r);
+  const ends = (r.effects || []).some(e => e.type === 'gameOver');
+  return fr.map((f, i) => `<div class="frame"><div class="row"><b>Frame ${i + 1}</b>
+      <label>art <select data-k="fr.${i}.img">${opts(arts.map(a => [a, a.replace('assets/', '')]), f.img)}</select></label>
+      <img class="thumb" src="../${esc(f.img || '')}" alt="" onerror="this.style.visibility='hidden'" onload="this.style.visibility='visible'">
+      <label>pan <select data-k="fr.${i}.pan">${opts(PANS.map(p => [p, p]), f.pan || 'in')}</select></label>
+      <button class="small" data-act="fr.${i}.up" ${i ? '' : 'disabled'}>↑</button><button class="small" data-act="fr.${i}.del">× frame</button></div>
+      ${textRows(r, f.text || [], 'fr.' + i)}<button class="small" data-act="fr.${i}.addLine">+ line</button></div>`).join('')
+    + `<button class="small" data-act="addFrame">+ frame</button>`
+    + (ends ? `<div class="frame"><b>Epilogue on "Season over"</b> <span class="hint">(optional; default: the ending's line)</span>
+      ${r.insert.epilogue ? textRows(r, [r.insert.epilogue], null) + '<button class="small" data-act="delEpi">× epilogue</button>' : '<button class="small" data-act="addEpi">+ epilogue</button>'}</div>` : '');
+}
+function noteHTML(r) {
+  const n = r.insert || {}, key = n.text || `sr.${r.id}.note`;
+  return `<div class="row"><label>channel <select data-k="note.channel">${opts(Object.entries(CHANNELS), n.channel || 'diary')}</select></label>
+    ${n.channel === 'notebook' ? `<label>kid <select data-k="note.kid">${opts(slotVars(r).map(v => [v, v]), n.kid)}</select></label>` : ''}</div>${textRows(r, [key], null)}`;
+}
+function artList(r) {
+  const used = S.rules.flatMap(x => x.insert?.kind === 'cutscene' ? x.insert.frames.map(f => f.img) : []);
+  return [...new Set([...(S.assets || []), ...used, ...(r.insert?.frames || []).map(f => f.img)].filter(Boolean))].sort();
+}
+function effectsHTML(r) {
+  const L = id => SCH.effects.find(e => e.id === id)?.limit || {};
+  const num = (i, e, max) => `<input type="number" data-k="ef.${i}.by" value="${e.by ?? 0}" style="width:70px" class="${Math.abs(e.by || 0) > max ? 'over' : ''}" title="limit ±${max}"><span class="hint">±${max}</span>`;
+  const slots = slotVars(r);
+  const rows = (r.effects || []).map((e, i) => {
+    let p = '';
+    if (e.type === 'flag') p = `<input data-k="ef.${i}.name" value="${esc(e.name || '')}" placeholder="name" size="16"><select data-k="ef.${i}.on">${opts([['true', 'set'], ['false', 'clear']], String(e.on !== false))}</select>`;
+    if (e.type === 'count') p = `<input data-k="ef.${i}.name" value="${esc(e.name || '')}" placeholder="name" size="16"> ± <input type="number" data-k="ef.${i}.by" value="${e.by ?? 1}" style="width:60px">`;
+    if (e.type === 'morale') p = `<select data-k="ef.${i}.who">${opts([...slots.map(v => [v, v]), ['all', 'whole squad']], e.who)}</select>${num(i, e, e.who === 'all' ? L('morale').all : L('morale').kid)}`;
+    if (e.type === 'bond') p = `<select data-k="ef.${i}.a">${opts(slots.map(v => [v, v]), e.a)}</select>↔<select data-k="ef.${i}.b">${opts(slots.map(v => [v, v]), e.b)}</select>${num(i, e, L('bond').abs)}`;
+    if (e.type === 'rep') p = `<select data-k="ef.${i}.scale">${opts([['board', 'board'], ['parents', 'parents'], ['squad', 'squad']], e.scale)}</select>${num(i, e, L('rep').abs)}`;
+    if (e.type === 'money') p = `$ ${num(i, e, L('money').abs)}`;
+    if (e.type === 'schedule') p = `<select data-k="ef.${i}.rule">${opts([['', '— rule —'], ...S.rules.filter(x => x.id !== r.id).map(x => [x.id, x.id + (x.trigger?.type === 'rule.scheduled' ? '' : ' (not rule.scheduled!)')])], e.rule)}</select>
+      in <input type="number" min="1" data-k="ef.${i}.days" value="${e.days ?? 1}" style="width:60px" class="${(e.days || 0) < 1 ? 'over' : ''}"> days`;
+    if (e.type === 'gameOver') p = `ending id <input data-k="ef.${i}.ending" value="${esc(e.ending || '')}" size="12" placeholder="fired">${r.insert?.kind !== 'cutscene' ? '<span class="hint over">only after a cutscene</span>' : ''}`;
+    return `<div class="row effect"><b>${esc(e.type)}</b> ${p}<button class="small" data-act="ef.${i}.del">×</button></div>`;
+  }).join('');
+  return rows + `<div class="row"><select id="ef-add">${opts(SCH.effects.map(e => [e.id, `${e.id} — ${e.label.en}`]), '')}</select><button class="small" data-act="addEffect">+ effect</button></div>`;
+}
+
+/* ---------- preview ---------- */
+const PV = { fi: 0, li: 0, timer: null };
+function sub(s) { return String(s || '').replace(/\{(\w+)\}/g, (m, k) => k in TEST ? TEST[k] : m); }
+function renderPreview() {
+  const r = rule(), el = $('pv'), lang = $('pv-lang').value;
+  clearInterval(PV.timer);
+  if (!r) { el.innerHTML = ''; return; }
+  if (r.insert?.kind === 'note') {
+    const k = r.insert.text || `sr.${r.id}.note`, t = sub(S.text[lang][k] || '…');
+    el.innerHTML = `<div class="note-pv">${r.insert.channel === 'brief' ? `<div class="imp">★ ${esc(t)}</div><div class="hint" style="color:#8796a3">(the morning brief, important lines)</div>`
+      : r.insert.channel === 'notebook' ? `<div>✎ ${esc(t)}</div><div class="hint" style="color:#8796a3">(the Notebook of ${esc(r.insert.kid || '$kid')})</div>` : `<div>${esc(t)}</div><div class="hint" style="color:#8796a3">(the diary)</div>`}</div>`;
+    return;
+  }
+  const fr = r.insert?.frames || [];
+  if (!fr.length) { el.innerHTML = '<p class="hint">No frames.</p>'; return; }
+  PV.fi = Math.min(PV.fi, fr.length - 1);
+  const f = fr[PV.fi];
+  el.innerHTML = `<div class="pv" id="pv-box"><div class="pv-art pan-${esc(f.pan || 'in')}"><img src="../${esc(f.img || '')}" alt="" onerror="this.remove()"></div>
+    <div class="pv-text" id="pv-text"></div><span class="pv-hint">frame ${PV.fi + 1}/${fr.length}</span></div>`;
+  const lines = (f.text || []).map(k => sub(S.text[lang][k] || '…')), box = $('pv-text');
+  box.innerHTML = lines.slice(0, PV.li).map(t => `<p class="pv-line">${esc(t)}</p>`).join('');
+  if (PV.li < lines.length) {   // typewriter for the current line
+    const p = document.createElement('p'); p.className = 'pv-line'; box.appendChild(p);
+    const full = lines[PV.li]; let i = 0;
+    PV.timer = setInterval(() => { p.textContent = full.slice(0, ++i); if (i >= full.length) clearInterval(PV.timer); }, 28);
+  }
+  $('pv-box').onclick = () => {
+    if (PV.li < lines.length - 1) { PV.li++; renderPreview(); return; }
+    if (PV.fi < fr.length - 1) { PV.fi++; PV.li = 0; } else { PV.fi = 0; PV.li = 0; }
+    renderPreview();
+  };
+}
+
+/* ---------- editing ---------- */
+function blank(id) {
+  return { id, name: 'New rule', tags: [], trigger: { type: 'time.date', date: '12-31' }, if: { all: [] }, repeat: { kind: 'once' }, prio: 50,
+    insert: { kind: 'note', channel: 'brief', text: `sr.${id}.note` }, effects: [] };
+}
+function uniqueId(base) { let id = slug(base), n = 2; while (S.rules.some(r => r.id === id)) id = `${slug(base)}_${n++}`; return id; }
+function getPath(root, path) { return path.split('.').reduce((o, k) => o?.[k], root); }
+function parentOf(root, path) { const p = path.split('.'); const key = p.pop(); return [getPath(root, p.join('.')), key]; }
+function onCond(r, el) {
+  const [path, what] = (() => { const s = el.dataset.c, i = s.lastIndexOf('.'); return [s.slice(0, i), s.slice(i + 1)]; })();
+  const holder = { if: r.if || (r.if = { all: [] }) };
+  const node = path === 'if' ? holder.if : getPath(holder, path);
+  if (!node) return;
+  const leaf = node.not && !node.not.all && !node.not.any ? node.not : node;
+  if (what === 'mode') { const list = node.all || node.any || []; delete node.all; delete node.any; node[el.value] = list; }
+  else if (what === 'neg') {
+    const [par, key] = parentOf(holder, path);
+    if (el.checked) par[key] = { not: { ...node } }; else par[key] = node.not;
+  }
+  else if (what === 'f') {
+    const v = el.value; leaf.f = v.includes('…') ? v.replace('…', 'x') : v; delete leaf.v; delete leaf.of;
+    const d = factDef(leaf.f); leaf.op = d?.type === 'bool' ? 'is' : '=';
+    if (d?.scope === 'kid') leaf.of = slotVars(r)[0] || '$kid';
+    if (d?.scope === 'pair') leaf.of = ['$a', '$b'];
+    if (d?.type === 'enum') leaf.v = d.options?.[0];
+    if (leaf.f === '$res') leaf.v = 'L';
+  }
+  else if (what === 'fam') { const fam = SCH.families.find(f => leaf.f.startsWith(f.prefix) && leaf.f.endsWith(f.suffix)); leaf.f = fam.prefix + slug(el.value).replace(/^r_/, '') + fam.suffix; }
+  else if (what === 'of') leaf.of = el.value;
+  else if (what === 'ofp') leaf.of = el.value.split(',');
+  else if (what === 'op') { leaf.op = el.value; if (el.value === 'is' || el.value === 'not') delete leaf.v; if (el.value === 'in') leaf.v = [].concat(leaf.v ?? []); else if (Array.isArray(leaf.v)) leaf.v = leaf.v[0]; }
+  else if (what === 'v') { const d = factDef(leaf.f); leaf.v = d?.type === 'number' ? (el.value === '' ? undefined : Number(el.value)) : el.value; }
+  else if (what === 'vin') { const set = new Set([].concat(leaf.v || [])); el.checked ? set.add(el.value) : set.delete(el.value); leaf.v = [...set]; }
+}
+function onCondAct(r, act) {
+  const i = act.lastIndexOf('.'), path = act.slice(0, i), what = act.slice(i + 1);
+  const holder = { if: r.if || (r.if = { all: [] }) };
+  const node = path === 'if' ? holder.if : getPath(holder, path);
+  if (what === 'addLeaf') (node.all || node.any).push({ f: 'rep.board', op: '<', v: 20 });
+  if (what === 'addGroup') (node.all || node.any).push({ any: [] });
+  if (what === 'remove') { const [par, key] = parentOf(holder, path); if (Array.isArray(par)) par.splice(+key, 1); else if (par && key === 'not') { const [pp, kk] = parentOf(holder, path.slice(0, path.lastIndexOf('.'))); pp.splice(+kk, 1); } }
+}
+function onField(el) {
+  const r = rule(); if (!r) return;
+  const k = el.dataset.k, v = el.type === 'number' ? (el.value === '' ? undefined : Number(el.value)) : el.value;
+  if (k === 'name') r.name = v;
+  else if (k === 'id') { const id = slug(v); if (id && id !== r.id && !S.rules.some(x => x.id === id)) renameRule(r, id); }
+  else if (k === 'tags') r.tags = v.split(',').map(s => s.trim()).filter(Boolean);
+  else if (k === 'repeat.kind') r.repeat = v === 'days' ? { kind: 'days', days: r.repeat?.days || 7 } : { kind: v };
+  else if (k === 'repeat.days') r.repeat.days = Math.max(1, v || 1);
+  else if (k === 'prio') r.prio = Math.max(0, Math.min(100, v ?? 50));
+  else if (k === 't.type') { r.trigger = { type: v }; if (v === 'time.date') r.trigger.date = '12-31'; if (v === 'time.window') Object.assign(r.trigger, { from: '12-20', to: '01-10' }); }
+  else if (k.startsWith('t.')) { if (v) r.trigger[k.slice(2)] = v; else delete r.trigger[k.slice(2)]; }
+  else if (k.startsWith('fr.')) { const [, i, f] = k.split('.'); r.insert.frames[+i][f] = v; }
+  else if (k === 'note.channel') { r.insert.channel = v; if (v === 'notebook') r.insert.kid = r.insert.kid || slotVars(r)[0] || '$kid'; else delete r.insert.kid; }
+  else if (k === 'note.kid') r.insert.kid = v;
+  else if (k.startsWith('ef.')) { const [, i, f] = k.split('.'); r.effects[+i][f] = f === 'on' ? v === 'true' : f === 'days' ? Math.round(v) : v; }
+}
+function onAct(act) {
+  const r = rule();
+  if (act === 'idFromTitle' && r) { const id = uniqueId(r.name); renameRule(r, id); }
+  else if (act === 'addFrame') { r.insert.frames.push({ img: artList(r)[0] || 'assets/office.webp', pan: 'in', text: [] }); const k = newKey(r); r.insert.frames.at(-1).text.push(k); setT(k, 'ru', ''); setT(k, 'en', ''); }
+  else if (act === 'addEpi') { r.insert.epilogue = `sr.${r.id}.epilogue`; setT(r.insert.epilogue, 'ru', ''); setT(r.insert.epilogue, 'en', ''); }
+  else if (act === 'delEpi') { for (const l of ['en', 'ru']) delete S.text[l][r.insert.epilogue]; delete r.insert.epilogue; }
+  else if (act === 'addEffect') { const t = $('ef-add').value, sl = slotVars(r);
+    r.effects = r.effects || [];
+    r.effects.push({ flag: { type: 'flag', name: 'my_flag', on: true }, count: { type: 'count', name: 'my_count', by: 1 }, morale: { type: 'morale', who: sl[0] || 'all', by: 5 },
+      bond: { type: 'bond', a: '$a', b: '$b', by: 5 }, rep: { type: 'rep', scale: 'board', by: -5 }, money: { type: 'money', by: 100 },
+      schedule: { type: 'schedule', rule: '', days: 7 }, gameOver: { type: 'gameOver', ending: 'fired' } }[t]); }
+  else if (act.startsWith('fr.')) {
+    const [, i, what, j] = act.split('.'), f = r.insert.frames[+i];
+    if (what === 'addLine') { const k = newKey(r); f.text.push(k); setT(k, 'ru', ''); setT(k, 'en', ''); }
+    if (what === 'delLine') { const k = f.text.splice(+j, 1)[0]; for (const l of ['en', 'ru']) delete S.text[l][k]; }
+    if (what === 'del') { for (const k of f.text) for (const l of ['en', 'ru']) delete S.text[l][k]; r.insert.frames.splice(+i, 1); }
+    if (what === 'up') { const a = r.insert.frames; [a[+i - 1], a[+i]] = [a[+i], a[+i - 1]]; }
+  }
+  else if (act.startsWith('ef.')) { const [, i] = act.split('.'); r.effects.splice(+i, 1); }
+}
+function setInsert(kind) {
+  const r = rule(); if (!r || r.insert?.kind === kind) return;
+  dropTexts(r);
+  if (kind === 'cutscene') { const k = `sr.${r.id}.1`; r.insert = { kind: 'cutscene', frames: [{ img: artList(r)[0] || 'assets/office.webp', pan: 'in', text: [k] }] }; setT(k, 'ru', ''); setT(k, 'en', ''); }
+  else { const k = `sr.${r.id}.note`; r.insert = { kind: 'note', channel: 'brief', text: k }; setT(k, 'ru', ''); setT(k, 'en', ''); r.effects = (r.effects || []).filter(e => e.type !== 'gameOver'); }
+}
+
+/* ---------- events ---------- */
+$('b-open').onclick = openFolder;
+$('b-save').onclick = save;
+$('b-download').onclick = () => { const v = validate(); if (v.errors.length) { status(`Download blocked: ${v.errors.length} error(s).`); return; } download(); S.saved = new Set(S.rules.map(r => r.id)); S.dirty = false; render(); };
+$('b-import').onclick = () => $('f-import').click();
+$('f-import').onchange = async e => { const f = e.target.files[0]; if (!f) return; const d = StoryFormat.parse(await f.text()); if (!d) { status('Import: no /*@story-data-begin*/ markers in that file.'); return; } load(d, `Imported ${f.name} · ${d.rules.length} rules`); };
+$('b-new').onclick = () => { const id = uniqueId('new_rule'); const r = blank(id); S.rules.push(r); setT(r.insert.text, 'ru', ''); setT(r.insert.text, 'en', ''); S.sel = id; PV.fi = PV.li = 0; touch(); renderForm(); };
+$('b-dup').onclick = () => { const r = rule(); if (!r) return; const id = uniqueId(r.id + '_copy'), c = clone(r);
+  renameRuleCopy(c, r.id, id); S.rules.push(c); S.sel = id; touch(); renderForm(); };
+function renameRuleCopy(c, old, id) {   // the copy's texts are copies (the original keeps its keys)
+  const map = k => k.replace(`sr.${old}.`, `sr.${id}.`);
+  for (const k of keysOf(c)) for (const l of ['en', 'ru']) S.text[l][map(k)] = S.text[l][k] ?? '';
+  if (c.insert?.kind === 'cutscene') { for (const f of c.insert.frames) f.text = f.text.map(map); if (c.insert.epilogue) c.insert.epilogue = map(c.insert.epilogue); } else if (c.insert?.text) c.insert.text = map(c.insert.text);
+  c.id = id; c.name = (c.name || '') + ' (copy)';
+}
+$('b-del').onclick = () => { const r = rule(); if (!r || !confirm(`Delete rule "${r.id}"?`)) return; dropTexts(r); S.rules = S.rules.filter(x => x !== r); S.sel = S.rules[0]?.id || null; touch(); renderForm(); };
+$('q').oninput = renderList; $('f-trig').onchange = renderList; $('f-kind').onchange = renderList; $('f-err').onchange = renderList;
+$('list').onclick = e => { const li = e.target.closest('li[data-id]'); if (!li) return; S.sel = li.dataset.id; PV.fi = PV.li = 0; renderList(); renderForm(); renderPreview(); };
+$('issues').onclick = e => { const li = e.target.closest('li[data-id]'); if (li?.dataset.id && S.rules.some(r => r.id === li.dataset.id)) { S.sel = li.dataset.id; render(); } };
+$('pv-lang').onchange = renderPreview; $('pv-play').onclick = () => { PV.fi = PV.li = 0; renderPreview(); };
+const F = $('form');
+F.addEventListener('input', e => {   // text typed: no re-render (keeps the caret)
+  const el = e.target;
+  if (el.dataset.tx) { setT(el.dataset.tx, el.dataset.l, el.value); touch(); return; }
+  if (el.dataset.k && (el.tagName === 'INPUT' && el.type !== 'number' && el.dataset.k !== 'id')) { onField(el); touch(); }
+});
+F.addEventListener('change', e => {
+  const el = e.target, r = rule(); if (!r) return;
+  const typed = el.tagName === 'INPUT' && el.type !== 'number' && el.type !== 'checkbox' && el.type !== 'radio';
+  if (el.name === 'ik') { setInsert(el.value); }
+  else if (el.dataset.c) { onCond(r, el); if (typed) { touch(); return; } }
+  else if (el.dataset.k) { onField(el); if (typed && el.dataset.k !== 'id') { touch(); return; } }   // typed text: already applied on input — no re-render (it would eat the next click)
+  else return;
+  touch(); renderForm();
+});
+F.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const r = rule(); if (!r) return;
+  if (b.dataset.cAct) { onCondAct(r, b.dataset.cAct); touch(); renderForm(); return; }
+  if (b.dataset.act) { onAct(b.dataset.act); touch(); renderForm(); }
+});
+window.addEventListener('beforeunload', e => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- start: the rules the game ships (05e via <script>); [Open FM folder] to save in place ---------- */
+window.StoryEditor = { S, load, save, validate, render, file: () => StoryFormat.file(S.rules, S.text), onField, onCond, onAct, setInsert, uniqueId };
+if (typeof STORY_SCHEMA === 'undefined' || typeof StoryValidate === 'undefined') document.body.innerHTML = '<p style="color:#fff;padding:20px">Open this file from the repo: FM/tools/story-editor.html (it loads ../src/js/05d, 05g, 05e).</p>';
+else load(typeof STORY_DATA !== 'undefined' ? STORY_DATA : null, window.showDirectoryPicker ? 'Read-only copy of src/js/05e — [Open FM folder…] to save in place.' : 'No folder access in this browser: edit, then [Download] and put the file into src/js/.');
+</script>
+</body>
+</html>
