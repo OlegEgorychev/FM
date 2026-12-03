@@ -3096,7 +3096,7 @@ function newsKey(e) {
    FEES: KASSA.EXE level per month — per kid, payment modifier (pp = added to every chance, mult = by wealth), rep once on confirm.
    PAY: chance to pay at a training by wealth — the fee day (1st training of the month), later reminded / not reminded.
    OFFICE: forgot / told parents → next roll NEXT_CHANCE; HALF_CHANCE for the first half of a two-part payment. */
-const LEDGER_CATS = ['fee', 'grant', 'donation', 'rent', 'event'];
+const LEDGER_CATS = ['fee', 'grant', 'donation', 'rent', 'event', 'story'];   // v3.32: story = rule effects (KASSA "Other")
 const WEALTH = { KEYS: ['rich', 'middle', 'poor'], SHARE: [0.2, 0.6, 0.2] };
 const FINANCE = { RENT: 100, RENT_LATE_BOARD: -3,
   FEES: { low: { fee: 5, pp: 0.10, rep: { parents: 2 } }, normal: { fee: 10 }, high: { fee: 15, mult: { poor: 0.6, middle: 0.9 }, rep: { parents: -3 } } },
@@ -3166,7 +3166,7 @@ const CLUE_SIGNALS = {
   screen: { role: 'Anchor',     attrs: ['Mark'],            stats: ['intercepts'],                                  min: 1, lots: 4 },
   finish: { role: 'Finisher',   attrs: ['Shoot'],           stats: ['onTarget'],                                    min: 1, lots: 3 },
 };
-const CLUES = { WRONG: 0.2, MAX_PER_KID: 8, PHRASES: 4, NEUTRAL: 3, FIT_TIE: 0.5, TIP: 3, SOURCES: { match: '\u26BD', training: '\u{1F3C3}', review: '\u2606', voice: '\u{1F5E3}', yard: '\u{1F3DF}', talk: '\u{1F4AC}', camp: '\u{1F3BD}' } };   // v3.31 'camp' (internal match, pencil)   // v3.25 'talk' (Have a word)   // v3.19 'review'; v3.20 'voice' (AFTER_GAME.EXE)
+const CLUES = { WRONG: 0.2, MAX_PER_KID: 8, PHRASES: 4, NEUTRAL: 3, FIT_TIE: 0.5, TIP: 3, SOURCES: { match: '\u26BD', training: '\u{1F3C3}', review: '\u2606', voice: '\u{1F5E3}', yard: '\u{1F3DF}', talk: '\u{1F4AC}', camp: '\u{1F3BD}', story: '\u270E' } };   // v3.31 'camp' (internal match, pencil)   // v3.25 'talk' (Have a word)   // v3.19 'review'; v3.20 'voice' (AFTER_GAME.EXE)
 const KEEPER_NOTE = { ROUGH: 4 };   // v3.18.1: goals let in from which the keeper's day reads as a rough one, whatever his saves
 /* v3.18: changing / removing a role that already played a match costs morale (0–100); first assignment and same-week fixes are free.
    v3.19 GROWTH: p.roles = [{ id, level, m }] (m = league matches he played with it since he got it), at most SLOTS, levels 1–LEVELS.
@@ -6303,6 +6303,23 @@ Object.assign(I18N.ru, {
   'dbg.sndD': 'Проверка звука: каждый звук интерфейса по имени (whistle / count — для мини-игр).',
   'dbg.sndNone': 'Проверка звука: в этом браузере нет Web Audio — звуков не будет.',
 });
+/* ---- v3.32 "Chronicle": story rules — the KASSA line for rule effects, the story clue source, "Season over" ---- */
+Object.assign(I18N.en, {
+  'kassa.row.story': 'Other',
+  'clue.src.story': 'A note',
+  'so.title': 'Season over', 'so.end': 'Your time at the academy is over.',
+  'so.end.fired': 'The Board has let you go. Someone else will take the training on Tuesday.',
+  'so.summary': 'Table: {pos}th place after {md} rounds · W {w} · D {d} · L {l} · kids left in the squad: {n}.',
+  'so.load': 'Load save', 'so.new': 'New game', 'so.noSave': 'No save from before this ending',
+});
+Object.assign(I18N.ru, {
+  'kassa.row.story': 'Прочее',
+  'clue.src.story': 'Заметка',
+  'so.title': 'Сезон окончен', 'so.end': 'Ваше время в академии закончилось.',
+  'so.end.fired': 'Совет отказался от ваших услуг. Во вторник тренировку проведёт кто-то другой.',
+  'so.summary': 'Таблица: {pos}-е место после {md} туров · В {w} · Н {d} · П {l} · детей в составе: {n}.',
+  'so.load': 'Загрузить сохранение', 'so.new': 'Новая игра', 'so.noSave': 'Нет сохранения до этой концовки',
+});
 class Lang {
   static KEY = 'yam_lang';
   constructor() {
@@ -7181,6 +7198,7 @@ class GameState {
     this.bonds = null; this.bondMeta = { known: {}, matches: {} }; this.draft.twins = {};   // v3.25 bonds (built at the end of the draft)
     this.newSeason(SEASON.FIRST_YEAR, true);   // v3.30: the first Saturday is the trial day (no friendly)
     this.coach = null; this.poster = null; this.tut = null;   // v3.30 (set by NEW_COACH.EXE / the map)
+    this.over = null;   // v3.32: a story rule ended the game ({ ending, rule, date, epilogue }) → "Season over"
     this.story = GameState.freshStory();   // v3.32 story rules runtime (05f-chronicle.js)
     this.phase = 'intro'; this.intro = { step: 'coach' };   // v3.30: the story first (see 05c-story.js)
     if (GameState.skipIntro()) this.skipToTrial();
@@ -8703,7 +8721,7 @@ class GameState {
   /* ---------- v3.17 "SILENCE": muted repeats (NEWS) ---------- */
   /** Show this diary line in the briefing / "While you were away"? No if the same news was shown < NEWS.COOLDOWN days ago. */
   newsFresh(e, date = this.calendar.date) {
-    if (newsMatch(e.key, NEWS.NEVER_MUTE)) return true;
+    if (e.imp || newsMatch(e.key, NEWS.NEVER_MUTE)) return true;   // v3.32: imp = a story rule's briefing note
     const seen = this.newsSeen?.[newsKey(e)];
     return !seen || isoDays(seen, date) >= NEWS.COOLDOWN;
   }
@@ -8747,7 +8765,7 @@ class GameState {
         budget: this.budget, rep: this.rep, duties: this.duties, captaincy: this.captaincy, today: this.today, week: this.week || null, away: this.away || null, worldEvent: this.worldEvent || null, worldLast: this.worldLast || null, worldSalt: this.worldSalt || null, ledger: this.ledger || {}, fees: this.fees || null, cohesion: this.cohesion ?? COH.START, stats: this.stats || {}, newsSeen: this.newsSeen || {}, excuseLog: this.excuseLog || [], fines: this.fines || [], gkByHand: this.gkByHand || null, expelled: this.expelled || [], bonds: this.bonds || null, bondMeta: this.bondMeta || null,
         coach: this.coach || null, tut: this.tut || null, poster: this.poster || null, intro: this.intro || null,   // v3.30
         camp: this.camp || null,   // v3.31
-        chron: this.chronicle, story: this.story || GameState.freshStory(),   // v3.32
+        chron: this.chronicle, story: this.story || GameState.freshStory(), over: this.over || null,   // v3.32
         pendingEvent: this.pendingEvent, eventLog: this.eventLog, eventQueue: this.eventQueue,
       }));
     } catch (e) { /* storage unavailable: play in memory */ }
@@ -8774,7 +8792,7 @@ class GameState {
         this.coach = d.coach && d.coach.first ? d.coach : null;
         this.tut = GameState.validTut(d.tut) || (d.phase === 'intro' ? null : GameState.legacyTut());   // a v3.29 draft save: no hints
         this.poster = d.poster && Array.isArray(d.poster.places) ? d.poster : null;
-        this.chronicle = d.chron; this.story = GameState.validStory(d.story); this.storyAdopt();   // v3.32 (lazy: missing → empty)
+        this.chronicle = d.chron; this.story = GameState.validStory(d.story); this.storyAdopt(); this.over = d.over?.ending ? d.over : null;   // v3.32 (lazy: missing → empty)
         this.save();
         return true;
       }
@@ -8855,7 +8873,7 @@ class GameState {
       this.intro = null;
       this.camp = d.camp && typeof d.camp === 'object' && Array.isArray(d.camp.games) && d.calendar?.start ? { news: [], cut: [], late: [], order: [], arrived: {}, gems: {}, ...d.camp } : null;   // v3.31 (in-season saves: none)
       this.campEnsure();   // v3.31.1: a v3.31 camp save gets campFrom + the newcomer plan (no keeper guarantee after the fact)
-      this.chronicle = d.chron; this.story = GameState.validStory(d.story); this.storyAdopt();   // v3.32 (old saves: empty chronicle, nothing fired)
+      this.chronicle = d.chron; this.story = GameState.validStory(d.story); this.storyAdopt(); this.over = d.over?.ending ? d.over : null;   // v3.32 (old saves: empty chronicle, nothing fired)
       this.save();
       return true;
     } catch (e) { return false; }
@@ -10563,6 +10581,18 @@ const STORY_SCHEMA = {
     { id: 'duffy', name: { en: 'Mrs Duffy', ru: 'миссис Даффи' } },
   ],
 };
+/* generated by tools/story-editor.html — do not edit by hand (v3.32).
+   STORY_RULES: the author's rules ("WHEN → IF → THEN"), STORY_TEXT: their lines, merged into I18N as sr.<id>.*.
+   The JSON between the markers is what the editor reads and writes. */
+const STORY_DATA = /*@story-data-begin*/{
+  "rules": [],
+  "text": {
+    "en": {},
+    "ru": {}
+  }
+}/*@story-data-end*/;
+const STORY_RULES = STORY_DATA.rules;
+const STORY_TEXT = STORY_DATA.text;
 /* =========================================================
    v3.32 "Chronicle" — the chronicle and the facts (GameState mixin). Spec: claude/spec-v3.32-hronika.md §2.3–2.4.
    state.chron = [{ d, t, ...data }] — compact entries written with the same names as the story signals (t: 'match.end',
@@ -10580,13 +10610,14 @@ const STORY_SCHEMA = {
    ========================================================= */
 GameState.onSignal = null;   // (state, type, ctx) — the rules runtime plugs in here
 GameState.TIME_SIGNALS = ['time.date', 'time.window', 'time.week', 'time.month'];
-GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {}, hurt: {}, day: null, monthPending: null });
+GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {}, hurt: {}, day: null, monthPending: null, today: null });
 /** Lazy migration: anything missing or broken → empty. */
 GameState.validStory = s => {
   const o = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, a = v => Array.isArray(v) ? v : [];
   if (!s || typeof s !== 'object') return GameState.freshStory();
   return { fired: o(s.fired), flags: o(s.flags), counts: o(s.counts), queue: a(s.queue), sched: a(s.sched), said: o(s.said),
-    hurt: o(s.hurt), day: typeof s.day === 'string' ? s.day : null, monthPending: typeof s.monthPending === 'string' ? s.monthPending : null };
+    hurt: o(s.hurt), day: typeof s.day === 'string' ? s.day : null, monthPending: typeof s.monthPending === 'string' ? s.monthPending : null,
+    today: s.today && typeof s.today.d === 'string' ? { d: s.today.d, scenes: +s.today.scenes || 0, notes: +s.today.notes || 0 } : null };
 };
 GameState.validChron = c => Array.isArray(c) ? c.filter(e => e && typeof e === 'object' && typeof e.t === 'string' && typeof e.d === 'string') : [];
 /** The fact getters by id (scope 'game'). Every STORY_SCHEMA.facts game id must have one (smoke check). */
@@ -13092,7 +13123,8 @@ class Modal {
     this.textEl = document.getElementById('modal-text');
     this.iconEl = document.getElementById('modal-ico');
     this.btnsEl = document.getElementById('modal-btns');
-    document.getElementById('modal-x').addEventListener('click', () => this.close());
+    this.xBtn = document.getElementById('modal-x');
+    this.xBtn.addEventListener('click', () => this.close());
     this.layer.addEventListener('mousedown', e => { if (e.target === this.layer) this.close(); });
     document.addEventListener('keydown', e => {
       if (!this.isOpen) return;
@@ -13106,8 +13138,9 @@ class Modal {
     }, true);
   }
   get isOpen() { return !this.layer.hidden; }
-  /** buttons: [{ label, primary, onClick }] */
-  show({ title, html, icon = 'info', buttons }) {
+  /** buttons: [{ label, primary, onClick }]; locked (v3.32) = only a button closes it (no ✕, Esc, click outside). */
+  show({ title, html, icon = 'info', buttons, locked = false }) {
+    this.locked = locked; this.xBtn.hidden = locked;
     buttons = buttons?.length ? buttons : [{ label: L.t('ui.ok'), primary: true }];
     this.titleEl.textContent = title;
     this.textEl.innerHTML = html;
@@ -13121,7 +13154,7 @@ class Modal {
       el.className = 'btn' + (b.primary ? ' go' : '');
       el.innerHTML = b.label;
       if (b.disabled) { el.disabled = true; if (b.title) el.title = b.title; }   // v3.31: a greyed option with its reason
-      el.addEventListener('click', () => { this.close(); b.onClick?.(); });
+      el.addEventListener('click', () => { this.close(true); b.onClick?.(); });
       this.btnsEl.appendChild(el);
       if (b.primary) primary = el;
     }
@@ -13129,9 +13162,9 @@ class Modal {
     this.layer.hidden = false;
     (primary && !primary.disabled ? primary : this.btnsEl.querySelector('button:not([disabled])') || this.btnsEl.firstChild).focus();
   }
-  close() {
-    if (!this.isOpen) return;
-    this.layer.hidden = true;
+  close(force = false) {
+    if (!this.isOpen || (this.locked && !force)) return;
+    this.layer.hidden = true; this.locked = false; this.xBtn.hidden = false;
     if (this.lastFocus && document.contains(this.lastFocus)) this.lastFocus.focus();
   }
 }
@@ -14597,13 +14630,15 @@ class EventEngine {
 
   /** After a NON-match day. Returns true when an event fired (the calendar must pause). */
   roll(date, { resume = true, cont = false } = {}) {   // v2.5: resume=false in the day loop; v3.13: cont = a [ CONTINUE ] run goes on afterwards
-    if (this.active) return false;
+    if (this.active || this.ui.storyRules?.playing) return false;
     let due = this.takeDue(date, false);
     if (due && this.offSeason(due.id, date)) due = null;   // v3.29: (an older queue entry) dropped
     if (due && this.find(due.id)?.silent) this.find(due.id).apply(this.state, date);   // v3.22: no dialogue (poolleak)
     else if (due && this.fire(due.id, date, { resume, cont, cast: due.cast })) return true;
+    if (this.ui.storyRules?.playDue(date, { resume, cont })) return true;   // v3.32: a story rule cutscene takes the evening
     if (!this.enabled) return false;
     const s = this.state;
+    if (StoryRules.sceneToday(s, date)) return false;   // v3.32: no random event on a story-scene day (scheduled ones above still fire)
     if (s.isOurTraining(date) && s.bonds) {   // v3.27: the clash roll and the bond events have their own cooldowns (CLASH.*), before the 6-day one
       const b = s.bondEventRoll(date, s.trainedOn?.(date) || []);
       if (b && this.fire(b.id, date, { resume, cont, cast: b.cast })) return true;
@@ -15150,7 +15185,8 @@ class MorningBriefing {
   /** "While you were away" lines still worth showing (muted repeats dropped), split into important / routine. */
   static awayLines(s, date = s.calendar.date) {
     const fresh = (s.away || []).filter(e => s.newsFresh(e, date));
-    return { imp: fresh.filter(e => newsMatch(e.key, NEWS.IMPORTANT)), rout: fresh.filter(e => !newsMatch(e.key, NEWS.IMPORTANT)) };
+    const imp = e => e.imp || newsMatch(e.key, NEWS.IMPORTANT);   // v3.32: a story note for the briefing is always important
+    return { imp: fresh.filter(imp), rout: fresh.filter(e => !imp(e)) };
   }
   /** Important lines (by day), then a collapsed Win98 tree "[+] Routine (N)". */
   static awayHTML(ui, a, max = 12) {
@@ -16159,9 +16195,11 @@ class Cutscene {
     }, true);
   }
   get isOpen() { return !this.view.hidden; }
+  /** id = a CUTSCENES row (text = I18N keys) or (v3.32) a scene object { frames: [{ img, pan, text: [ready lines] }] } from a story rule. */
   play(id, onDone) {
-    this.scene = CUTSCENES[id]; this.id = id; this.fi = 0; this.li = 0; this.onDone = onDone;
-    if (!this.scene) { onDone?.(); return; }
+    this.raw = typeof id === 'object' && !!id;
+    this.scene = this.raw ? id : CUTSCENES[id]; this.id = this.raw ? null : id; this.fi = 0; this.li = 0; this.onDone = onDone;
+    if (!this.scene || !this.scene.frames?.length) { onDone?.(); return; }
     this.view.hidden = false;
     this.frame();
   }
@@ -16180,7 +16218,8 @@ class Cutscene {
     const p = document.createElement('p');
     p.className = 'cs-line';
     this.box.appendChild(p);
-    this.typer.type(L.t(this.scene.frames[this.fi].text[this.li]), p);
+    const t = this.scene.frames[this.fi].text[this.li] ?? '';
+    this.typer.type(this.raw ? t : L.t(t), p);
   }
   /** Click / Space / Enter: finish the line first, then the next line, then the next frame. */
   next() {
@@ -16718,6 +16757,277 @@ class CampRegisterView {
   }
 }
 /* =========================================================
+   v3.32 "Chronicle" — the story rules runtime (spec claude/spec-v3.32-hronika.md §2.5–2.6, design §5–7).
+   A rule (STORY_RULES, data written by tools/story-editor.html):
+     { id, name, tags, trigger: { type, date?, from?, to?, scale?, rule? }, if: { all | any | not | f… }, repeat: { kind, days? },
+       prio, insert: { kind: 'cutscene', frames: [{ img, pan, text: [keys] }], epilogue? } | { kind: 'note', channel, text, kid? },
+       effects: [{ type, … }] }
+   Flow: GameState.signal → StoryRules.onSignal → rules with this trigger (index by type) → repeat → conditions → state.story.queue.
+   Notes are applied at once (STORY_RT.MAX_NOTES_DAY a day). Cutscenes (MAX_SCENES_DAY) are played by StoryPlayer from
+   EventEngine.roll() — the same slot as an event, so the day loop stops and no random event comes that day.
+   A queued rule waits STORY_RT.QUEUE_DAYS days; its conditions are checked again when it is played. No RNG anywhere.
+   ========================================================= */
+/* the rules' lines become I18N keys (sr.<id>.*) */
+for (const lang of Object.keys(STORY_TEXT)) if (I18N[lang]) Object.assign(I18N[lang], STORY_TEXT[lang]);
+
+const StoryRules = {
+  rules: STORY_RULES,
+  _index: null,
+  /** Tests / DEBUG: run with another rule list (null = the shipped STORY_RULES). */
+  use(rules) { this.rules = rules || STORY_RULES; this._index = null; },
+  rule(id) { return this.rules.find(r => r.id === id) || null; },
+  /** Rules by trigger type (time.window rules are checked on time.date). */
+  byType(type) {
+    if (!this._index) {
+      this._index = {};
+      for (const r of this.rules) { const t = r.trigger?.type === 'time.window' ? 'time.date' : r.trigger?.type; if (t) (this._index[t] ||= []).push(r); }
+    }
+    return this._index[type] || [];
+  },
+  st(s) {
+    const st = s.story || (s.story = GameState.freshStory());
+    const d = s.calendar?.date || '';
+    if (!st.today || st.today.d !== d) st.today = { d, scenes: 0, notes: 0 };
+    return st;
+  },
+  kindOf(r) { return r?.insert?.kind === 'cutscene' ? 'scene' : 'note'; },
+
+  /* ---------- signal → queue ---------- */
+  onSignal(s, type, ctx = {}) {
+    if (!this.rules.length) return;
+    const date = s.calendar?.date;
+    if (!date) return;
+    this.st(s);
+    if (type === 'time.date') this.morning(s, ctx.date || date);
+    for (const r of this.byType(type)) this.consider(s, r, type, ctx, date);
+    this.flushNotes(s);
+  },
+  /** A new date: stale queue entries drop, scheduled rules come due (rule.scheduled, only the targeted rule). */
+  morning(s, date) {
+    const st = this.st(s);
+    st.queue = st.queue.filter(q => isoDays(q.due, date) <= STORY_RT.QUEUE_DAYS);
+    const due = st.sched.filter(e => e.at <= date);
+    if (!due.length) return;
+    st.sched = st.sched.filter(e => e.at > date);
+    for (const e of due) { const r = this.rule(e.id); if (r) this.consider(s, r, 'rule.scheduled', { ...(e.ctx || {}), from: e.from }, date, true); }
+  },
+  /** Does the trigger fit (dates, windows, scale, rule)? Returns { ok, fallback }. */
+  triggerFits(r, type, ctx, date, targeted) {
+    const t = r.trigger || {};
+    if (t.type === 'rule.scheduled') return { ok: targeted };
+    if (targeted) return { ok: false };
+    const md = d => d.length > 5 ? d.slice(5) : d;   // 'MM-DD' = every year, 'YYYY-MM-DD' = that day only
+    const on = (d, x) => !!x && (x.length > 5 ? d === x : md(d) === x);
+    if (t.type === 'time.date') return { ok: on(ctx.date || date, t.date) };
+    if (t.type === 'time.window') {
+      const d = ctx.date || date, from = t.from, to = t.to;
+      if (!from || !to) return { ok: false };
+      const full = from.length > 5;
+      const k = full ? d : md(d), a = full ? from : md(from), b = full ? to : md(to);
+      const inside = a <= b ? k >= a && k <= b : k >= a || k <= b;   // a window over New Year
+      return { ok: inside, fallback: inside && k === b };
+    }
+    if (t.type === 'rep.change' && t.scale && t.scale !== ctx.scale) return { ok: false };
+    if (t.type === 'rule.done' && (ctx.rule === r.id || (t.rule && t.rule !== ctx.rule))) return { ok: false };
+    return { ok: t.type === type };
+  },
+  /** Repeat: once per game / per season / not more often than every N days / always. */
+  repeatOk(s, r, date) {
+    const fired = s.story.fired[r.id] || [], last = fired[fired.length - 1], k = r.repeat?.kind || 'once';
+    if (k === 'always') return true;
+    if (k === 'season') { const from = s.seasonStartDate?.() || `${s.season}-07-01`; return !fired.some(d => d >= from); }
+    if (k === 'days') return !last || isoDays(last, date) >= Math.max(1, r.repeat.days || 1);
+    return !fired.length;
+  },
+  consider(s, r, type, ctx, date, targeted = false) {
+    const st = s.story;
+    const fit = this.triggerFits(r, type, ctx, date, targeted);
+    if (!fit.ok || st.queue.some(q => q.id === r.id) || !this.repeatOk(s, r, date)) return false;
+    if (type === 'rule.done' && (st.fired[r.id] || []).includes(date)) return false;   // a chain never loops back the same day
+    const c = { ...ctx };
+    if (fit.fallback) c.fallback = true;
+    if (!fit.fallback && !this.test(s, r.if, c)) return false;   // (a window keeps trying every morning; its last day is the fallback)
+    st.queue.push({ id: r.id, ctx: c, due: date, prio: r.prio ?? 50, kind: this.kindOf(r), fb: !!fit.fallback });
+    return true;
+  },
+
+  /* ---------- conditions (data): { all: [] } · { any: [] } · { not: node } · { f, op, v, of } ---------- */
+  test(s, node, ctx) {
+    if (!node) return true;
+    if (Array.isArray(node)) return node.every(n => this.test(s, n, ctx));
+    if (node.all) return node.all.every(n => this.test(s, n, ctx));
+    if (node.any) return !node.any.length || node.any.some(n => this.test(s, n, ctx));
+    if (node.not) return !this.test(s, node.not, ctx);
+    if (node.f) return this.leaf(s, node, ctx);
+    return true;
+  },
+  /** '$kid' → the trigger's kid id; ['$a', '$b'] → a pair. */
+  slot(x, ctx) { return Array.isArray(x) ? x.map(y => this.slot(y, ctx)) : typeof x === 'string' && x[0] === '$' ? ctx[x.slice(1)] : x; },
+  value(s, f, of, ctx) {
+    if (f[0] === '$') return ctx[f.slice(1)];
+    return s.fact(f, of == null ? null : this.slot(of, ctx));
+  },
+  leaf(s, n, ctx) {
+    const a = this.value(s, n.f, n.of, ctx), v = this.slot(n.v, ctx), op = n.op || 'exists';
+    switch (op) {
+      case '=': case '==': return a === v || (a != null && v != null && String(a) === String(v));
+      case '!=': case '≠': return !(a === v || (a != null && v != null && String(a) === String(v)));
+      case '<': return a != null && a < v;
+      case '<=': case '≤': return a != null && a <= v;
+      case '>': return a != null && a > v;
+      case '>=': case '≥': return a != null && a >= v;
+      case 'exists': case 'is': return !!a;
+      case 'not-exists': case 'not': return !a;
+      case 'in': return [].concat(v ?? []).some(x => x === a || String(x) === String(a));
+      default: return false;
+    }
+  },
+
+  /* ---------- playing ---------- */
+  sorted(st, kind) { return st.queue.filter(q => q.kind === kind).sort((a, b) => b.prio - a.prio || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)); },
+  /** Still valid when its turn comes? (a fallback / a deleted rule …) */
+  stillOk(s, q) { const r = this.rule(q.id); return !!r && (q.fb || this.test(s, r.if, q.ctx)); },
+  flushNotes(s) {
+    const st = this.st(s);
+    for (const q of this.sorted(st, 'note')) {
+      if (st.today.notes >= STORY_RT.MAX_NOTES_DAY) break;
+      if (!this.stillOk(s, q)) { this.drop(st, q); continue; }
+      this.mark(s, q);
+      this.note(s, this.rule(q.id), q.ctx);
+      this.finish(s, q, { scene: false });
+    }
+  },
+  /** The first due cutscene today (null = none / today's limit reached). Entries whose conditions broke are dropped. */
+  nextScene(s) {
+    const st = this.st(s);
+    if (st.today.scenes >= STORY_RT.MAX_SCENES_DAY) return null;
+    for (const q of this.sorted(st, 'scene')) { if (this.stillOk(s, q)) return q; this.drop(st, q); }
+    return null;
+  },
+  sceneToday(s, date = s.calendar?.date) { const t = s.story?.today; return !!t && t.d === date && t.scenes > 0; },
+  drop(st, q) { st.queue = st.queue.filter(x => x !== q); },
+  /** Bookkeeping before the insert is shown: out of the queue, fired today, the day's counter. */
+  mark(s, q) {
+    const st = this.st(s), date = s.calendar.date;
+    this.drop(st, q);
+    (st.fired[q.id] ||= []).push(date);
+    if (st.fired[q.id].length > 50) st.fired[q.id].splice(0, st.fired[q.id].length - 50);
+    if (q.kind === 'scene') st.today.scenes++; else st.today.notes++;
+  },
+  /** After the insert: effects, then rule.done. Returns the gameOver ending id (cutscenes only) or null. */
+  finish(s, q, { scene }) {
+    const r = this.rule(q.id);
+    const ending = r ? this.effects(s, r, q.ctx, { scene }) : null;
+    s.signal('rule.done', { rule: q.id, choice: null });
+    return ending;
+  },
+
+  /* ---------- notes ---------- */
+  /** Text substitutions for a rule's lines (the diary resolves { pid } / { team } itself). */
+  vars(s, ctx) {
+    const v = {};
+    for (const [k, x] of Object.entries(ctx || {})) if (x == null || typeof x !== 'object') v[k] = x;
+    for (const k of ['kid', 'a', 'b', 'motm', 'prev']) if (ctx?.[k] && s.player(ctx[k])) v[k] = { pid: ctx[k] };
+    if (ctx?.opp != null) { const t = s.league?.team?.(ctx.opp); v.opp = { team: t?.name || String(ctx.opp) }; }
+    if (ctx?.gf != null) v.score = `${ctx.gf}:${ctx.ga}`;
+    v.coach = s.coach?.last || '';
+    return v;
+  },
+  note(s, r, ctx) {
+    const n = r.insert || {}, date = s.calendar.date, key = n.text || `sr.${r.id}.note`, vars = this.vars(s, ctx);
+    const kid = n.kid ? s.player(this.slot(n.kid, ctx)) : null;
+    if (n.channel === 'notebook' && kid) { s.addClue(kid, { date, source: 'story', ref: r.id, signal: null, textKey: key }); return; }
+    s.addDiary({ date, key, vars, cls: 'ev', ...(n.channel === 'brief' ? { imp: true } : {}) });
+  },
+
+  /* ---------- effects v1 (limits from STORY_SCHEMA.effects) ---------- */
+  limit(id) { return STORY_SCHEMA.effects.find(e => e.id === id)?.limit || {}; },
+  effects(s, r, ctx, { scene }) {
+    const st = s.story, date = s.calendar.date;
+    let ending = null;
+    const cap = (x, m) => clamp(Math.round(Number(x) || 0), -m, m);
+    for (const e of r.effects || []) {
+      try {
+        if (e.type === 'flag') { if (e.on === false) delete st.flags[e.name]; else st.flags[e.name] = true; }
+        else if (e.type === 'count') st.counts[e.name] = (Number(st.counts[e.name]) || 0) + (Math.round(Number(e.by)) || 0);
+        else if (e.type === 'morale') {
+          const L = this.limit('morale');
+          if (e.who === 'all') { const d = cap(e.by, L.all); for (const p of s.squad) p.dyn.morale = clamp(p.dyn.morale + d, 0, 100); }
+          else { const p = s.player(this.slot(e.who || '$kid', ctx)); if (p) p.dyn.morale = clamp(p.dyn.morale + cap(e.by, L.kid), 0, 100); }
+        }
+        else if (e.type === 'bond') { const a = this.slot(e.a, ctx), b = this.slot(e.b, ctx); if (s.player(a) && s.player(b)) s.addBond(a, b, cap(e.by, this.limit('bond').abs)); }
+        else if (e.type === 'rep') s.addRep(e.scale, cap(e.by, this.limit('rep').abs));
+        else if (e.type === 'money') { const d = cap(e.by, this.limit('money').abs); if (d) s.addMoney(d, 'story', true, date); }
+        else if (e.type === 'schedule') { if (e.rule) st.sched.push({ id: e.rule, at: isoAdd(date, Math.max(this.limit('schedule').min || 1, Math.round(e.days) || 1)), ctx: { ...ctx }, from: r.id }); }
+        else if (e.type === 'gameOver') { if (scene) ending = e.ending || 'end'; }
+      } catch (err) { console.warn('story effect', r.id, e, err); }
+    }
+    return ending;
+  },
+};
+GameState.onSignal = (s, type, ctx) => { try { StoryRules.onSignal(s, type, ctx); } catch (e) { console.warn('story rules', type, e); } };
+
+/* ---------- UI: rule cutscenes + the end of the game ---------- */
+class StoryPlayer {
+  constructor(ui) { this.ui = ui; this.playing = false; setTimeout(() => this.checkOver(), 0); }
+  get s() { return this.ui.state; }
+  static slotKey() { return GameState.KEY + ':' + STORY_RT.SAVE_SLOT; }
+  /** From EventEngine.roll(): the first due rule cutscene. true = it plays (the day loop stops; it goes on by itself afterwards). */
+  playDue(date, { resume = true, cont = false } = {}) {
+    if (this.playing || this.s.over) return false;
+    const q = StoryRules.nextScene(this.s);
+    if (!q) return false;
+    this.play(q, () => {
+      if (resume && this.s.phase === 'calendar') this.ui.runCalendar();
+      else this.ui.morning({ cont });
+    });
+    return true;
+  }
+  /** Plays one queued cutscene now (also DEBUG "Fire now"). */
+  play(q, after = () => this.ui.renderAll()) {
+    const s = this.s, r = StoryRules.rule(q.id);
+    if (!r) return false;
+    const ends = (r.effects || []).some(e => e.type === 'gameOver');
+    StoryRules.mark(s, q);
+    s.save();
+    if (ends) { try { localStorage.setItem(StoryPlayer.slotKey(), localStorage.getItem(GameState.KEY)); } catch (e) {} }   // the save before the end (this rule already played)
+    const vars = Object.fromEntries(Object.entries(StoryRules.vars(s, q.ctx)).map(([k, v]) => [k, v && typeof v === 'object' ? this.ui.v(v) : v]));
+    const scene = { frames: (r.insert.frames || []).map(f => ({ img: f.img, pan: f.pan || 'in', text: (f.text || []).map(t => L.t(t, vars)) })) };
+    this.playing = true;
+    this.ui.story.cutscene.play(scene, () => {
+      this.playing = false;
+      const ending = StoryRules.finish(s, q, { scene: true });
+      if (ending) { s.over = { ending, rule: r.id, date: s.calendar.date, epilogue: r.insert.epilogue || null }; s.save(); this.checkOver(); return; }
+      s.save();
+      after();
+    });
+    return true;
+  }
+  /** "Season over": shown while state.over is set (also after a reload) — no ✕, no Esc. */
+  checkOver() {
+    const s = this.s, o = s?.over;
+    if (!o) return;
+    const f = s.leagueForm(), w = f.res.filter(r => r === 'W').length, d = f.res.filter(r => r === 'D').length, l = f.res.length - w - d;
+    let has = false; try { has = !!localStorage.getItem(StoryPlayer.slotKey()); } catch (e) {}
+    const epi = o.epilogue ? L.t(o.epilogue) : L.t('so.end.' + o.ending) !== 'so.end.' + o.ending ? L.t('so.end.' + o.ending) : L.t('so.end');
+    const html = `<p class="so-epi">${esc(epi)}</p><p class="so-sum">${esc(L.t('so.summary', { pos: s.league.position(0), md: f.md, w, d, l, n: s.squad.length }))}</p>`;
+    this.ui.modal.show({ title: L.t('so.title'), html, icon: 'warn', locked: true, buttons: [
+      { label: L.t('so.load'), primary: has, disabled: !has, title: L.t('so.noSave'), onClick: () => this.loadSlot() },
+      { label: L.t('so.new'), primary: !has, onClick: () => this.newGame() },
+    ] });
+  }
+  loadSlot() {
+    try { const v = localStorage.getItem(StoryPlayer.slotKey()); if (!v) return; localStorage.setItem(GameState.KEY, v); } catch (e) { return; }
+    this.s.over = null;
+    location.reload();
+  }
+  newGame() {
+    try { localStorage.removeItem(StoryPlayer.slotKey()); } catch (e) {}
+    this.s.over = null;
+    this.ui.resetGame();
+  }
+}
+/* =========================================================
    UI CONTROLLER
    ========================================================= */
 class UIController {
@@ -16757,6 +17067,7 @@ class UIController {
     this.afterView = new AfterGameView(this);    // v3.20: AFTER_GAME.EXE (remarks after a loss, praise / listen after a draw)
     this.tutorial = new Tutorial(this);          // v3.30: margin notes (TUTORIAL_HINTS)
     this.story = new StoryFlow(this);            // v3.30: NEW_COACH.EXE → intro → father's notebook → district map → wait
+    this.storyRules = new StoryPlayer(this);     // v3.32: story rule cutscenes + "Season over"
     this.arrival = new ArrivalView(this);        // v3.31 camp: the trial-day desk
     this.campMatch = new CampMatchView(this);    // v3.31: BIBS_VS_SHIRTS.EXE (split, swaps, pencil, half-time)
     this.campResults = new CampResultsView(this);   // v3.31: the internal match counters
@@ -17013,10 +17324,7 @@ class UIController {
     this.$('btn-reset').addEventListener('click', () => {
       this.toggleStart(false);
       if (this.live || this.cal.running) { this.alert(L.t('dlg.finishFirst'), L.t('dlg.academy')); return; }
-      this.state.reset(); this.cal.attach(this.state.calendar);
-      this.engine = null; this.selected = null; this.tableMd = null;
-      this.prepareMatch(); this.renderAll(); this.show('dash');
-      if (this.state.noSquad) { this.story.resume(); return; }   // v3.1: back to the Yard Match (v3.30: to the story)
+      this.resetGame();
     });
     /* v2.7: ONE Escape manager. Window capture runs before every other key handler: Esc closes only the
        top-most open layer (highest computed z-index, later in the DOM on a tie) and stops there, so a profile
@@ -17762,6 +18070,14 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     for (const k of pol ? POLICY.DAYS[pol] : WEEK.DEFAULT_DAYS) s.setWeekPlan(k, WEEK.DEFAULT_REGIME);
     if (pol) this.noteChoice('plan', 0, [{}], null, pol === 'first');   // the week is confirmed as it stands
     s.confirmWeek();
+  }
+  /** A new academy from scratch (Start menu → New game; v3.32: also "Season over" → New game). */
+  resetGame() {
+    this.cal.stop();
+    this.state.reset(); this.cal.attach(this.state.calendar);
+    this.engine = null; this.selected = null; this.tableMd = null;
+    this.prepareMatch(); this.renderAll(); this.show('dash');
+    if (this.state.noSquad) this.story.resume();   // v3.1: back to the Yard Match (v3.30: to the story)
   }
   /** v2.6: after a coach-initiated dialogue (office / roll call) the same day simply goes on. */
   afterManualEvent() { this.renderAll(); this.profile.tick(); if (this.locker?.isOpen) this.locker.maybeRequest(500); }   // v3.6: the next locker request waits its turn

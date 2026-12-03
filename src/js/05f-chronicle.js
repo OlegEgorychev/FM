@@ -15,13 +15,14 @@
    ========================================================= */
 GameState.onSignal = null;   // (state, type, ctx) — the rules runtime plugs in here
 GameState.TIME_SIGNALS = ['time.date', 'time.window', 'time.week', 'time.month'];
-GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {}, hurt: {}, day: null, monthPending: null });
+GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {}, hurt: {}, day: null, monthPending: null, today: null });
 /** Lazy migration: anything missing or broken → empty. */
 GameState.validStory = s => {
   const o = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, a = v => Array.isArray(v) ? v : [];
   if (!s || typeof s !== 'object') return GameState.freshStory();
   return { fired: o(s.fired), flags: o(s.flags), counts: o(s.counts), queue: a(s.queue), sched: a(s.sched), said: o(s.said),
-    hurt: o(s.hurt), day: typeof s.day === 'string' ? s.day : null, monthPending: typeof s.monthPending === 'string' ? s.monthPending : null };
+    hurt: o(s.hurt), day: typeof s.day === 'string' ? s.day : null, monthPending: typeof s.monthPending === 'string' ? s.monthPending : null,
+    today: s.today && typeof s.today.d === 'string' ? { d: s.today.d, scenes: +s.today.scenes || 0, notes: +s.today.notes || 0 } : null };
 };
 GameState.validChron = c => Array.isArray(c) ? c.filter(e => e && typeof e === 'object' && typeof e.t === 'string' && typeof e.d === 'string') : [];
 /** The fact getters by id (scope 'game'). Every STORY_SCHEMA.facts game id must have one (smoke check). */

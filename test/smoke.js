@@ -2063,7 +2063,8 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       const k = sq.find(p => p.available) || sq[0];
       const raw = JSON.parse(JSON.stringify(k)); delete raw.captainTrait;
       const keep = new Player({ ...raw, captainTrait: 'leader', tags: [] }); delete raw.leadership;   // v3.8: leadership wins over a stored trait
-      out.migrate = new Player({ ...raw, tags: [] }).captainTrait === k.captainTrait && new Player({ ...raw, captainTrait: 'boss', tags: [] }).captainTrait === k.captainTrait
+      const seededT = leadershipTrait(Player.rollLeadership(k.id, k.name, Player.rollCaptainTrait(k.id, k.name, new Player({ ...raw, tags: [] }).psych)));   // v3.32: the seed from his CURRENT psych (it grows in play — comparing with k.captainTrait was a flake)
+      out.migrate = new Player({ ...raw, tags: [] }).captainTrait === seededT && new Player({ ...raw, captainTrait: 'boss', tags: [] }).captainTrait === seededT
         && keep.captainTrait === k.captainTrait && T.includes(k.captainTrait) && JSON.parse(localStorage.getItem('yam_save_v1') || '{}').squad?.every(p => T.includes(p.captainTrait));
       out.world = [...sq, ...(s.globalPlayers || []), ...s.league.teams.filter(t => !t.user).flatMap(t => s.league.roster(t, new Set()))].every(p => T.includes(p.captainTrait));
       out.det = Player.rollCaptainTrait('id7', 'Tommy Smith', k.psych) === Player.rollCaptainTrait('id7', 'Tommy Smith', k.psych);
@@ -5090,6 +5091,131 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       check('v3.32 signals in a Quick Sim season: match.end for every league match (ctx opp / gf / ga / res / margin / md / venue / scorers / motm / friendly), kid.injury ↔ kid.return pairs (daysOut), rep.change only on real changes, time.date / week / month once per day (not chronicled), money.kassa, kid.bench at STORY_RT.BENCH_STREAK; every entry a catalog trigger, dated, in order; < 60 KB; a throwing hook is harmless; no RNG',
         Object.entries(sg).every(([k, v]) => k === 'stats' || v === true), JSON.stringify(sg));
     }
+    // v3.32 part 4 — the rules runtime: synthetic rules on a live season (own tab)
+    {
+      const rp = await browser.newPage({ viewport: { width: 1440, height: 860 } });
+      rp.on('pageerror', e => errors.push('v3.32 rules: ' + e.message));
+      await rp.goto(FILE); await rp.evaluate(() => localStorage.clear()); await rp.reload(); await rp.waitForFunction(() => window.YAM && window.YAM.ui);
+      await rp.evaluate(() => { const s = YAM.game, ui = YAM.ui; ui.modal.close();
+        if (s.phase === 'arrival') { ui.arrival.close(); s.finishArrival(); ui.cal.attach(s.calendar); ui.modal.close();
+          const reg = s.campRegister.bind(s);
+          s.campRegister = ids => { const ok = reg(ids); if (ok) { const free = [...s.squad];
+            s.lineup = s.slots().map(sl => { const i = free.findIndex(p => NATURAL_LINE[p.archetype] === sl.line); return free.splice(i < 0 ? 0 : i, 1)[0]; }).map(p => p.id);
+            s.save(); ui.prepareMatch(); } return ok; }; } });
+      const rstep = async () => { await rp.evaluate(() => YAM.ui.autoSim({ policy: 'reference' }));
+        await rp.waitForFunction(() => { const s = YAM.game, ui = YAM.ui; return ui.storyRules.playing || (!ui.cal.running && !ui.events.view.autoT && (s.phase !== 'calendar' || !s.pendingEvent)); }, null, { timeout: 60000, polling: 20 }); };
+      for (let g = 0; g < 400; g++) { if (await rp.evaluate(() => YAM.game.league.playedMatchdays() >= 2 && YAM.game.phase === 'calendar')) break; await rstep(); }
+      // units: repeat, conditions, windows, notes, the random-event silence, speed
+      const ru = await rp.evaluate(() => {
+        const s = YAM.game, R = StoryRules, d = s.calendar.date, out = {}, kid = s.squad[0];
+        Object.assign(I18N.en, { 'sr.u.n': 'Note {kid} {score}' }); Object.assign(I18N.ru, { 'sr.u.n': 'Заметка {kid} {score}' });
+        const keep = JSON.stringify(s.story);
+        const rule = (id, extra) => ({ id, trigger: { type: 'kid.join' }, insert: { kind: 'note', channel: 'diary', text: 'sr.u.n' }, ...extra });
+        // repeat
+        R.use([]); s.story.fired = { a: [isoAdd(d, -5)], b: [isoAdd(d, -5)], c: [isoAdd(d, -400)] };
+        out.repeat = !R.repeatOk(s, rule('a', { repeat: { kind: 'once' } }), d) && R.repeatOk(s, rule('z', { repeat: { kind: 'once' } }), d)
+          && !R.repeatOk(s, rule('b', { repeat: { kind: 'days', days: 7 } }), d) && R.repeatOk(s, rule('b', { repeat: { kind: 'days', days: 5 } }), d)
+          && R.repeatOk(s, rule('c', { repeat: { kind: 'season' } }), d) && !R.repeatOk(s, rule('a', { repeat: { kind: 'season' } }), d)
+          && R.repeatOk(s, rule('a', { repeat: { kind: 'always' } }), d);
+        // conditions: ops, groups, kid facts via $kid, context facts
+        s.story.flags = { f1: true }; s.story.counts = { c: 3 };
+        const ctx = { kid: kid.id, res: 'L', margin: -2 }, T = n => R.test(s, n, ctx);
+        out.ops = T({ f: 'flag.f1' }) && !T({ f: 'flag.f2' }) && T({ f: 'flag.f2', op: 'not-exists' }) && T({ f: 'count.c', op: '>=', v: 3 }) && !T({ f: 'count.c', op: '<', v: 3 })
+          && T({ f: '$res', op: '=', v: 'L' }) && T({ f: '$res', op: 'in', v: ['D', 'L'] }) && !T({ f: '$res', op: 'in', v: ['W'] }) && T({ f: '$margin', op: '<=', v: -2 })
+          && T({ f: 'kid.morale', of: '$kid', op: '=', v: kid.dyn.morale }) && T({ f: 'rep.board', op: '!=', v: -1 }) && !T({ f: 'nope', op: '>', v: 0 })
+          && T({ all: [{ f: 'flag.f1' }, { any: [{ f: 'flag.f2' }, { f: 'count.c', op: '=', v: 3 }] }, { not: { f: 'flag.f2' } }] }) && !T({ any: [{ f: 'flag.f2' }] }) && T({ all: [] });
+        // windows (MM-DD, over New Year, fallback on the last day) and dates
+        const w = (from, to, at) => R.triggerFits({ trigger: { type: 'time.window', from, to } }, 'time.date', { date: at }, at, false);
+        out.window = w('12-20', '01-10', '2005-01-03').ok && !w('12-20', '01-10', '2004-11-03').ok && w('12-20', '01-10', '2005-01-10').fallback && !w('12-20', '01-10', '2004-12-21').fallback
+          && R.triggerFits({ trigger: { type: 'time.date', date: '12-31' } }, 'time.date', { date: '2004-12-31' }, '2004-12-31').ok
+          && !R.triggerFits({ trigger: { type: 'time.date', date: '2005-12-31' } }, 'time.date', { date: '2004-12-31' }, '2004-12-31').ok
+          && !R.triggerFits({ trigger: { type: 'rep.change', scale: 'board' } }, 'rep.change', { scale: 'squad' }, d).ok
+          && !R.triggerFits({ id: 'me', trigger: { type: 'rule.done' } }, 'rule.done', { rule: 'me' }, d).ok;
+        // notes: brief (important line), notebook clue, at most MAX_NOTES_DAY a day, conditions re-checked in the queue
+        s.story.fired = {}; s.story.queue = []; s.story.today = null;
+        R.use([rule('n1', { prio: 90, repeat: { kind: 'always' }, insert: { kind: 'note', channel: 'brief', text: 'sr.u.n' } }),
+          rule('n2', { prio: 80, repeat: { kind: 'always' }, insert: { kind: 'note', channel: 'notebook', text: 'sr.u.n', kid: '$kid' } }),
+          rule('n3', { prio: 70, repeat: { kind: 'always' } }), rule('n4', { if: { all: [{ f: 'flag.f1' }] }, prio: 60, repeat: { kind: 'always' } })]);
+        const cl = (kid.clues || []).length;
+        s.signal('kid.join', { kid: kid.id });
+        const br = [...s.diary].reverse().find(e => e.key === 'sr.u.n' && e.date === d);   // (the diary keeps 80 lines: slice by index is empty)
+        out.notes = !!br && br.imp === true && MorningBriefing.awayLines({ ...s, away: [br], newsFresh: e => true }).imp.length === 1
+          && (kid.clues || []).length === cl + 1 && kid.clues.at(-1).source === 'story' && s.story.today.notes === 2
+          && s.story.queue.map(q => q.id).sort().join() === 'n3,n4' && YAM.ui.entryText({ ...br, r: 0 }).includes(L.name(kid.surname));
+        s.story.flags = {}; s.story.today.d = 'x'; R.flushNotes(s);   // a new day: n4's condition broke → dropped; n3 plays
+        out.recheck = !s.story.queue.length && (s.story.fired.n3 || []).length === 1 && !s.story.fired.n4;
+        // effect limits (STORY_SCHEMA): morale all ±10 / kid ±20, rep ±15, bond ±20; gameOver only in a cutscene
+        { const m = s.squad.map(p => p.dyn.morale), k2 = s.squad[1], bv = s.bondV(kid.id, k2.id), rb = s.rep.board;
+          s.squad.forEach(p => { p.dyn.morale = 50; });
+          const end1 = R.effects(s, { id: 'e', effects: [{ type: 'morale', who: 'all', by: 50 }, { type: 'morale', who: '$kid', by: -99 }, { type: 'bond', a: '$kid', b: k2.id, by: 99 },
+            { type: 'rep', scale: 'board', by: 99 }, { type: 'gameOver', ending: 'x' }] }, { kid: kid.id }, { scene: false });
+          out.caps = end1 === null && kid.dyn.morale === 40 && s.squad[2].dyn.morale === 60 && s.rep.board === Math.min(100, rb + 15) && s.bondV(kid.id, k2.id) - bv <= 20
+            && R.effects(s, { id: 'e', effects: [{ type: 'gameOver', ending: 'x' }] }, {}, { scene: true }) === 'x';
+          s.squad.forEach((p, i) => { p.dyn.morale = m[i]; }); s.rep.board = rb; }
+        // the random-event silence on a story-scene day (scheduled events still fire)
+        const E = YAM.ui.events, ev = NARRATIVE_EVENTS.find(e => (e.when || 'day') === 'day'), tr = ev.trigger, fired = [], fire = E.fire.bind(E), en = E.enabled, logLen = s.eventLog.length;
+        ev.trigger = () => true; E.enabled = true; E.fire = id => { fired.push(id); return true; };
+        const stash = s.eventLog; s.eventLog = [];
+        s.story.today = { d, scenes: 1, notes: 0 }; R.use([]);
+        const quiet = E.roll(d, { resume: false });
+        s.story.today = { d, scenes: 0, notes: 0 };
+        const loud = E.roll(d, { resume: false });
+        ev.trigger = tr; E.enabled = en; E.fire = fire; s.eventLog = stash;
+        out.silence = quiet === false && loud === true && fired.length === 1 && s.eventLog.length === logLen;
+        // speed: 200 synthetic rules on one trigger, 3 conditions each → ≤ 2 ms a signal
+        R.use(Array.from({ length: 200 }, (_, i) => ({ id: 'p' + i, trigger: { type: 'rep.change' }, repeat: { kind: 'always' },
+          if: { all: [{ f: 'rep.board', op: '>', v: 200 }, { f: 'squad.avgMorale', op: '>=', v: 0 }, { not: { f: 'flag.zz' } }] }, insert: { kind: 'note', channel: 'diary' } })));
+        const t0 = performance.now(); for (let i = 0; i < 200; i++) s.signal('rep.change', { scale: 'board', from: 1, to: 2 }); const ms = (performance.now() - t0) / 200;
+        out.speed = ms <= 2; out.ms = +ms.toFixed(3);
+        R.use(null); s.story = GameState.validStory(JSON.parse(keep)); s.chronicle = s.chronicle.filter(e => !(e.t === 'kid.join' && e.d === d) && !(e.t === 'rep.change' && e.from === 1 && e.to === 2) && e.t !== 'rule.done');
+        s.save();
+        return out;
+      });
+      check('v3.32 rules runtime (units): effect limits (morale 10 / 20, rep 15, bond 20, gameOver cutscene-only); repeat once / season / every N days / always; conditions as data (= ≠ < ≤ > ≥, exists / not, in, all / any / not, kid facts via $kid, $ctx); windows (MM-DD, over New Year, fallback on the last day), dates, scale / self filters; notes: brief = important line, notebook clue, ≤ 2 a day, conditions re-checked; no random event on a story-scene day; ≤ 2 ms a signal with 200 rules',
+        Object.entries(ru).every(([k, v]) => k === 'ms' || v === true), JSON.stringify(ru));
+      // a live run: two cutscenes on one day → the second waits a day; effects capped; schedule → rule.scheduled → gameOver → "Season over" → Load save
+      const rl0 = await rp.evaluate(() => { const s = YAM.game, d1 = isoAdd(s.calendar.date, 1);
+        window.__t = { money0: s.budget, board0: s.rep.board, story0: Object.values(s.ledger || {}).reduce((a, m) => a + (m.story || 0), 0) };
+        Object.assign(I18N.en, { 'sr.t.a1': 'Scene A {coach}', 'sr.t.b1': 'Scene B', 'sr.t.end': 'The end' }); Object.assign(I18N.ru, { 'sr.t.a1': 'Сцена A {coach}', 'sr.t.b1': 'Сцена B', 'sr.t.end': 'Конец' });
+        window.__rules = [
+          { id: 'scene_a', trigger: { type: 'time.date', date: d1.slice(5) }, prio: 80, insert: { kind: 'cutscene', frames: [{ img: 'assets/office.webp', pan: 'in', text: ['sr.t.a1'] }] },
+            effects: [{ type: 'flag', name: 'x' }, { type: 'money', by: 900 }, { type: 'rep', scale: 'board', by: -100 }, { type: 'morale', who: 'all', by: 50 }, { type: 'schedule', rule: 'ender', days: 3 }] },
+          { id: 'scene_b', trigger: { type: 'time.date', date: d1 }, prio: 10, insert: { kind: 'cutscene', frames: [{ img: 'assets/pitch.webp', text: ['sr.t.b1'] }] } },
+          { id: 'ender', trigger: { type: 'rule.scheduled' }, if: { all: [{ f: 'flag.x' }] }, insert: { kind: 'cutscene', frames: [{ img: 'assets/office.webp', text: ['sr.t.end'] }] }, effects: [{ type: 'gameOver', ending: 'fired' }] }];
+        StoryRules.use(window.__rules); window.__m0 = Object.fromEntries(s.squad.map(p => [p.id, p.dyn.morale]));
+        return { d1 }; });
+      const plays = [];
+      for (let g = 0; g < 200; g++) {
+        const st = await rp.evaluate(() => ({ cs: YAM.ui.story.cutscene.isOpen, over: !!YAM.game.over, d: YAM.game.calendar.date }));
+        if (st.over) break;
+        if (st.cs) { const t = await rp.evaluate(() => { YAM.ui.story.cutscene.typer.finish(); return document.querySelector('#cs-text .cs-line')?.textContent || ''; });
+          plays.push({ d: st.d, t }); await rp.evaluate(() => YAM.ui.story.cutscene.skip()); continue; }
+        await rstep();
+      }
+      const rl = await rp.evaluate(d1 => { const s = YAM.game, st = s.story, t = window.__t, m0 = window.__m0;
+        const story$ = Object.values(s.ledger || {}).reduce((a, m) => a + (m.story || 0), 0) - t.story0;
+        return { days: st.fired.scene_a?.[0] === d1 && st.fired.scene_b?.[0] === isoAdd(d1, 1) && st.fired.ender?.[0] === isoAdd(d1, 3),
+          capped: story$ === 300,
+          over: s.over?.ending === 'fired' && YAM.ui.modal.isOpen && document.getElementById('modal-title').textContent === L.t('so.title') && document.getElementById('modal-x').hidden
+            && document.querySelectorAll('#modal-btns button').length === 2 && !document.querySelector('#modal-btns button').disabled,
+          locked: (() => { YAM.ui.modal.close(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return YAM.ui.modal.isOpen; })(),
+          kassa: LEDGER_CATS.includes('story') && L.t('kassa.row.story') !== 'kassa.row.story',
+          slot: (() => { const v = JSON.parse(localStorage.getItem(StoryPlayer.slotKey()) || 'null'); return !!v && !v.over && v.story.fired.ender?.length === 1 && !v.story.queue.some(q => q.id === 'ender'); })() }; }, rl0.d1);
+      const addD = (iso, n) => { const x = new Date(iso + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+      rl.plays = plays.length === 3 && plays[0].d === rl0.d1 && plays[1].d === addD(rl0.d1, 1) && plays[2].d === addD(rl0.d1, 3) && /A/.test(plays[0].t) && /B/.test(plays[1].t);
+      // Load save → the day of the ending, the game goes on (no loop: the rule already played)
+      await rp.evaluate(() => document.querySelector('#modal-btns button').click());
+      await rp.waitForFunction(() => window.YAM && window.YAM.ui && YAM.game);
+      await rp.waitForTimeout(300);
+      Object.assign(rl, await rp.evaluate(d1 => ({ restored: !YAM.game.over && YAM.game.calendar.date === isoAdd(d1, 3) && !YAM.ui.modal.isOpen && YAM.game.story.fired.ender?.length === 1 && YAM.game.story.flags.x === true }), rl0.d1));
+      // "Season over" → New game: a fresh academy, no slot
+      await rp.evaluate(() => { const s = YAM.game; s.over = { ending: 'fired', rule: 'x', date: s.calendar.date }; s.save(); YAM.ui.storyRules.checkOver(); });
+      await rp.evaluate(() => [...document.querySelectorAll('#modal-btns button')][1].click());
+      Object.assign(rl, await rp.evaluate(() => ({ fresh: !YAM.game.over && !YAM.ui.modal.isOpen && !localStorage.getItem(StoryPlayer.slotKey()) && (YAM.game.noSquad || YAM.game.phase === 'arrival' || YAM.game.squad.length === 0 || YAM.game.season >= 2004) })));
+      await rp.close();
+      check('v3.32 rules runtime (live): 2 cutscenes on one day → the 2nd the next day (1 a day); effects capped (money +$300 → KASSA "Other", morale ≤ +10 all); schedule → rule.scheduled 3 days later → gameOver → locked "Season over" (no ✕ / Esc) → Load save = that day, the game goes on; New game = fresh academy',
+        Object.entries(rl).every(([, v]) => v === true), JSON.stringify(rl));
+    }
     // v3.32 tools/schema.js: tools/story-schema.json is up to date with STORY_SCHEMA + assets (regenerated in memory)
     {
       let up = false, info = '';
@@ -5136,17 +5262,19 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         window.__mr = 0; const mr = Math.random; Math.random = () => { window.__mr++; return mr(); };
       });
       const played = () => sp.evaluate(() => { const p = [...Sfx.played]; Sfx.played.length = 0; return p; });
+      // v3.32: wait for the gesture's sound (its setTimeout flush can land after 40 ms on a busy runner), then a beat for a stray second one
+      const settle = async () => { await sp.waitForFunction(() => Sfx.played.length > 0, null, { timeout: 1000 }).catch(() => {}); await sp.waitForTimeout(40); };
       await sp.click('#btn-snd');   // v3.32: wait for the sound (the setTimeout flush can land after 40 ms on a busy runner)
       await sp.waitForFunction(() => Sfx.played.length > 0, null, { timeout: 1000 }).catch(() => {});
       r.first = (await sp.evaluate(() => Sfx.state === 'running' || Sfx.state === 'suspended')) && (await played()).join() === 'click';
-      await sp.click('#btn-snd'); await sp.waitForTimeout(40); await played();
-      await sp.click('#sfx-dis', { force: true }); await sp.waitForTimeout(40);
+      await sp.click('#btn-snd'); await settle(); await played();
+      await sp.click('#sfx-dis', { force: true }); await settle();
       r.error = (await played()).join() === 'error';
-      await sp.click('#sfx-open'); await sp.waitForTimeout(40);
+      await sp.click('#sfx-open'); await settle();
       r.open = (await played()).join() === 'open';   // click + open in one gesture → only open
-      await sp.keyboard.press('Escape'); await sp.waitForTimeout(40);
+      await sp.keyboard.press('Escape'); await settle();
       r.escClose = (await played()).join() === 'close' && !(await sp.evaluate(() => YAM.ui.modal.isOpen));
-      await sp.click('#sfx-go'); await sp.waitForTimeout(40);
+      await sp.click('#sfx-go'); await settle();
       r.confirmWins = (await played()).join() === 'confirm';
       await sp.evaluate(() => YAM.ui.modal.close());
       await sp.waitForTimeout(500); await played();

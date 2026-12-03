@@ -230,7 +230,7 @@ function newsKey(e) {
    FEES: KASSA.EXE level per month — per kid, payment modifier (pp = added to every chance, mult = by wealth), rep once on confirm.
    PAY: chance to pay at a training by wealth — the fee day (1st training of the month), later reminded / not reminded.
    OFFICE: forgot / told parents → next roll NEXT_CHANCE; HALF_CHANCE for the first half of a two-part payment. */
-const LEDGER_CATS = ['fee', 'grant', 'donation', 'rent', 'event'];
+const LEDGER_CATS = ['fee', 'grant', 'donation', 'rent', 'event', 'story'];   // v3.32: story = rule effects (KASSA "Other")
 const WEALTH = { KEYS: ['rich', 'middle', 'poor'], SHARE: [0.2, 0.6, 0.2] };
 const FINANCE = { RENT: 100, RENT_LATE_BOARD: -3,
   FEES: { low: { fee: 5, pp: 0.10, rep: { parents: 2 } }, normal: { fee: 10 }, high: { fee: 15, mult: { poor: 0.6, middle: 0.9 }, rep: { parents: -3 } } },
@@ -300,7 +300,7 @@ const CLUE_SIGNALS = {
   screen: { role: 'Anchor',     attrs: ['Mark'],            stats: ['intercepts'],                                  min: 1, lots: 4 },
   finish: { role: 'Finisher',   attrs: ['Shoot'],           stats: ['onTarget'],                                    min: 1, lots: 3 },
 };
-const CLUES = { WRONG: 0.2, MAX_PER_KID: 8, PHRASES: 4, NEUTRAL: 3, FIT_TIE: 0.5, TIP: 3, SOURCES: { match: '\u26BD', training: '\u{1F3C3}', review: '\u2606', voice: '\u{1F5E3}', yard: '\u{1F3DF}', talk: '\u{1F4AC}', camp: '\u{1F3BD}' } };   // v3.31 'camp' (internal match, pencil)   // v3.25 'talk' (Have a word)   // v3.19 'review'; v3.20 'voice' (AFTER_GAME.EXE)
+const CLUES = { WRONG: 0.2, MAX_PER_KID: 8, PHRASES: 4, NEUTRAL: 3, FIT_TIE: 0.5, TIP: 3, SOURCES: { match: '\u26BD', training: '\u{1F3C3}', review: '\u2606', voice: '\u{1F5E3}', yard: '\u{1F3DF}', talk: '\u{1F4AC}', camp: '\u{1F3BD}', story: '\u270E' } };   // v3.31 'camp' (internal match, pencil)   // v3.25 'talk' (Have a word)   // v3.19 'review'; v3.20 'voice' (AFTER_GAME.EXE)
 const KEEPER_NOTE = { ROUGH: 4 };   // v3.18.1: goals let in from which the keeper's day reads as a rough one, whatever his saves
 /* v3.18: changing / removing a role that already played a match costs morale (0–100); first assignment and same-week fixes are free.
    v3.19 GROWTH: p.roles = [{ id, level, m }] (m = league matches he played with it since he got it), at most SLOTS, levels 1–LEVELS.

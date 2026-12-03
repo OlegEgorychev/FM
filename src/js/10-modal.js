@@ -9,7 +9,8 @@ class Modal {
     this.textEl = document.getElementById('modal-text');
     this.iconEl = document.getElementById('modal-ico');
     this.btnsEl = document.getElementById('modal-btns');
-    document.getElementById('modal-x').addEventListener('click', () => this.close());
+    this.xBtn = document.getElementById('modal-x');
+    this.xBtn.addEventListener('click', () => this.close());
     this.layer.addEventListener('mousedown', e => { if (e.target === this.layer) this.close(); });
     document.addEventListener('keydown', e => {
       if (!this.isOpen) return;
@@ -23,8 +24,9 @@ class Modal {
     }, true);
   }
   get isOpen() { return !this.layer.hidden; }
-  /** buttons: [{ label, primary, onClick }] */
-  show({ title, html, icon = 'info', buttons }) {
+  /** buttons: [{ label, primary, onClick }]; locked (v3.32) = only a button closes it (no ✕, Esc, click outside). */
+  show({ title, html, icon = 'info', buttons, locked = false }) {
+    this.locked = locked; this.xBtn.hidden = locked;
     buttons = buttons?.length ? buttons : [{ label: L.t('ui.ok'), primary: true }];
     this.titleEl.textContent = title;
     this.textEl.innerHTML = html;
@@ -38,7 +40,7 @@ class Modal {
       el.className = 'btn' + (b.primary ? ' go' : '');
       el.innerHTML = b.label;
       if (b.disabled) { el.disabled = true; if (b.title) el.title = b.title; }   // v3.31: a greyed option with its reason
-      el.addEventListener('click', () => { this.close(); b.onClick?.(); });
+      el.addEventListener('click', () => { this.close(true); b.onClick?.(); });
       this.btnsEl.appendChild(el);
       if (b.primary) primary = el;
     }
@@ -46,9 +48,9 @@ class Modal {
     this.layer.hidden = false;
     (primary && !primary.disabled ? primary : this.btnsEl.querySelector('button:not([disabled])') || this.btnsEl.firstChild).focus();
   }
-  close() {
-    if (!this.isOpen) return;
-    this.layer.hidden = true;
+  close(force = false) {
+    if (!this.isOpen || (this.locked && !force)) return;
+    this.layer.hidden = true; this.locked = false; this.xBtn.hidden = false;
     if (this.lastFocus && document.contains(this.lastFocus)) this.lastFocus.focus();
   }
 }

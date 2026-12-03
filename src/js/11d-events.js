@@ -812,13 +812,15 @@ class EventEngine {
 
   /** After a NON-match day. Returns true when an event fired (the calendar must pause). */
   roll(date, { resume = true, cont = false } = {}) {   // v2.5: resume=false in the day loop; v3.13: cont = a [ CONTINUE ] run goes on afterwards
-    if (this.active) return false;
+    if (this.active || this.ui.storyRules?.playing) return false;
     let due = this.takeDue(date, false);
     if (due && this.offSeason(due.id, date)) due = null;   // v3.29: (an older queue entry) dropped
     if (due && this.find(due.id)?.silent) this.find(due.id).apply(this.state, date);   // v3.22: no dialogue (poolleak)
     else if (due && this.fire(due.id, date, { resume, cont, cast: due.cast })) return true;
+    if (this.ui.storyRules?.playDue(date, { resume, cont })) return true;   // v3.32: a story rule cutscene takes the evening
     if (!this.enabled) return false;
     const s = this.state;
+    if (StoryRules.sceneToday(s, date)) return false;   // v3.32: no random event on a story-scene day (scheduled ones above still fire)
     if (s.isOurTraining(date) && s.bonds) {   // v3.27: the clash roll and the bond events have their own cooldowns (CLASH.*), before the 6-day one
       const b = s.bondEventRoll(date, s.trainedOn?.(date) || []);
       if (b && this.fire(b.id, date, { resume, cont, cast: b.cast })) return true;

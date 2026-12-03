@@ -38,6 +38,7 @@ class UIController {
     this.afterView = new AfterGameView(this);    // v3.20: AFTER_GAME.EXE (remarks after a loss, praise / listen after a draw)
     this.tutorial = new Tutorial(this);          // v3.30: margin notes (TUTORIAL_HINTS)
     this.story = new StoryFlow(this);            // v3.30: NEW_COACH.EXE → intro → father's notebook → district map → wait
+    this.storyRules = new StoryPlayer(this);     // v3.32: story rule cutscenes + "Season over"
     this.arrival = new ArrivalView(this);        // v3.31 camp: the trial-day desk
     this.campMatch = new CampMatchView(this);    // v3.31: BIBS_VS_SHIRTS.EXE (split, swaps, pencil, half-time)
     this.campResults = new CampResultsView(this);   // v3.31: the internal match counters
@@ -294,10 +295,7 @@ class UIController {
     this.$('btn-reset').addEventListener('click', () => {
       this.toggleStart(false);
       if (this.live || this.cal.running) { this.alert(L.t('dlg.finishFirst'), L.t('dlg.academy')); return; }
-      this.state.reset(); this.cal.attach(this.state.calendar);
-      this.engine = null; this.selected = null; this.tableMd = null;
-      this.prepareMatch(); this.renderAll(); this.show('dash');
-      if (this.state.noSquad) { this.story.resume(); return; }   // v3.1: back to the Yard Match (v3.30: to the story)
+      this.resetGame();
     });
     /* v2.7: ONE Escape manager. Window capture runs before every other key handler: Esc closes only the
        top-most open layer (highest computed z-index, later in the DOM on a tie) and stops there, so a profile
@@ -1043,6 +1041,14 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     for (const k of pol ? POLICY.DAYS[pol] : WEEK.DEFAULT_DAYS) s.setWeekPlan(k, WEEK.DEFAULT_REGIME);
     if (pol) this.noteChoice('plan', 0, [{}], null, pol === 'first');   // the week is confirmed as it stands
     s.confirmWeek();
+  }
+  /** A new academy from scratch (Start menu → New game; v3.32: also "Season over" → New game). */
+  resetGame() {
+    this.cal.stop();
+    this.state.reset(); this.cal.attach(this.state.calendar);
+    this.engine = null; this.selected = null; this.tableMd = null;
+    this.prepareMatch(); this.renderAll(); this.show('dash');
+    if (this.state.noSquad) this.story.resume();   // v3.1: back to the Yard Match (v3.30: to the story)
   }
   /** v2.6: after a coach-initiated dialogue (office / roll call) the same day simply goes on. */
   afterManualEvent() { this.renderAll(); this.profile.tick(); if (this.locker?.isOpen) this.locker.maybeRequest(500); }   // v3.6: the next locker request waits its turn

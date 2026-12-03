@@ -60,7 +60,8 @@ class MorningBriefing {
   /** "While you were away" lines still worth showing (muted repeats dropped), split into important / routine. */
   static awayLines(s, date = s.calendar.date) {
     const fresh = (s.away || []).filter(e => s.newsFresh(e, date));
-    return { imp: fresh.filter(e => newsMatch(e.key, NEWS.IMPORTANT)), rout: fresh.filter(e => !newsMatch(e.key, NEWS.IMPORTANT)) };
+    const imp = e => e.imp || newsMatch(e.key, NEWS.IMPORTANT);   // v3.32: a story note for the briefing is always important
+    return { imp: fresh.filter(imp), rout: fresh.filter(e => !imp(e)) };
   }
   /** Important lines (by day), then a collapsed Win98 tree "[+] Routine (N)". */
   static awayHTML(ui, a, max = 12) {

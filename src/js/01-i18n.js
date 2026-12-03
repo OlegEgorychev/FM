@@ -2546,3 +2546,20 @@ Object.assign(I18N.ru, {
   'dbg.sndD': 'Проверка звука: каждый звук интерфейса по имени (whistle / count — для мини-игр).',
   'dbg.sndNone': 'Проверка звука: в этом браузере нет Web Audio — звуков не будет.',
 });
+/* ---- v3.32 "Chronicle": story rules — the KASSA line for rule effects, the story clue source, "Season over" ---- */
+Object.assign(I18N.en, {
+  'kassa.row.story': 'Other',
+  'clue.src.story': 'A note',
+  'so.title': 'Season over', 'so.end': 'Your time at the academy is over.',
+  'so.end.fired': 'The Board has let you go. Someone else will take the training on Tuesday.',
+  'so.summary': 'Table: {pos}th place after {md} rounds · W {w} · D {d} · L {l} · kids left in the squad: {n}.',
+  'so.load': 'Load save', 'so.new': 'New game', 'so.noSave': 'No save from before this ending',
+});
+Object.assign(I18N.ru, {
+  'kassa.row.story': 'Прочее',
+  'clue.src.story': 'Заметка',
+  'so.title': 'Сезон окончен', 'so.end': 'Ваше время в академии закончилось.',
+  'so.end.fired': 'Совет отказался от ваших услуг. Во вторник тренировку проведёт кто-то другой.',
+  'so.summary': 'Таблица: {pos}-е место после {md} туров · В {w} · Н {d} · П {l} · детей в составе: {n}.',
+  'so.load': 'Загрузить сохранение', 'so.new': 'Новая игра', 'so.noSave': 'Нет сохранения до этой концовки',
+});

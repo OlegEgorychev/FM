@@ -36,6 +36,7 @@ class GameState {
     this.bonds = null; this.bondMeta = { known: {}, matches: {} }; this.draft.twins = {};   // v3.25 bonds (built at the end of the draft)
     this.newSeason(SEASON.FIRST_YEAR, true);   // v3.30: the first Saturday is the trial day (no friendly)
     this.coach = null; this.poster = null; this.tut = null;   // v3.30 (set by NEW_COACH.EXE / the map)
+    this.over = null;   // v3.32: a story rule ended the game ({ ending, rule, date, epilogue }) → "Season over"
     this.story = GameState.freshStory();   // v3.32 story rules runtime (05f-chronicle.js)
     this.phase = 'intro'; this.intro = { step: 'coach' };   // v3.30: the story first (see 05c-story.js)
     if (GameState.skipIntro()) this.skipToTrial();
@@ -1558,7 +1559,7 @@ class GameState {
   /* ---------- v3.17 "SILENCE": muted repeats (NEWS) ---------- */
   /** Show this diary line in the briefing / "While you were away"? No if the same news was shown < NEWS.COOLDOWN days ago. */
   newsFresh(e, date = this.calendar.date) {
-    if (newsMatch(e.key, NEWS.NEVER_MUTE)) return true;
+    if (e.imp || newsMatch(e.key, NEWS.NEVER_MUTE)) return true;   // v3.32: imp = a story rule's briefing note
     const seen = this.newsSeen?.[newsKey(e)];
     return !seen || isoDays(seen, date) >= NEWS.COOLDOWN;
   }
@@ -1602,7 +1603,7 @@ class GameState {
         budget: this.budget, rep: this.rep, duties: this.duties, captaincy: this.captaincy, today: this.today, week: this.week || null, away: this.away || null, worldEvent: this.worldEvent || null, worldLast: this.worldLast || null, worldSalt: this.worldSalt || null, ledger: this.ledger || {}, fees: this.fees || null, cohesion: this.cohesion ?? COH.START, stats: this.stats || {}, newsSeen: this.newsSeen || {}, excuseLog: this.excuseLog || [], fines: this.fines || [], gkByHand: this.gkByHand || null, expelled: this.expelled || [], bonds: this.bonds || null, bondMeta: this.bondMeta || null,
         coach: this.coach || null, tut: this.tut || null, poster: this.poster || null, intro: this.intro || null,   // v3.30
         camp: this.camp || null,   // v3.31
-        chron: this.chronicle, story: this.story || GameState.freshStory(),   // v3.32
+        chron: this.chronicle, story: this.story || GameState.freshStory(), over: this.over || null,   // v3.32
         pendingEvent: this.pendingEvent, eventLog: this.eventLog, eventQueue: this.eventQueue,
       }));
     } catch (e) { /* storage unavailable: play in memory */ }
@@ -1629,7 +1630,7 @@ class GameState {
         this.coach = d.coach && d.coach.first ? d.coach : null;
         this.tut = GameState.validTut(d.tut) || (d.phase === 'intro' ? null : GameState.legacyTut());   // a v3.29 draft save: no hints
         this.poster = d.poster && Array.isArray(d.poster.places) ? d.poster : null;
-        this.chronicle = d.chron; this.story = GameState.validStory(d.story); this.storyAdopt();   // v3.32 (lazy: missing → empty)
+        this.chronicle = d.chron; this.story = GameState.validStory(d.story); this.storyAdopt(); this.over = d.over?.ending ? d.over : null;   // v3.32 (lazy: missing → empty)
         this.save();
         return true;
       }
@@ -1710,7 +1711,7 @@ class GameState {
       this.intro = null;
       this.camp = d.camp && typeof d.camp === 'object' && Array.isArray(d.camp.games) && d.calendar?.start ? { news: [], cut: [], late: [], order: [], arrived: {}, gems: {}, ...d.camp } : null;   // v3.31 (in-season saves: none)
       this.campEnsure();   // v3.31.1: a v3.31 camp save gets campFrom + the newcomer plan (no keeper guarantee after the fact)
-      this.chronicle = d.chron; this.story = GameState.validStory(d.story); this.storyAdopt();   // v3.32 (old saves: empty chronicle, nothing fired)
+      this.chronicle = d.chron; this.story = GameState.validStory(d.story); this.storyAdopt(); this.over = d.over?.ending ? d.over : null;   // v3.32 (old saves: empty chronicle, nothing fired)
       this.save();
       return true;
     } catch (e) { return false; }

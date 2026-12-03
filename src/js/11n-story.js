@@ -72,9 +72,11 @@ class Cutscene {
     }, true);
   }
   get isOpen() { return !this.view.hidden; }
+  /** id = a CUTSCENES row (text = I18N keys) or (v3.32) a scene object { frames: [{ img, pan, text: [ready lines] }] } from a story rule. */
   play(id, onDone) {
-    this.scene = CUTSCENES[id]; this.id = id; this.fi = 0; this.li = 0; this.onDone = onDone;
-    if (!this.scene) { onDone?.(); return; }
+    this.raw = typeof id === 'object' && !!id;
+    this.scene = this.raw ? id : CUTSCENES[id]; this.id = this.raw ? null : id; this.fi = 0; this.li = 0; this.onDone = onDone;
+    if (!this.scene || !this.scene.frames?.length) { onDone?.(); return; }
     this.view.hidden = false;
     this.frame();
   }
@@ -93,7 +95,8 @@ class Cutscene {
     const p = document.createElement('p');
     p.className = 'cs-line';
     this.box.appendChild(p);
-    this.typer.type(L.t(this.scene.frames[this.fi].text[this.li]), p);
+    const t = this.scene.frames[this.fi].text[this.li] ?? '';
+    this.typer.type(this.raw ? t : L.t(t), p);
   }
   /** Click / Space / Enter: finish the line first, then the next line, then the next frame. */
   next() {
