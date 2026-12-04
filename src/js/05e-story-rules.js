@@ -101,6 +101,156 @@ const STORY_DATA = /*@story-data-begin*/{
       ]
     },
     {
+      "id": "injured_again",
+      "name": "An injured kid (with or without a friend; a second injury)",
+      "tags": [
+        "kids"
+      ],
+      "trigger": {
+        "type": "kid.injury"
+      },
+      "repeat": {
+        "kind": "days",
+        "days": 14
+      },
+      "prio": 40,
+      "insert": {
+        "kind": "dialogue",
+        "cast": {
+          "kid": {
+            "sel": "$kid"
+          },
+          "friend": {
+            "sel": "query:bestFriend(kid)",
+            "onEmpty": "fallback:kid"
+          }
+        },
+        "nodes": [
+          {
+            "id": "n1",
+            "speaker": "kid",
+            "variants": [
+              {
+                "text": "sr.injured_again.n1.v1"
+              },
+              {
+                "if": {
+                  "all": [
+                    {
+                      "f": "$friend",
+                      "op": "!=",
+                      "v": "$kid"
+                    }
+                  ]
+                },
+                "speaker": "friend",
+                "text": "sr.injured_again.n1.v2"
+              },
+              {
+                "if": {
+                  "all": [
+                    {
+                      "f": "kid.injuriesSeason",
+                      "of": "$kid",
+                      "op": ">=",
+                      "v": 2
+                    }
+                  ]
+                },
+                "text": "sr.injured_again.n1.v3"
+              },
+              {
+                "if": {
+                  "all": [
+                    {
+                      "f": "kid.injuriesSeason",
+                      "of": "$kid",
+                      "op": ">=",
+                      "v": 2
+                    },
+                    {
+                      "f": "$friend",
+                      "op": "!=",
+                      "v": "$kid"
+                    }
+                  ]
+                },
+                "speaker": "friend",
+                "text": "sr.injured_again.n1.v4"
+              }
+            ],
+            "choices": [
+              {
+                "text": "sr.injured_again.n1.c1",
+                "tone": "green",
+                "ap": 1,
+                "effects": [
+                  {
+                    "type": "morale",
+                    "who": "$kid",
+                    "by": 6
+                  }
+                ],
+                "next": "n2"
+              },
+              {
+                "text": "sr.injured_again.n1.c2",
+                "tone": "gray",
+                "effects": [
+                  {
+                    "type": "morale",
+                    "who": "$kid",
+                    "by": 3
+                  }
+                ]
+              },
+              {
+                "text": "sr.injured_again.n1.c3",
+                "tone": "red",
+                "effects": [
+                  {
+                    "type": "morale",
+                    "who": "$kid",
+                    "by": -2
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "n2",
+            "speaker": "kid",
+            "variants": [
+              {
+                "text": "sr.injured_again.n2.v1"
+              },
+              {
+                "if": {
+                  "all": [
+                    {
+                      "f": "$friend",
+                      "op": "!=",
+                      "v": "$kid"
+                    }
+                  ]
+                },
+                "speaker": "friend",
+                "text": "sr.injured_again.n2.v2"
+              }
+            ],
+            "choices": [
+              {
+                "text": "sr.injured_again.n2.c1",
+                "tone": "gray",
+                "effects": []
+              }
+            ]
+          }
+        ]
+      },
+      "effects": []
+    },
+    {
       "id": "losing_streak_note",
       "name": "Three defeats in a row",
       "tags": [
@@ -128,6 +278,454 @@ const STORY_DATA = /*@story-data-begin*/{
         "text": "sr.losing_streak_note.note"
       },
       "effects": []
+    },
+    {
+      "id": "r7_bench_crushed",
+      "name": "Round 7: Fletcher after a big win (3a, he blurts it out)",
+      "tags": [
+        "pereezd",
+        "r7"
+      ],
+      "trigger": {
+        "type": "match.end"
+      },
+      "if": {
+        "all": [
+          {
+            "f": "flag.pereezd",
+            "op": "is"
+          },
+          {
+            "f": "$md",
+            "op": "=",
+            "v": 7
+          },
+          {
+            "f": "$res",
+            "op": "=",
+            "v": "W"
+          },
+          {
+            "f": "$margin",
+            "op": ">=",
+            "v": 3
+          }
+        ]
+      },
+      "repeat": {
+        "kind": "once"
+      },
+      "prio": 70,
+      "insert": {
+        "kind": "dialogue",
+        "cast": {
+          "fletcher": {
+            "sel": "npc:fletcher"
+          },
+          "star": {
+            "sel": "query:top(kid.goalsSeason)"
+          },
+          "cap": {
+            "sel": "captain",
+            "onEmpty": "fallback:star"
+          }
+        },
+        "nodes": [
+          {
+            "id": "n1",
+            "speaker": "fletcher",
+            "variants": [
+              {
+                "text": "sr.r7_bench_crushed.n1.v1"
+              },
+              {
+                "if": {
+                  "all": [
+                    {
+                      "f": "$margin",
+                      "op": ">=",
+                      "v": 5
+                    }
+                  ]
+                },
+                "text": "sr.r7_bench_crushed.n1.v2"
+              }
+            ],
+            "choices": [
+              {
+                "text": "sr.r7_bench_crushed.n1.c1",
+                "tone": "gray",
+                "effects": [],
+                "next": "n2"
+              }
+            ]
+          },
+          {
+            "id": "n2",
+            "speaker": "fletcher",
+            "variants": [
+              {
+                "text": "sr.r7_bench_crushed.n2.v1"
+              }
+            ],
+            "choices": [
+              {
+                "text": "sr.r7_bench_crushed.n2.c1",
+                "tone": "red",
+                "effects": [
+                  {
+                    "type": "flag",
+                    "name": "push_board",
+                    "on": true
+                  }
+                ]
+              },
+              {
+                "text": "sr.r7_bench_crushed.n2.c2",
+                "tone": "gray",
+                "effects": [
+                  {
+                    "type": "flag",
+                    "name": "push_check",
+                    "on": true
+                  }
+                ]
+              },
+              {
+                "text": "sr.r7_bench_crushed.n2.c3",
+                "tone": "gray",
+                "effects": []
+              }
+            ]
+          }
+        ]
+      },
+      "effects": [
+        {
+          "type": "flag",
+          "name": "pred_hostile",
+          "on": true
+        },
+        {
+          "type": "flag",
+          "name": "story_doubt_strong",
+          "on": true
+        },
+        {
+          "type": "morale",
+          "who": "$cap",
+          "by": -5
+        }
+      ]
+    },
+    {
+      "id": "r7_bench_hurt",
+      "name": "Round 7: Fletcher after a narrow win (3b+, hurt)",
+      "tags": [
+        "pereezd",
+        "r7"
+      ],
+      "trigger": {
+        "type": "match.end"
+      },
+      "if": {
+        "all": [
+          {
+            "f": "flag.pereezd",
+            "op": "is"
+          },
+          {
+            "f": "$md",
+            "op": "=",
+            "v": 7
+          },
+          {
+            "f": "$res",
+            "op": "=",
+            "v": "W"
+          },
+          {
+            "f": "$margin",
+            "op": "<=",
+            "v": 2
+          }
+        ]
+      },
+      "repeat": {
+        "kind": "once"
+      },
+      "prio": 70,
+      "insert": {
+        "kind": "dialogue",
+        "cast": {
+          "fletcher": {
+            "sel": "npc:fletcher"
+          },
+          "star": {
+            "sel": "query:top(kid.goalsSeason)"
+          },
+          "cap": {
+            "sel": "captain",
+            "onEmpty": "fallback:star"
+          }
+        },
+        "nodes": [
+          {
+            "id": "n1",
+            "speaker": "fletcher",
+            "variants": [
+              {
+                "text": "sr.r7_bench_hurt.n1.v1"
+              },
+              {
+                "if": {
+                  "all": [
+                    {
+                      "f": "kid.goalsSeason",
+                      "of": "$star",
+                      "op": ">=",
+                      "v": 5
+                    }
+                  ]
+                },
+                "text": "sr.r7_bench_hurt.n1.v2"
+              }
+            ],
+            "choices": [
+              {
+                "text": "sr.r7_bench_hurt.n1.c1",
+                "tone": "gray",
+                "effects": [],
+                "next": "n2"
+              },
+              {
+                "text": "sr.r7_bench_hurt.n1.c2",
+                "tone": "gray",
+                "effects": [
+                  {
+                    "type": "flag",
+                    "name": "story_asked",
+                    "on": true
+                  }
+                ],
+                "next": "n2"
+              }
+            ]
+          },
+          {
+            "id": "n2",
+            "speaker": "cap",
+            "variants": [
+              {
+                "text": "sr.r7_bench_hurt.n2.v1"
+              }
+            ],
+            "choices": [
+              {
+                "text": "sr.r7_bench_hurt.n2.c1",
+                "tone": "green",
+                "effects": [
+                  {
+                    "type": "morale",
+                    "who": "$cap",
+                    "by": 3
+                  }
+                ]
+              },
+              {
+                "text": "sr.r7_bench_hurt.n2.c2",
+                "tone": "gray",
+                "effects": []
+              }
+            ]
+          }
+        ]
+      },
+      "effects": [
+        {
+          "type": "flag",
+          "name": "pred_hostile",
+          "on": true
+        },
+        {
+          "type": "flag",
+          "name": "story_doubt",
+          "on": true
+        },
+        {
+          "type": "morale",
+          "who": "$cap",
+          "by": -5
+        }
+      ]
+    },
+    {
+      "id": "r7_bench_warm",
+      "name": "Round 7: Fletcher after a loss / draw (3b, warm)",
+      "tags": [
+        "pereezd",
+        "r7"
+      ],
+      "trigger": {
+        "type": "match.end"
+      },
+      "if": {
+        "all": [
+          {
+            "f": "flag.pereezd",
+            "op": "is"
+          },
+          {
+            "f": "$md",
+            "op": "=",
+            "v": 7
+          },
+          {
+            "f": "$res",
+            "op": "!=",
+            "v": "W"
+          }
+        ]
+      },
+      "repeat": {
+        "kind": "once"
+      },
+      "prio": 70,
+      "insert": {
+        "kind": "dialogue",
+        "cast": {
+          "fletcher": {
+            "sel": "npc:fletcher"
+          },
+          "star": {
+            "sel": "query:top(kid.goalsSeason)"
+          },
+          "cap": {
+            "sel": "captain",
+            "onEmpty": "fallback:star"
+          }
+        },
+        "nodes": [
+          {
+            "id": "n1",
+            "speaker": "fletcher",
+            "variants": [
+              {
+                "text": "sr.r7_bench_warm.n1.v1"
+              },
+              {
+                "if": {
+                  "all": [
+                    {
+                      "f": "$res",
+                      "op": "=",
+                      "v": "D"
+                    }
+                  ]
+                },
+                "text": "sr.r7_bench_warm.n1.v2"
+              }
+            ],
+            "choices": [
+              {
+                "text": "sr.r7_bench_warm.n1.c1",
+                "tone": "gray",
+                "effects": [
+                  {
+                    "type": "flag",
+                    "name": "story_asked",
+                    "on": true
+                  }
+                ],
+                "next": "n2"
+              },
+              {
+                "text": "sr.r7_bench_warm.n1.c2",
+                "tone": "gray",
+                "effects": [],
+                "next": "n2"
+              }
+            ]
+          },
+          {
+            "id": "n2",
+            "speaker": "cap",
+            "variants": [
+              {
+                "text": "sr.r7_bench_warm.n2.v1"
+              }
+            ],
+            "choices": [
+              {
+                "text": "sr.r7_bench_warm.n2.c1",
+                "tone": "green",
+                "effects": [
+                  {
+                    "type": "morale",
+                    "who": "$cap",
+                    "by": 5
+                  }
+                ]
+              },
+              {
+                "text": "sr.r7_bench_warm.n2.c2",
+                "tone": "gray",
+                "effects": []
+              }
+            ]
+          }
+        ]
+      },
+      "effects": [
+        {
+          "type": "flag",
+          "name": "pred_warm",
+          "on": true
+        }
+      ]
+    },
+    {
+      "id": "r7_pre",
+      "name": "Round 7: the week before (Fletcher is coming)",
+      "tags": [
+        "pereezd",
+        "r7"
+      ],
+      "trigger": {
+        "type": "match.end"
+      },
+      "if": {
+        "all": [
+          {
+            "f": "flag.pereezd",
+            "op": "is"
+          },
+          {
+            "f": "$md",
+            "op": "=",
+            "v": 6
+          }
+        ]
+      },
+      "repeat": {
+        "kind": "once"
+      },
+      "prio": 60,
+      "insert": {
+        "kind": "note",
+        "cast": {
+          "star": {
+            "sel": "query:top(kid.goalsSeason)"
+          },
+          "kid": {
+            "sel": "captain",
+            "onEmpty": "fallback:star"
+          }
+        },
+        "channel": "brief",
+        "text": "sr.r7_pre.note"
+      },
+      "effects": []
     }
   ],
   "text": {
@@ -136,14 +734,78 @@ const STORY_DATA = /*@story-data-begin*/{
       "sr.board_fired.2": "“The Board thanks you for your work. Your contract is terminated as of today.”",
       "sr.board_warning.1": "The letter from the Board came in the morning. One page, on academy paper.",
       "sr.board_warning.2": "“The Board is concerned about the state of the team. We expect change — and soon.”",
-      "sr.losing_streak_note.note": "Third defeat in a row. The dressing room is quiet."
+      "sr.injured_again.n1.c1": "Sit down. Let's talk.",
+      "sr.injured_again.n1.c2": "Get well. Your place is waiting.",
+      "sr.injured_again.n1.c3": "Injuries are part of the game. Get treated.",
+      "sr.injured_again.n1.v1": "Coach, I've let the team down, haven't I? The doctor says {days} days without a ball.",
+      "sr.injured_again.n1.v2": "{kid} is limping and won't say a word. Can I walk him home?",
+      "sr.injured_again.n1.v3": "Again. Second time this season. Maybe I'm just fragile?",
+      "sr.injured_again.n1.v4": "That's {kid}'s second injury, coach. He's scared you won't pick him again.",
+      "sr.injured_again.n2.c1": "Of course.",
+      "sr.injured_again.n2.v1": "Thanks, coach. I'll be back quick, honest.",
+      "sr.injured_again.n2.v2": "We'll wait for him. Right, {kid}?",
+      "sr.losing_streak_note.note": "Third defeat in a row. The dressing room is quiet.",
+      "sr.r7_bench_crushed.n1.c1": "What do you mean, \"sold\"?",
+      "sr.r7_bench_crushed.n1.v1": "The pitch isn't yours anyway. Ask the Board who they sold it to.",
+      "sr.r7_bench_crushed.n1.v2": "Show that score to the Board — maybe they'll sell for more. The pitch isn't yours.",
+      "sr.r7_bench_crushed.n2.c1": "I'll go to the Board tomorrow.",
+      "sr.r7_bench_crushed.n2.c2": "I'll look into it myself first.",
+      "sr.r7_bench_crushed.n2.c3": "He's angry, that's all.",
+      "sr.r7_bench_crushed.n2.v1": "Ask them yourself. I've done my keeping quiet.",
+      "sr.r7_bench_hurt.n1.c1": "It's just a match.",
+      "sr.r7_bench_hurt.n1.c2": "\"While we still can\" — what do you mean?",
+      "sr.r7_bench_hurt.n1.v1": "Think you won them off me? Enjoy it while you've still got somewhere to play.",
+      "sr.r7_bench_hurt.n1.v2": "I'm the one who found {star}, remember that. Enjoy it while you've still got somewhere to play.",
+      "sr.r7_bench_hurt.n2.c1": "He isn't angry with you.",
+      "sr.r7_bench_hurt.n2.c2": "Forget it. You won today.",
+      "sr.r7_bench_hurt.n2.v1": "He didn't even shake my hand, coach.",
+      "sr.r7_bench_warm.n1.c1": "What should I ask them?",
+      "sr.r7_bench_warm.n1.c2": "I've got enough on my plate.",
+      "sr.r7_bench_warm.n1.v1": "Good lads you've got. {cap} kept running to the very end. Look after them. And ask the Board why I left.",
+      "sr.r7_bench_warm.n1.v2": "A draw is fair. Has the Board told you everything? No? Well, well.",
+      "sr.r7_bench_warm.n2.c1": "He's right.",
+      "sr.r7_bench_warm.n2.c2": "Come on, the bus is waiting.",
+      "sr.r7_bench_warm.n2.v1": "He said I've grown, coach. He really said that.",
+      "sr.r7_pre.note": "{kid} keeps asking the same thing all evening: \"Is Fletcher really coming on Saturday?\""
     },
     "ru": {
       "sr.board_fired.1": "Второе письмо из Совета было ещё короче первого.",
       "sr.board_fired.2": "«Совет благодарит вас за работу. Ваш контракт расторгнут с сегодняшнего дня».",
       "sr.board_warning.1": "Письмо из Совета пришло утром. Одна страница на бланке академии.",
       "sr.board_warning.2": "«Совет обеспокоен положением команды. Мы ждём перемен — и скоро».",
-      "sr.losing_streak_note.note": "Третье поражение подряд. В раздевалке тихо."
+      "sr.injured_again.n1.c1": "Сядь. Поговорим.",
+      "sr.injured_again.n1.c2": "Выздоравливай. Место за тобой.",
+      "sr.injured_again.n1.c3": "Травмы — часть игры. Лечись.",
+      "sr.injured_again.n1.v1": "Тренер, я подвёл команду, да? Врач сказал: {days} дн. без мяча.",
+      "sr.injured_again.n1.v2": "{kid} хромает и молчит. Можно я его до дома провожу?",
+      "sr.injured_again.n1.v3": "Опять. Второй раз за сезон. Может, я просто хрупкий?",
+      "sr.injured_again.n1.v4": "У {kid} это уже вторая травма, тренер. Он боится, что вы его больше не поставите.",
+      "sr.injured_again.n2.c1": "Конечно.",
+      "sr.injured_again.n2.v1": "Спасибо, тренер. Я быстро вернусь, честно.",
+      "sr.injured_again.n2.v2": "Мы его подождём. Правда, {kid}?",
+      "sr.losing_streak_note.note": "Третье поражение подряд. В раздевалке тихо.",
+      "sr.r7_bench_crushed.n1.c1": "Что значит «продали»?",
+      "sr.r7_bench_crushed.n1.v1": "Поле-то всё равно не ваше. Спроси Совет, кому его продали.",
+      "sr.r7_bench_crushed.n1.v2": "Покажи этот счёт Совету — может, продадут подороже. Поле-то не ваше.",
+      "sr.r7_bench_crushed.n2.c1": "Завтра же пойду в Совет.",
+      "sr.r7_bench_crushed.n2.c2": "Сначала разберусь сам.",
+      "sr.r7_bench_crushed.n2.c3": "Он злится, вот и всё.",
+      "sr.r7_bench_crushed.n2.v1": "Сам спроси. Я своё уже отмолчал.",
+      "sr.r7_bench_hurt.n1.c1": "Это просто матч.",
+      "sr.r7_bench_hurt.n1.c2": "«Пока есть где» — вы о чём?",
+      "sr.r7_bench_hurt.n1.v1": "Думаешь, ты их у меня выиграл? Радуйся, пока есть где играть.",
+      "sr.r7_bench_hurt.n1.v2": "{star} — это я его нашёл, помни. Радуйся, пока есть где играть.",
+      "sr.r7_bench_hurt.n2.c1": "Он злится не на тебя.",
+      "sr.r7_bench_hurt.n2.c2": "Забудь. Ты сегодня выиграл.",
+      "sr.r7_bench_hurt.n2.v1": "Он мне даже руку не подал, тренер.",
+      "sr.r7_bench_warm.n1.c1": "О чём я должен их спросить?",
+      "sr.r7_bench_warm.n1.c2": "Своих забот хватает.",
+      "sr.r7_bench_warm.n1.v1": "Хорошие у тебя пацаны. {cap} до последнего бегал. Береги их. И спроси Совет, почему я ушёл.",
+      "sr.r7_bench_warm.n1.v2": "Ничья — это честно. Совет тебе всё рассказал? Нет? Ну-ну.",
+      "sr.r7_bench_warm.n2.c1": "Он прав.",
+      "sr.r7_bench_warm.n2.c2": "Пошли, автобус ждёт.",
+      "sr.r7_bench_warm.n2.v1": "Он сказал, что я вырос, тренер. Правда так сказал.",
+      "sr.r7_pre.note": "{kid} весь вечер спрашивает одно и то же: «Флетчер правда приедет в субботу?»"
     }
   }
 }/*@story-data-end*/;

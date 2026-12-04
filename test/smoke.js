@@ -5309,6 +5309,33 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         }, 200);
       }));
       check('v3.33 dialogue + scripted coach: policyPick("talk:sr:<id>") answers it, the day goes on', Object.values(dpol).every(v => v === true), JSON.stringify(dpol));
+      // v3.33 shipped rules: round 7 sleeps without flag.pereezd (v3.35); with it the score picks 3b warm / 3b+ hurt / 3a crushed; "injured again" lives
+      const r7 = await rp.evaluate(() => {
+        const s = YAM.game, R = StoryRules, out = {}, keep = JSON.stringify(s.story), d = s.calendar.date;
+        R.use(null);
+        const q = (ctx) => { s.story.queue = []; s.story.fired = {}; s.story.today = null; s.signal('match.end', { opp: 1, gf: 0, ga: 0, res: 'L', margin: 0, md: 7, venue: 'home', scorers: [], motm: null, friendly: false, ...ctx }); return s.story.queue.map(x => x.id).filter(x => x.startsWith('r7_')).join(); };
+        delete s.story.flags.pereezd;
+        out.sleeps = q({ res: 'L' }) === '' && q({ res: 'W', margin: 4 }) === '' && q({ md: 6 }) === '';
+        s.story.flags.pereezd = true;
+        out.warm = q({ res: 'L', margin: -1 }) === 'r7_bench_warm' && q({ res: 'D' }) === 'r7_bench_warm';
+        out.hurt = q({ res: 'W', margin: 2 }) === 'r7_bench_hurt';
+        out.crushed = q({ res: 'W', margin: 3 }) === 'r7_bench_crushed';
+        q({ md: 6 }); out.pre = s.story.today.notes === 1 && s.diary.slice(-3).some(x => x.key === 'sr.r7_pre.note');
+        const cq = s.story.queue.length ? null : (q({ res: 'W', margin: 5 }), s.story.queue.find(x => x.id === 'r7_bench_crushed'));
+        out.cast = !!cq && cq.cast.fletcher === 'npc:fletcher' && !!s.player(cq.cast.cap) && R.variant(s, R.rule('r7_bench_crushed'), R.rule('r7_bench_crushed').insert.nodes[0], cq.ctx).v.text === 'sr.r7_bench_crushed.n1.v2';
+        // injured again: queued on kid.injury, the friend speaks when there is one, the second injury changes the line
+        const k = s.squad[0], r = R.rule('injured_again'), n1 = r.insert.nodes[0];
+        s.story.queue = []; s.story.fired = {}; s.story.today = null; s.signal('kid.injury', { kid: k.id, days: 5 });
+        const iq = s.story.queue.find(x => x.id === 'injured_again');
+        const line = (cast) => R.variant(s, r, n1, { kid: k.id, days: 5, ...cast }).v.text.slice(-2);
+        const inj = s.chronicle.filter(e => e.t === 'kid.injury' && e.kid === k.id).length;
+        out.injured = !!iq && iq.kind === 'scene' && (inj >= 2 ? line({ friend: k.id }) === 'v3' && line({ friend: 'x' }) === 'v4' : line({ friend: k.id }) === 'v1' && line({ friend: 'x' }) === 'v2');
+        out.valid = StoryValidate(STORY_RULES, STORY_TEXT).errors.length === 0;
+        s.story = GameState.validStory(JSON.parse(keep)); s.save();
+        return out;
+      });
+      check('v3.33 shipped rules: round 7 sleeps until flag.pereezd; with it L / D → 3b warm, W by ≤ 2 → 3b+ hurt, W by ≥ 3 → 3a crushed (a 5-goal win → the "show it to the Board" line); md 6 → the brief note; Fletcher + a real captain in the cast; "injured again" queued on kid.injury, friend / repeat lines',
+        Object.values(r7).every(v => v === true), JSON.stringify(r7));
       // DEBUG.EXE → STORY: rules table, "Why not" (✓ / ✗ + values), Fire now (note / cutscene, not a repeat), Reset, Export, Go to date
       const dg = await rp.evaluate(() => {
         const s = YAM.game, ui = YAM.ui, D = ui.debug, out = {}, keep = JSON.stringify(s.story), d = s.calendar.date;
@@ -5406,8 +5433,8 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         const out = {}, v = StoryValidate(STORY_RULES, STORY_TEXT, { assets });
         out.parse = !!disk && JSON.stringify(disk) === JSON.stringify(STORY_DATA);
         out.valid = !v.errors.length; out.errs = JSON.stringify(v.errors);
-        out.ids = STORY_RULES.map(r => r.id).join() === 'board_fired,board_warning,losing_streak_note';
-        out.texts = Object.keys(STORY_TEXT.en).length === 5 && Object.keys(STORY_TEXT.ru).length === 5 && L.t('sr.losing_streak_note.note') === STORY_TEXT[L.lang || 'ru']?.['sr.losing_streak_note.note'];
+        out.ids = STORY_RULES.map(r => r.id).join() === 'board_fired,board_warning,injured_again,losing_streak_note,r7_bench_crushed,r7_bench_hurt,r7_bench_warm,r7_pre';   // v3.33: + round 7 (sleeps until flag.pereezd) + injured again
+        out.texts = Object.keys(STORY_TEXT.en).length === 37 && Object.keys(STORY_TEXT.ru).length === 37 && L.t('sr.losing_streak_note.note') === STORY_TEXT[L.lang || 'ru']?.['sr.losing_streak_note.note'];
         // the validator catches the design §9 errors
         const bad = [
           { id: 'b1', trigger: { type: 'nope' }, insert: { kind: 'note', channel: 'diary' } },
@@ -5489,7 +5516,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       await ep.waitForFunction(() => window.YAM && window.YAM.ui && YAM.game); await ep.waitForTimeout(300);
       Object.assign(ex, await ep.evaluate(() => ({ restored: !YAM.game.over && !YAM.ui.modal.isOpen && YAM.game.story.fired.board_fired?.length === 1 && YAM.game.rep.board === 5 })));
       await ep.close();
-      check('v3.32 example rules: 05e = generated, parses, the 3 rules + 5 lines validate (the validator catches design §9 errors); losing_streak_note → briefing line at exactly 3 losses (not at 4); closing mid-scene keeps the rule queued in the save; the locked "Season over" is not replaced; board_warning → office.webp letter → flag + board_fired in 14 days, once; board_fired: board ≥ 10 → nothing, < 10 → "Season over" → Load save',
+      check('v3.32 example rules: 05e = generated, parses, the 8 rules (v3.33: + round 7, injured again) + 37 lines validate (the validator catches design §9 errors); losing_streak_note → briefing line at exactly 3 losses (not at 4); closing mid-scene keeps the rule queued in the save; the locked "Season over" is not replaced; board_warning → office.webp letter → flag + board_fired in 14 days, once; board_fired: board ≥ 10 → nothing, < 10 → "Season over" → Load save',
         Object.entries(ex).every(([k, v]) => k === 'errs' || v === true), JSON.stringify(ex));
     }
     // v3.32 tools/story-editor.html: loads the shipped rules, re-saves them byte for byte, builds the 2 acceptance rules with the mouse
@@ -5530,7 +5557,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       xp.once('dialog', d => d.accept()); await xp.click('#b-del');
       Object.assign(xe, await xp.evaluate(() => ({ del: !StoryEditor.S.rules.some(r => r.id === 'two_injured_copy') && !('sr.two_injured_copy.note' in StoryEditor.S.text.ru) })));
       // v3.33: the dialogue form — the "injured again" example (spec §1) built with the mouse; the test situation picks the right line in 3 situations and plays it
-      await xp.click('#b-new'); await xp.fill('[data-k="name"]', 'Injured again'); await xp.click('[data-act="idFromTitle"]');
+      await xp.click('#b-new'); await xp.fill('[data-k="name"]', 'Hurt twice'); await xp.click('[data-act="idFromTitle"]');
       await xp.selectOption('[data-k="t.type"]', 'kid.injury'); await xp.check('input[name="ik"][value="dialogue"]');
       await xp.click('[data-act="addSlot"]'); await xp.selectOption('[data-k="cs.friend.onEmpty"]', 'fallback:kid');
       await xp.click('[data-act="addNode"]'); await xp.selectOption('[data-k="nd.1.speaker"]', 'friend');
@@ -5548,9 +5575,9 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       const IK = { 'n1.v1': ['Опять нога, тренер.', 'My leg again, coach.'], 'n1.v2': ['Второй раз за сезон…', 'Second time this season…'],
         'n1.v3': ['{speaker}: он снова травмирован. Поговорите с {kid}?', '{speaker}: he is hurt again. Will you talk to {kid}?'],
         'n1.c1': ['Посижу с ним', 'Sit with him'], 'n1.c2': ['Потом', 'Later'], 'n2.v1': ['Спасибо, тренер.', 'Thanks, coach.'], 'n2.c1': ['Пустяки', 'No problem'] };
-      for (const [k, [ru, en]] of Object.entries(IK)) { await xp.fill(`textarea[data-tx="sr.injured_again.${k}"][data-l="ru"]`, ru); await xp.fill(`textarea[data-tx="sr.injured_again.${k}"][data-l="en"]`, en); }
+      for (const [k, [ru, en]] of Object.entries(IK)) { await xp.fill(`textarea[data-tx="sr.hurt_twice.${k}"][data-l="ru"]`, ru); await xp.fill(`textarea[data-tx="sr.hurt_twice.${k}"][data-l="en"]`, en); }
       Object.assign(xe, await xp.evaluate(() => {
-        const E = StoryEditor, r = E.S.rules.find(x => x.id === 'injured_again'), v = E.validate().errors.filter(e => e.id === 'injured_again');
+        const E = StoryEditor, r = E.S.rules.find(x => x.id === 'hurt_twice'), v = E.validate().errors.filter(e => e.id === 'hurt_twice');
         const line = () => E.tsVariant(r.insert.nodes[0], E.tsCast(r).got).win?.i;
         const set = (k, val) => { const el = document.querySelector(`[data-ts="${k}"]`); el.value = val; el.dispatchEvent(new Event('change', { bubbles: true })); };
         const s0 = line(); set('f:kid.injuriesSeason|$kid', '2'); const s2 = line();
@@ -5565,15 +5592,15 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         set('f:kid.injuriesSeason|$kid', '0');   // DEBUG → STORY → Export chronicle: 2 injuries of the trigger's kid → line 3
         const imp = E.tsImport({ v: 1, date: '2004-10-02', facts: { 'rep.board': 40 }, story: { flags: { met_bailey: true }, said: {} },
           chron: [{ t: 'kid.injury', d: '2004-09-01', kid: 'p7' }, { t: 'kid.injury', d: '2004-10-01', kid: 'p7' }] }) && line() === 2 && E.TS.facts['flag.met_bailey'] === true && !E.tsImport({ nope: 1 });
-        const d = StoryFormat.parse(E.file()), saved = d.rules.find(x => x.id === 'injured_again');
+        const d = StoryFormat.parse(E.file()), saved = d.rules.find(x => x.id === 'hurt_twice');
         return { dlgValid: !v.length, dlgLines: s0 === 0 && s2 === 2 && s1 === 0 && fb && imp, dlgPlay: named && b0 && n2 && end,
           dlgShape: JSON.stringify(saved.insert.cast) === JSON.stringify({ kid: { sel: '$kid' }, friend: { sel: 'query:bestFriend(kid)', onEmpty: 'fallback:kid' } })
             && saved.insert.nodes.length === 2 && saved.insert.nodes[0].choices[0].next === 'n2' && saved.insert.nodes[0].choices[0].effects[0].who === '$kid'
-            && !StoryValidate(d.rules, d.text).errors.some(e => e.id === 'injured_again') && JSON.stringify(StoryFormat.rule(saved)) === JSON.stringify(saved) };
+            && !StoryValidate(d.rules, d.text).errors.some(e => e.id === 'hurt_twice') && JSON.stringify(StoryFormat.rule(saved)) === JSON.stringify(saved) };
       }));
       // a slot rename follows every reference
       await xp.fill('[data-k="cs.friend.name"]', 'pal'); await xp.dispatchEvent('[data-k="cs.friend.name"]', 'change');
-      xe.dlgRename = await xp.evaluate(() => { const r = StoryEditor.S.rules.find(x => x.id === 'injured_again'), j = JSON.stringify(r);
+      xe.dlgRename = await xp.evaluate(() => { const r = StoryEditor.S.rules.find(x => x.id === 'hurt_twice'), j = JSON.stringify(r);
         return !j.includes('friend') && r.insert.nodes[1].speaker === 'pal' && r.insert.nodes[0].variants[2].speaker === 'pal' && j.includes('"$pal"'); });
       xe.noErrors = !xerr.length;
       await xp.close();

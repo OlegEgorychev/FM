@@ -2,8 +2,21 @@
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.32';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.33';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.33', name: { en: 'Scriptwriter', ru: 'Сценарист' },
+    en: [
+      'When a kid gets injured, he may come to talk — or his best friend comes for him. A second injury this season sounds different.',
+      'Story scenes can now be real conversations: the lines name your own kids (the captain, the top scorer, a best friend), and your answers cost AP or money like any event.',
+      'A conversation that is cut by a reload opens again with the same kid and the same line.',
+      'Under the hood: the story editor builds dialogues (cast, up to 4 nodes, lines with conditions, buttons) and tests them on a sample situation or an exported chronicle.',
+    ],
+    ru: [
+      'Когда ребёнок травмируется, он может прийти поговорить — или за него придёт лучший друг. Вторая травма за сезон звучит иначе.',
+      'Сюжетные сцены теперь могут быть настоящими разговорами: в репликах звучат имена твоих детей (капитан, бомбардир, лучший друг), а ответы стоят ОД или денег, как в событиях.',
+      'Разговор, прерванный перезагрузкой, откроется снова — с тем же ребёнком и той же репликой.',
+      'Под капотом: редактор сюжета собирает диалоги (каст, до 4 узлов, реплики с условиями, кнопки) и проверяет их на тестовой ситуации или экспорте хроники.',
+    ] },
   { v: '3.32', name: { en: 'Chronicle', ru: 'Хроника' },
     en: [
       'The Board is watching: if its trust falls below 20, a letter arrives. Two weeks later, under 10, you are out — and the season is over.',

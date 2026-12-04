@@ -240,14 +240,14 @@ function renameRule(r, id) {
 function dropTexts(r) { for (const k of keysOf(r)) for (const l of ['en', 'ru']) delete S.text[l][k]; }
 function factDef(f) {
   if (!f) return null;
-  if (f[0] === '$') return { id: f, type: rule()?.insert?.cast?.[f.slice(1)] ? 'bool' : typeOfCtx(f), scope: 'ctx' };   // v3.33: a cast slot = set / empty
+  if (f[0] === '$') return { id: f, type: rule()?.insert?.cast?.[f.slice(1)] ? 'slot' : typeOfCtx(f), scope: 'ctx' };   // v3.33: a cast slot = set / empty / same person as another slot
   const d = SCH.facts.find(x => x.id === f); if (d) return d;
   const fam = SCH.families.find(x => f.startsWith(x.prefix) && f.endsWith(x.suffix));
   return fam ? { ...fam, id: f, scope: 'family' } : null;
 }
 function typeOfCtx(v) { return ['$gf', '$ga', '$margin', '$md', '$days', '$daysOut', '$streak', '$from', '$to', '$balance', '$week', '$month', '$daysLeft'].includes(v) ? 'number'
   : ['$friendly', '$fallback'].includes(v) ? 'bool' : v === '$res' ? 'enum' : 'string'; }
-const OPS = { number: ['=', '!=', '<', '<=', '>', '>='], bool: ['is', 'not'], enum: ['=', '!=', 'in'], date: ['=', '!=', '<', '<=', '>', '>='], string: ['=', '!='] };
+const OPS = { slot: ['is', 'not', '=', '!='], number: ['=', '!=', '<', '<=', '>', '>='], bool: ['is', 'not'], enum: ['=', '!=', 'in'], date: ['=', '!=', '<', '<=', '>', '>='], string: ['=', '!='] };
 const OPL = { '=': '=', '!=': '≠', '<': '<', '<=': '≤', '>': '>', '>=': '≥', is: 'is set / true', not: 'is not set / false', in: 'in list' };
 
 /* ---------- validation ---------- */
@@ -326,6 +326,7 @@ function factOptions(r, cur) {
 function valueWidget(def, n, path) {
   const v = n.v;
   if (!def || def.type === 'bool' || n.op === 'is' || n.op === 'not' || !n.op) return '';
+  if (def.type === 'slot') return `<select data-c="${path}.v">${opts(slotVars(rule()).filter(x => x !== n.f).map(x => [x, x]), v)}</select>`;   // v3.33: $friend ≠ $kid
   if (def.type === 'enum' || n.f === '$res') {
     const o = n.f === '$res' ? ['W', 'D', 'L'] : def.options;
     if (n.op === 'in') return `<span>${o.map(x => `<label><input type="checkbox" data-c="${path}.vin" value="${x}" ${[].concat(v || []).includes(x) ? 'checked' : ''}>${x}</label>`).join(' ')}</span>`;
@@ -650,7 +651,7 @@ function onCond(r, el) {
   }
   else if (what === 'f') {
     const v = el.value; leaf.f = v.includes('…') ? v.replace('…', 'x') : v; delete leaf.v; delete leaf.of;
-    const d = factDef(leaf.f); leaf.op = d?.type === 'bool' ? 'is' : '=';
+    const d = factDef(leaf.f); leaf.op = d?.type === 'bool' || d?.type === 'slot' ? 'is' : '=';
     if (d?.scope === 'kid') leaf.of = slotVars(r)[0] || '$kid';
     if (d?.scope === 'pair') leaf.of = ['$a', '$b'];
     if (d?.type === 'enum') leaf.v = d.options?.[0];
@@ -659,6 +660,7 @@ function onCond(r, el) {
   else if (what === 'fam') { const fam = SCH.families.find(f => leaf.f.startsWith(f.prefix) && leaf.f.endsWith(f.suffix)); leaf.f = fam.prefix + slug(el.value).replace(/^r_/, '') + fam.suffix; }
   else if (what === 'of') leaf.of = el.value;
   else if (what === 'ofp') leaf.of = el.value.split(',');
+  else if (what === 'op' && factDef(leaf.f)?.type === 'slot') { leaf.op = el.value; if (['=', '!='].includes(el.value)) leaf.v = leaf.v || slotVars(r).find(x => x !== leaf.f); else delete leaf.v; }
   else if (what === 'op') { leaf.op = el.value; if (el.value === 'is' || el.value === 'not') delete leaf.v; if (el.value === 'in') leaf.v = [].concat(leaf.v ?? []); else if (Array.isArray(leaf.v)) leaf.v = leaf.v[0]; }
   else if (what === 'v') { const d = factDef(leaf.f); leaf.v = d?.type === 'number' ? (el.value === '' ? undefined : Number(el.value)) : el.value; }
   else if (what === 'vin') { const set = new Set([].concat(leaf.v || [])); el.checked ? set.add(el.value) : set.delete(el.value); leaf.v = [...set]; }
