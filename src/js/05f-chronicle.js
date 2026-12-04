@@ -60,6 +60,7 @@ GameState.KID_FACT_GET = {
   'kid.goalsSeason': (s, p) => s.seasonStats?.[p.id]?.goals || 0,
   'kid.wealth': (s, p) => p.wealth,
   'kid.isCaptain': (s, p) => s.duties?.captain === p.id,
+  'kid.injuriesSeason': (s, p) => s.chronicle.filter(e => e.t === 'kid.injury' && e.kid === p.id).length,   // v3.33
 };
 /** Pair facts: (state, idA, idB) → value. pair.band uses the shared v (not one kid's skewed view). */
 GameState.PAIR_FACT_GET = {

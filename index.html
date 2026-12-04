@@ -3508,7 +3508,8 @@ const UNLOCKS = [];   // v3.30: declared only — the full registry ({ id, when:
    entries (rep.change dropped first), SAVE_SLOT = the autosave before a gameOver cutscene, ACT_MD = league matchdays played from which
    acts 2 / 3 / 4 start (act 1 = before matchday 1). Hidden kid attributes reach the facts only as bands (kid.wealth, pair.band). */
 const STORY_RT = { MAX_SCENES_DAY: 1, MAX_NOTES_DAY: 2, QUEUE_DAYS: 3, BENCH_STREAK: 3, CHRON_MAX: 1500, SAVE_SLOT: 'story-before-end',
-  ACT_MD: [1, 7, 13] };
+  ACT_MD: [1, 7, 13],
+  MAX_NODES: 4, MAX_CHOICES: 4, MAX_SLOTS: 4 };   // v3.33 "Scenarist": dialogue nodes, buttons per node, cast slots
 const COACH_FIRST = ['Mark', 'Steve', 'Paul', 'Gary', 'Neil', 'Ian', 'Andy', 'Martin', 'Simon', 'Graham', 'Colin', 'Keith', 'Alan', 'Rob', 'Phil', 'Tony'];
 /* =========================================================
    v3.31.2 SFX — procedural UI sounds (Web Audio, no audio files).
@@ -10571,6 +10572,7 @@ const STORY_SCHEMA = {
     { id: 'kid.goalsSeason', group: 'kid', scope: 'kid', type: 'number', min: 0, max: 100, label: { en: 'Goals this season', ru: 'Голов за сезон' } },
     { id: 'kid.wealth', group: 'kid', scope: 'kid', type: 'enum', options: ['rich', 'middle', 'poor'], label: { en: 'Family wealth (band)', ru: 'Достаток семьи (полоса)' } },
     { id: 'kid.isCaptain', group: 'kid', scope: 'kid', type: 'bool', label: { en: 'Captain', ru: 'Капитан' } },
+    { id: 'kid.injuriesSeason', group: 'kid', scope: 'kid', type: 'number', min: 0, max: 20, label: { en: 'Injuries this season', ru: 'Травм за сезон' } },   // v3.33
     // a pair (via $a / $b)
     { id: 'pair.band', group: 'pair', scope: 'pair', type: 'enum', options: ['best', 'mates', 'neutral', 'cold', 'war'], label: { en: 'Bond band', ru: 'Полоса связи' } },
     { id: 'pair.cause', group: 'pair', scope: 'pair', type: 'enum', options: ['none', 'position', 'grudge', 'blame', 'envy', 'temper', 'unfair'], label: { en: 'Cause of the conflict', ru: 'Причина конфликта' } },
@@ -10599,6 +10601,29 @@ const STORY_SCHEMA = {
     { id: 'money', label: { en: 'Academy money ±', ru: 'Касса академии ±' }, params: [{ id: 'by', type: 'number' }], limit: { abs: 300 } },
     { id: 'schedule', label: { en: 'Run a rule in N days', ru: 'Запустить правило через N дней' }, params: [{ id: 'rule', type: 'rule' }, { id: 'days', type: 'number' }], limit: { min: 1 } },
     { id: 'gameOver', label: { en: 'Game over (ending)', ru: 'Конец игры (концовка)' }, params: [{ id: 'ending', type: 'string' }], limit: { only: 'cutscene' } },
+  ],
+  /* v3.33: who fills a cast slot. arg: 'slot' = another slot's name, 'fact' = a kid fact id (number), 'npc' = an npcs id.
+     ctx = the trigger must bring that var (else the slot is empty). kind: what the slot holds (kid id / adult). */
+  selectors: [
+    { id: '$kid', arg: null, kind: 'kid', ctx: '$kid', label: { en: 'The kid from the trigger', ru: 'Ребёнок из триггера' } },
+    { id: '$a', arg: null, kind: 'kid', ctx: '$a', label: { en: 'Kid A of the pair', ru: 'Ребёнок A из пары' } },
+    { id: '$b', arg: null, kind: 'kid', ctx: '$b', label: { en: 'Kid B of the pair', ru: 'Ребёнок B из пары' } },
+    { id: '$motm', arg: null, kind: 'kid', ctx: '$motm', label: { en: 'Man of the match', ru: 'Лучший игрок матча' } },
+    { id: '$prev', arg: null, kind: 'kid', ctx: '$prev', label: { en: 'The previous captain', ru: 'Прежний капитан' } },
+    { id: '$scorers[0]', arg: null, kind: 'kid', ctx: '$scorers', label: { en: 'The first scorer', ru: 'Автор первого гола' } },
+    { id: 'captain', arg: null, kind: 'kid', label: { en: 'The captain', ru: 'Капитан' } },
+    { id: 'npc', arg: 'npc', kind: 'adult', label: { en: 'An adult (NPC)', ru: 'Взрослый (NPC)' } },
+    { id: 'parent', arg: 'slot', kind: 'adult', label: { en: "A kid's parent", ru: 'Родитель ребёнка' } },
+    { id: 'query:bestFriend', arg: 'slot', kind: 'kid', label: { en: 'Best friend of…', ru: 'Лучший друг…' } },
+    { id: 'query:enemy', arg: 'slot', kind: 'kid', label: { en: 'Worst bond of…', ru: 'Худшие отношения у…' } },
+    { id: 'query:top', arg: 'fact', kind: 'kid', label: { en: 'Highest by a kid fact', ru: 'Лучший по факту' } },
+    { id: 'query:bottom', arg: 'fact', kind: 'kid', label: { en: 'Lowest by a kid fact', ru: 'Худший по факту' } },
+    { id: 'query:witness', arg: null, kind: 'kid', label: { en: 'Someone who is here today', ru: 'Кто-то из пришедших сегодня' } },
+  ],
+  /* slot filters (kid slots); different slots are always different kids */
+  slotFilters: [
+    { id: 'present', label: { en: 'here today', ru: 'сегодня на месте' } },
+    { id: 'fit', label: { en: 'not injured', ru: 'не травмирован' } },
   ],
   npcs: [
     { id: 'bailey', name: { en: 'Mr Bailey', ru: 'мистер Бейли' } },
@@ -10821,6 +10846,7 @@ GameState.KID_FACT_GET = {
   'kid.goalsSeason': (s, p) => s.seasonStats?.[p.id]?.goals || 0,
   'kid.wealth': (s, p) => p.wealth,
   'kid.isCaptain': (s, p) => s.duties?.captain === p.id,
+  'kid.injuriesSeason': (s, p) => s.chronicle.filter(e => e.t === 'kid.injury' && e.kid === p.id).length,   // v3.33
 };
 /** Pair facts: (state, idA, idB) → value. pair.band uses the shared v (not one kid's skewed view). */
 GameState.PAIR_FACT_GET = {
@@ -10951,6 +10977,14 @@ Object.defineProperty(GameState.prototype, 'chronicle', { get() { return this.ch
    Shared by the game (smoke), tools/story-editor.html (it loads this file) and Node (vm). An error blocks saving in the editor;
    a warning does not. Each entry: { id: ruleId | null, msg }.
    ========================================================= */
+/** v3.33: a cast selector string → { id, arg } ('query:top(kid.goalsSeason)' → { id: 'query:top', arg: 'kid.goalsSeason' };
+    'npc:bailey' → { id: 'npc', arg: 'bailey' }; 'parent:kid' → { id: 'parent', arg: 'kid' }; '$kid' → { id: '$kid' }). null = malformed. */
+const storySel = sel => {
+  if (typeof sel !== 'string' || !sel) return null;
+  let m = /^(query:\w+)\(([\w.]+)\)$/.exec(sel); if (m) return { id: m[1], arg: m[2] };
+  m = /^(npc|parent):([\w]+)$/.exec(sel); if (m) return { id: m[1], arg: m[2] };
+  return /^(\$\w+(\[0\])?|captain|query:witness)$/.test(sel) ? { id: sel, arg: null } : null;
+};
 const StoryValidate = (rules, text, { schema = STORY_SCHEMA, assets = null } = {}) => {
   const errors = [], warnings = [], err = (id, msg) => errors.push({ id, msg }), warn = (id, msg) => warnings.push({ id, msg });
   const T = Object.fromEntries(schema.triggers.map(t => [t.id, t])), F = Object.fromEntries(schema.facts.map(f => [f.id, f]));
@@ -10975,7 +11009,27 @@ const StoryValidate = (rules, text, { schema = STORY_SCHEMA, assets = null } = {
     if (t.type === 'time.window' && (!isDate(t.from) || !isDate(t.to) || t.from.length !== t.to.length)) err(id, 'time.window needs from / to in the same format');
     if (t.type === 'rep.change' && t.scale && !['board', 'parents', 'squad'].includes(t.scale)) err(id, `unknown scale "${t.scale}"`);
     const ctxVars = new Set(trig.ctx.filter(c => c.startsWith('$')).map(c => c.slice(1)));
+    // v3.33: the cast — slots become context vars ($friend) and substitutions ({friend})
+    const slots = r.insert?.cast || {}, slotNames = Object.keys(slots), seen = [];
+    const maxSlots = typeof STORY_RT !== 'undefined' ? STORY_RT.MAX_SLOTS : 4;
+    if (slotNames.length > maxSlots) err(id, `more than ${maxSlots} cast slots`);
     if (t.type === 'rule.scheduled') list.forEach(x => (x.effects || []).forEach(e => { if (e.type === 'schedule' && e.rule === id) { const src = T[x.trigger?.type]; (src?.ctx || []).forEach(c => c.startsWith('$') && ctxVars.add(c.slice(1))); } }));
+    for (const name of slotNames) {
+      const def = slots[name] || {}, sel = storySel(def.sel), sd = sel && (schema.selectors || []).find(x => x.id === sel.id);
+      if (!/^[a-z][a-z0-9_]*$/.test(name)) err(id, `bad slot name "${name}"`);
+      if (!sel || !sd) err(id, `slot ${name}: unknown selector "${def.sel}"`);
+      else {
+        if (sd.ctx && !ctxVars.has(sd.ctx.slice(1))) err(id, `slot ${name}: trigger ${t.type} brings no ${sd.ctx}`);
+        if (sd.arg === 'slot' && !seen.includes(sel.arg) && !ctxVars.has(sel.arg)) err(id, `slot ${name}: "${sel.arg}" is not an earlier slot`);
+        if (sd.arg === 'fact' && (F[sel.arg]?.scope !== 'kid' || F[sel.arg]?.type !== 'number')) err(id, `slot ${name}: "${sel.arg}" is not a number kid fact`);
+        if (sd.arg === 'npc' && !schema.npcs.some(n => n.id === sel.arg)) err(id, `slot ${name}: no NPC "${sel.arg}"`);
+      }
+      for (const f of def.filter || []) if (!(schema.slotFilters || []).some(x => x.id === f)) err(id, `slot ${name}: unknown filter "${f}"`);
+      const oe = def.onEmpty || 'drop';
+      if (oe !== 'drop' && !(oe.startsWith('fallback:') && seen.includes(oe.slice(9)))) err(id, `slot ${name}: "if empty" must be drop or fallback:<an earlier slot>`);
+      seen.push(name);
+    }
+    for (const n of slotNames) ctxVars.add(n);
     // conditions
     const walk = n => {
       if (!n) return;
@@ -11055,8 +11109,9 @@ const StoryFormat = {
   TRIGGER: ['type', 'date', 'from', 'to', 'scale', 'rule'],
   LEAF: ['f', 'of', 'op', 'v'],
   REPEAT: ['kind', 'days'],
-  CUTSCENE: ['kind', 'frames', 'epilogue'], FRAME: ['img', 'pan', 'text'],
-  NOTE: ['kind', 'channel', 'text', 'kid'],
+  CUTSCENE: ['kind', 'cast', 'frames', 'epilogue'], FRAME: ['img', 'pan', 'text'],
+  NOTE: ['kind', 'cast', 'channel', 'text', 'kid'],
+  SLOT: ['sel', 'filter', 'onEmpty'],
   EFFECT: ['type', 'name', 'on', 'who', 'a', 'b', 'scale', 'by', 'rule', 'days', 'ending'],
   pick(o, keys) { const r = {}; for (const k of keys) if (o && o[k] !== undefined && o[k] !== null && o[k] !== '') r[k] = o[k]; return r; },
   cond(n) {
@@ -11072,9 +11127,12 @@ const StoryFormat = {
     if (o.trigger) o.trigger = this.pick(o.trigger, this.TRIGGER);
     if (o.if) o.if = this.cond(o.if);
     if (o.repeat) o.repeat = this.pick(o.repeat, this.REPEAT);
-    if (o.insert) o.insert = o.insert.kind === 'cutscene'
-      ? { ...this.pick(o.insert, this.CUTSCENE), frames: (o.insert.frames || []).map(f => this.pick(f, this.FRAME)) }
-      : this.pick(o.insert, this.NOTE);
+    if (o.insert) {
+      o.insert = o.insert.kind === 'cutscene'
+        ? { ...this.pick(o.insert, this.CUTSCENE), frames: (o.insert.frames || []).map(f => this.pick(f, this.FRAME)) }
+        : this.pick(o.insert, this.NOTE);
+      if (o.insert.cast) o.insert.cast = Object.fromEntries(Object.entries(o.insert.cast).map(([k, d]) => [k, this.pick({ ...d, filter: d.filter?.length ? d.filter : undefined }, this.SLOT)]));
+    }
     o.effects = (r.effects || []).map(e => this.pick(e, this.EFFECT));
     return o;
   },
@@ -14099,6 +14157,7 @@ class DebugConsole {
         `<li>${ok(x.repeat.ok)} repeat: ${esc(x.repeat.kind)} ${esc(x.repeat.why)}</li>`,
         `<li>${ok(x.limit)} ${esc(L.t('dbg.st.limit', { k: x.kind, n: x.kind === 'scene' ? st.today.scenes : st.today.notes, m: x.kind === 'scene' ? STORY_RT.MAX_SCENES_DAY : STORY_RT.MAX_NOTES_DAY }))}</li>`,
         x.queued ? `<li>${ok(false)} ${esc(L.t('dbg.st.queued'))}</li>` : '',
+        ...x.cast.map(c => `<li>${ok(c.who != null)} cast <code>${esc(c.slot)} = ${esc(c.sel)}</code> → <b>${esc(c.who == null ? '—' : s.player(c.who) ? squadName(s.player(c.who), s.squad) : c.who)}</b></li>`),   // v3.33
         ...x.conds.map(c => `<li style="padding-left:${c.depth * 16 + 4}px">${ok(c.ok)} <code>${esc(c.text)}</code>${c.actual !== undefined ? ` → <b>${esc(c.actual)}</b>` : ''}</li>`),
         !x.conds.length ? `<li>${ok(true)} ${esc(L.t('dbg.st.noConds'))}</li>` : '',
       ].join('');
@@ -14215,7 +14274,7 @@ class DebugConsole {
         if (!r || eng || ui.events.active || ui.cal.running || ui.storyRules.playing) { this.msg = L.t('dbg.busy'); this.render(); return; }
         const kid = document.getElementById('dbg-st-kid')?.value || this.stKid, q = R.debugItem(s, r.id, { kid, a: kid, b: s.squad.find(p => p.id !== kid)?.id || null });
         if (q.kind === 'scene') { this.close(); ui.storyRules.play(q); return; }
-        R.note(s, r, q.ctx); R.finish(s, q, { scene: false });
+        R.note(s, r, q.ctx, q.cast); R.finish(s, q, { scene: false });
         this.msg = L.t('dbg.st.fired', { id: r.id });
       }
     } else if (id.startsWith('fire:')) {
@@ -17265,10 +17324,62 @@ const StoryRules = {
     if (type === 'rule.done' && (st.fired[r.id] || []).includes(date)) return false;   // a chain never loops back the same day
     const c = { ...ctx };
     if (fit.fallback) c.fallback = true;
+    const cast = this.castFor(s, r, c, date);   // v3.33: who plays it — chosen once, stored with the queue entry
+    if (!cast) return false;
+    Object.assign(c, cast);
     if (!fit.fallback && !this.test(s, r.if, c)) return false;   // (a window keeps trying every morning; its last day is the fallback)
-    st.queue.push({ id: r.id, ctx: c, due: date, prio: r.prio ?? 50, kind: this.kindOf(r), fb: !!fit.fallback });
+    st.queue.push({ id: r.id, ctx: c, cast, due: date, prio: r.prio ?? 50, kind: this.kindOf(r), fb: !!fit.fallback });
     return true;
   },
+
+  /* ---------- v3.33 cast: slots filled by selectors ---------- */
+  /** { slot: kidId | 'npc:<id>' | 'parent:<kidId>' } for r.insert.cast, {} without a cast, null = a slot stayed empty (the rule is skipped). */
+  castFor(s, r, ctx, date = s.calendar?.date) {
+    const slots = r.insert?.cast;
+    if (!slots || !Object.keys(slots).length) return {};
+    const out = {}, used = new Set();
+    for (const [name, def] of Object.entries(slots)) {
+      let v = this.pick(s, r, name, def, ctx, out, used, date);
+      if (v == null && def.onEmpty?.startsWith('fallback:')) v = out[def.onEmpty.slice(9)] ?? null;
+      if (v == null) return null;   // 'drop' (the default): no rule today
+      out[name] = v;
+      if (s.player(v)) used.add(v);
+    }
+    return out;
+  },
+  /** One slot: the candidates by the selector, then the filters; different slots never get the same kid. */
+  pick(s, r, name, def, ctx, cast, used, date) {
+    const sel = storySel(def.sel);
+    if (!sel) return null;
+    const kidOf = slot => cast[slot] ?? ctx[slot];
+    let ids = [];
+    if (sel.id[0] === '$') { const k = sel.id.slice(1).replace('[0]', ''); const v = ctx[k]; ids = [Array.isArray(v) ? v[0] : v]; }
+    else if (sel.id === 'captain') ids = [s.duties?.captain];
+    else if (sel.id === 'npc') return STORY_SCHEMA.npcs.some(n => n.id === sel.arg) ? 'npc:' + sel.arg : null;
+    else if (sel.id === 'parent') { const k = kidOf(sel.arg); return s.player(k) ? 'parent:' + k : null; }
+    else if (sel.id === 'query:bestFriend' || sel.id === 'query:enemy') {
+      const k = kidOf(sel.arg); if (!s.player(k) || !s.bonds) return null;
+      const ok = sel.id === 'query:bestFriend' ? ['best', 'mates'] : ['cold', 'war'], sign = sel.id === 'query:bestFriend' ? -1 : 1;
+      ids = s.squad.filter(p => p.id !== k).map(p => ({ id: p.id, v: s.bondV(k, p.id) })).filter(x => ok.includes(bondBand(x.v)))
+        .sort((a, b) => sign * (a.v - b.v) || (a.id < b.id ? -1 : 1)).map(x => x.id);
+    }
+    else if (sel.id === 'query:top' || sel.id === 'query:bottom') {
+      const sign = sel.id === 'query:top' ? -1 : 1;
+      ids = s.squad.map(p => ({ id: p.id, v: s.factOf(p.id, sel.arg) })).filter(x => typeof x.v === 'number')
+        .sort((a, b) => sign * (a.v - b.v) || (a.id < b.id ? -1 : 1)).map(x => x.id);
+    }
+    else if (sel.id === 'query:witness') {
+      const rnd = seeded(date + '#sr#' + r.id + '#' + name);
+      ids = s.squad.filter(p => p.available && !p.absentToday).map(p => ({ id: p.id, k: rnd() })).sort((a, b) => a.k - b.k).map(x => x.id);
+    }
+    const f = def.filter || [];
+    return ids.find(id => {
+      const p = s.player(id);
+      return p && !used.has(id) && (!f.includes('present') || (p.available && !p.absentToday)) && (!f.includes('fit') || !(p.injuryDays > 0));
+    }) ?? null;
+  },
+  /** The stored cast is still playable (kids still in the squad). */
+  castOk(s, q) { return Object.values(q.cast || {}).every(v => typeof v !== 'string' || v.startsWith('npc:') || !!s.player(v.startsWith('parent:') ? v.slice(7) : v)); },
 
   /* ---------- conditions (data): { all: [] } · { any: [] } · { not: node } · { f, op, v, of } ---------- */
   test(s, node, ctx) {
@@ -17305,14 +17416,14 @@ const StoryRules = {
   /* ---------- playing ---------- */
   sorted(st, kind) { return st.queue.filter(q => q.kind === kind).sort((a, b) => b.prio - a.prio || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)); },
   /** Still valid when its turn comes? (a fallback / a deleted rule …) */
-  stillOk(s, q) { const r = this.rule(q.id); return !!r && (q.fb || this.test(s, r.if, q.ctx)); },
+  stillOk(s, q) { const r = this.rule(q.id); return !!r && this.castOk(s, q) && (q.fb || this.test(s, r.if, q.ctx)); },
   flushNotes(s) {
     const st = this.st(s);
     for (const q of this.sorted(st, 'note')) {
       if (st.today.notes >= STORY_RT.MAX_NOTES_DAY) break;
       if (!this.stillOk(s, q)) { this.drop(st, q); continue; }
       this.mark(s, q);
-      this.note(s, this.rule(q.id), q.ctx);
+      this.note(s, this.rule(q.id), q.ctx, q.cast);
       this.finish(s, q, { scene: false });
     }
   },
@@ -17345,8 +17456,18 @@ const StoryRules = {
 
   /* ---------- DEBUG.EXE → STORY ---------- */
   /** "Why not": the trigger today, repeat, queue, the day's limit and every condition (✓ / ✗ + the actual value). ctx = a test context. */
-  explain(s, r, ctx = {}) {
+  explain(s, r, ctx0 = {}) {
     s.facts(true);
+    // v3.33: the cast, slot by slot (who, or the first empty slot)
+    const cast = [], got = {}, used = new Set();
+    for (const [name, def] of Object.entries(r.insert?.cast || {})) {
+      let v = this.pick(s, r, name, def, ctx0, got, used, s.calendar?.date);
+      if (v == null && def.onEmpty?.startsWith('fallback:')) v = got[def.onEmpty.slice(9)] ?? null;
+      cast.push({ slot: name, sel: def.sel, who: v });
+      if (v == null) break;
+      got[name] = v; if (s.player(v)) used.add(v);
+    }
+    const castOk = cast.every(c => c.who != null), ctx = { ...ctx0, ...got };
     const date = s.calendar?.date || '', st = this.st(s), t = r.trigger || {}, fired = st.fired[r.id] || [], last = fired[fired.length - 1];
     const timed = t.type === 'time.date' || t.type === 'time.window';
     const fit = timed ? this.triggerFits(r, 'time.date', { date }, date, false) : null;
@@ -17376,24 +17497,34 @@ const StoryRules = {
     const condOk = walk(r.if, 0);
     const queued = st.queue.some(q => q.id === r.id);
     return { id: r.id, kind, trigger, repeat: rep, limit, queued, condOk, conds, fired: fired.slice(-5), count: fired.length,
-      would: (trigger.today !== false) && rep.ok && limit && (condOk || trigger.fallback) && !queued };
+      cast, castOk, would: (trigger.today !== false) && rep.ok && limit && castOk && (condOk || trigger.fallback) && !queued };
   },
   /** DEBUG "Fire now": a queue item that ignores conditions and does not count as a repeat. */
-  debugItem(s, id, ctx = {}) { const r = this.rule(id); return r ? { id, ctx: { ...ctx }, due: s.calendar.date, prio: r.prio ?? 50, kind: this.kindOf(r), fb: true, dbg: true } : null; },
+  debugItem(s, id, ctx = {}) {
+    const r = this.rule(id); if (!r) return null;
+    const cast = this.castFor(s, r, ctx) || {};   // (an empty slot stays empty here: DEBUG shows the scene anyway)
+    return { id, ctx: { ...ctx, ...cast }, cast, due: s.calendar.date, prio: r.prio ?? 50, kind: this.kindOf(r), fb: true, dbg: true };
+  },
 
   /* ---------- notes ---------- */
   /** Text substitutions for a rule's lines (the diary resolves { pid } / { team } itself). */
-  vars(s, ctx) {
+  vars(s, ctx, cast = null) {
     const v = {};
     for (const [k, x] of Object.entries(ctx || {})) if (x == null || typeof x !== 'object') v[k] = x;
     for (const k of ['kid', 'a', 'b', 'motm', 'prev']) if (ctx?.[k] && s.player(ctx[k])) v[k] = { pid: ctx[k] };
+    for (const [k, x] of Object.entries(cast || {})) {   // v3.33: cast slots — a kid's name (nominative), an NPC, "Mr. <surname>"
+      if (typeof x !== 'string') continue;
+      if (x.startsWith('npc:')) { const n = STORY_SCHEMA.npcs.find(y => y.id === x.slice(4)); v[k] = n ? n.name[L.code] || n.name.en : x; }
+      else if (x.startsWith('parent:')) { const p = s.player(x.slice(7)); v[k] = p ? L.t('talk.parentName', { s: L.name(p.surname) }) : ''; }
+      else if (s.player(x)) v[k] = { pid: x };
+    }
     if (ctx?.opp != null) { const t = s.league?.team?.(ctx.opp); v.opp = { team: t?.name || String(ctx.opp) }; }
     if (ctx?.gf != null) v.score = `${ctx.gf}:${ctx.ga}`;
     v.coach = s.coach?.last || '';
     return v;
   },
-  note(s, r, ctx) {
-    const n = r.insert || {}, date = s.calendar.date, key = n.text || `sr.${r.id}.note`, vars = this.vars(s, ctx);
+  note(s, r, ctx, cast = null) {
+    const n = r.insert || {}, date = s.calendar.date, key = n.text || `sr.${r.id}.note`, vars = this.vars(s, ctx, cast);
     const kid = n.kid ? s.player(this.slot(n.kid, ctx)) : null;
     if (n.channel === 'notebook' && kid) { s.addClue(kid, { date, source: 'story', ref: r.id, signal: null, textKey: key }); return; }
     s.addDiary({ date, key, vars, cls: 'ev', ...(n.channel === 'brief' ? { imp: true } : {}) });
@@ -17471,7 +17602,7 @@ class StoryPlayer {
     const ends = (r.effects || []).some(e => e.type === 'gameOver');
     StoryRules.mark(s, q);   // in memory only: closing the game mid-scene → the saved queue still has it, it plays again (effects are never lost)
     if (ends) { s.save(); try { localStorage.setItem(StoryPlayer.slotKey(), localStorage.getItem(GameState.KEY)); } catch (e) {} }   // the save before the end (this rule already played)
-    const vars = Object.fromEntries(Object.entries(StoryRules.vars(s, q.ctx)).map(([k, v]) => [k, v && typeof v === 'object' ? this.ui.v(v) : v]));
+    const vars = Object.fromEntries(Object.entries(StoryRules.vars(s, q.ctx, q.cast)).map(([k, v]) => [k, v && typeof v === 'object' ? this.ui.v(v) : v]));
     const scene = { frames: (r.insert.frames || []).map(f => ({ img: f.img, pan: f.pan || 'in', text: (f.text || []).map(t => L.t(t, vars)) })) };
     this.playing = true;
     this.ui.story.cutscene.play(scene, () => {

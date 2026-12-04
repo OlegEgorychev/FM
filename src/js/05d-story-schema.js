@@ -72,6 +72,7 @@ const STORY_SCHEMA = {
     { id: 'kid.goalsSeason', group: 'kid', scope: 'kid', type: 'number', min: 0, max: 100, label: { en: 'Goals this season', ru: 'Голов за сезон' } },
     { id: 'kid.wealth', group: 'kid', scope: 'kid', type: 'enum', options: ['rich', 'middle', 'poor'], label: { en: 'Family wealth (band)', ru: 'Достаток семьи (полоса)' } },
     { id: 'kid.isCaptain', group: 'kid', scope: 'kid', type: 'bool', label: { en: 'Captain', ru: 'Капитан' } },
+    { id: 'kid.injuriesSeason', group: 'kid', scope: 'kid', type: 'number', min: 0, max: 20, label: { en: 'Injuries this season', ru: 'Травм за сезон' } },   // v3.33
     // a pair (via $a / $b)
     { id: 'pair.band', group: 'pair', scope: 'pair', type: 'enum', options: ['best', 'mates', 'neutral', 'cold', 'war'], label: { en: 'Bond band', ru: 'Полоса связи' } },
     { id: 'pair.cause', group: 'pair', scope: 'pair', type: 'enum', options: ['none', 'position', 'grudge', 'blame', 'envy', 'temper', 'unfair'], label: { en: 'Cause of the conflict', ru: 'Причина конфликта' } },
@@ -100,6 +101,29 @@ const STORY_SCHEMA = {
     { id: 'money', label: { en: 'Academy money ±', ru: 'Касса академии ±' }, params: [{ id: 'by', type: 'number' }], limit: { abs: 300 } },
     { id: 'schedule', label: { en: 'Run a rule in N days', ru: 'Запустить правило через N дней' }, params: [{ id: 'rule', type: 'rule' }, { id: 'days', type: 'number' }], limit: { min: 1 } },
     { id: 'gameOver', label: { en: 'Game over (ending)', ru: 'Конец игры (концовка)' }, params: [{ id: 'ending', type: 'string' }], limit: { only: 'cutscene' } },
+  ],
+  /* v3.33: who fills a cast slot. arg: 'slot' = another slot's name, 'fact' = a kid fact id (number), 'npc' = an npcs id.
+     ctx = the trigger must bring that var (else the slot is empty). kind: what the slot holds (kid id / adult). */
+  selectors: [
+    { id: '$kid', arg: null, kind: 'kid', ctx: '$kid', label: { en: 'The kid from the trigger', ru: 'Ребёнок из триггера' } },
+    { id: '$a', arg: null, kind: 'kid', ctx: '$a', label: { en: 'Kid A of the pair', ru: 'Ребёнок A из пары' } },
+    { id: '$b', arg: null, kind: 'kid', ctx: '$b', label: { en: 'Kid B of the pair', ru: 'Ребёнок B из пары' } },
+    { id: '$motm', arg: null, kind: 'kid', ctx: '$motm', label: { en: 'Man of the match', ru: 'Лучший игрок матча' } },
+    { id: '$prev', arg: null, kind: 'kid', ctx: '$prev', label: { en: 'The previous captain', ru: 'Прежний капитан' } },
+    { id: '$scorers[0]', arg: null, kind: 'kid', ctx: '$scorers', label: { en: 'The first scorer', ru: 'Автор первого гола' } },
+    { id: 'captain', arg: null, kind: 'kid', label: { en: 'The captain', ru: 'Капитан' } },
+    { id: 'npc', arg: 'npc', kind: 'adult', label: { en: 'An adult (NPC)', ru: 'Взрослый (NPC)' } },
+    { id: 'parent', arg: 'slot', kind: 'adult', label: { en: "A kid's parent", ru: 'Родитель ребёнка' } },
+    { id: 'query:bestFriend', arg: 'slot', kind: 'kid', label: { en: 'Best friend of…', ru: 'Лучший друг…' } },
+    { id: 'query:enemy', arg: 'slot', kind: 'kid', label: { en: 'Worst bond of…', ru: 'Худшие отношения у…' } },
+    { id: 'query:top', arg: 'fact', kind: 'kid', label: { en: 'Highest by a kid fact', ru: 'Лучший по факту' } },
+    { id: 'query:bottom', arg: 'fact', kind: 'kid', label: { en: 'Lowest by a kid fact', ru: 'Худший по факту' } },
+    { id: 'query:witness', arg: null, kind: 'kid', label: { en: 'Someone who is here today', ru: 'Кто-то из пришедших сегодня' } },
+  ],
+  /* slot filters (kid slots); different slots are always different kids */
+  slotFilters: [
+    { id: 'present', label: { en: 'here today', ru: 'сегодня на месте' } },
+    { id: 'fit', label: { en: 'not injured', ru: 'не травмирован' } },
   ],
   npcs: [
     { id: 'bailey', name: { en: 'Mr Bailey', ru: 'мистер Бейли' } },

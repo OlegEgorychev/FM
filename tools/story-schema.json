@@ -637,6 +637,18 @@
       }
     },
     {
+      "id": "kid.injuriesSeason",
+      "group": "kid",
+      "scope": "kid",
+      "type": "number",
+      "min": 0,
+      "max": 20,
+      "label": {
+        "en": "Injuries this season",
+        "ru": "Травм за сезон"
+      }
+    },
+    {
       "id": "pair.band",
       "group": "pair",
       "scope": "pair",
@@ -924,6 +936,156 @@
       ],
       "limit": {
         "only": "cutscene"
+      }
+    }
+  ],
+  "selectors": [
+    {
+      "id": "$kid",
+      "arg": null,
+      "kind": "kid",
+      "ctx": "$kid",
+      "label": {
+        "en": "The kid from the trigger",
+        "ru": "Ребёнок из триггера"
+      }
+    },
+    {
+      "id": "$a",
+      "arg": null,
+      "kind": "kid",
+      "ctx": "$a",
+      "label": {
+        "en": "Kid A of the pair",
+        "ru": "Ребёнок A из пары"
+      }
+    },
+    {
+      "id": "$b",
+      "arg": null,
+      "kind": "kid",
+      "ctx": "$b",
+      "label": {
+        "en": "Kid B of the pair",
+        "ru": "Ребёнок B из пары"
+      }
+    },
+    {
+      "id": "$motm",
+      "arg": null,
+      "kind": "kid",
+      "ctx": "$motm",
+      "label": {
+        "en": "Man of the match",
+        "ru": "Лучший игрок матча"
+      }
+    },
+    {
+      "id": "$prev",
+      "arg": null,
+      "kind": "kid",
+      "ctx": "$prev",
+      "label": {
+        "en": "The previous captain",
+        "ru": "Прежний капитан"
+      }
+    },
+    {
+      "id": "$scorers[0]",
+      "arg": null,
+      "kind": "kid",
+      "ctx": "$scorers",
+      "label": {
+        "en": "The first scorer",
+        "ru": "Автор первого гола"
+      }
+    },
+    {
+      "id": "captain",
+      "arg": null,
+      "kind": "kid",
+      "label": {
+        "en": "The captain",
+        "ru": "Капитан"
+      }
+    },
+    {
+      "id": "npc",
+      "arg": "npc",
+      "kind": "adult",
+      "label": {
+        "en": "An adult (NPC)",
+        "ru": "Взрослый (NPC)"
+      }
+    },
+    {
+      "id": "parent",
+      "arg": "slot",
+      "kind": "adult",
+      "label": {
+        "en": "A kid's parent",
+        "ru": "Родитель ребёнка"
+      }
+    },
+    {
+      "id": "query:bestFriend",
+      "arg": "slot",
+      "kind": "kid",
+      "label": {
+        "en": "Best friend of…",
+        "ru": "Лучший друг…"
+      }
+    },
+    {
+      "id": "query:enemy",
+      "arg": "slot",
+      "kind": "kid",
+      "label": {
+        "en": "Worst bond of…",
+        "ru": "Худшие отношения у…"
+      }
+    },
+    {
+      "id": "query:top",
+      "arg": "fact",
+      "kind": "kid",
+      "label": {
+        "en": "Highest by a kid fact",
+        "ru": "Лучший по факту"
+      }
+    },
+    {
+      "id": "query:bottom",
+      "arg": "fact",
+      "kind": "kid",
+      "label": {
+        "en": "Lowest by a kid fact",
+        "ru": "Худший по факту"
+      }
+    },
+    {
+      "id": "query:witness",
+      "arg": null,
+      "kind": "kid",
+      "label": {
+        "en": "Someone who is here today",
+        "ru": "Кто-то из пришедших сегодня"
+      }
+    }
+  ],
+  "slotFilters": [
+    {
+      "id": "present",
+      "label": {
+        "en": "here today",
+        "ru": "сегодня на месте"
+      }
+    },
+    {
+      "id": "fit",
+      "label": {
+        "en": "not injured",
+        "ru": "не травмирован"
       }
     }
   ],

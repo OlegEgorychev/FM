@@ -203,6 +203,7 @@ class DebugConsole {
         `<li>${ok(x.repeat.ok)} repeat: ${esc(x.repeat.kind)} ${esc(x.repeat.why)}</li>`,
         `<li>${ok(x.limit)} ${esc(L.t('dbg.st.limit', { k: x.kind, n: x.kind === 'scene' ? st.today.scenes : st.today.notes, m: x.kind === 'scene' ? STORY_RT.MAX_SCENES_DAY : STORY_RT.MAX_NOTES_DAY }))}</li>`,
         x.queued ? `<li>${ok(false)} ${esc(L.t('dbg.st.queued'))}</li>` : '',
+        ...x.cast.map(c => `<li>${ok(c.who != null)} cast <code>${esc(c.slot)} = ${esc(c.sel)}</code> → <b>${esc(c.who == null ? '—' : s.player(c.who) ? squadName(s.player(c.who), s.squad) : c.who)}</b></li>`),   // v3.33
         ...x.conds.map(c => `<li style="padding-left:${c.depth * 16 + 4}px">${ok(c.ok)} <code>${esc(c.text)}</code>${c.actual !== undefined ? ` → <b>${esc(c.actual)}</b>` : ''}</li>`),
         !x.conds.length ? `<li>${ok(true)} ${esc(L.t('dbg.st.noConds'))}</li>` : '',
       ].join('');
@@ -319,7 +320,7 @@ class DebugConsole {
         if (!r || eng || ui.events.active || ui.cal.running || ui.storyRules.playing) { this.msg = L.t('dbg.busy'); this.render(); return; }
         const kid = document.getElementById('dbg-st-kid')?.value || this.stKid, q = R.debugItem(s, r.id, { kid, a: kid, b: s.squad.find(p => p.id !== kid)?.id || null });
         if (q.kind === 'scene') { this.close(); ui.storyRules.play(q); return; }
-        R.note(s, r, q.ctx); R.finish(s, q, { scene: false });
+        R.note(s, r, q.ctx, q.cast); R.finish(s, q, { scene: false });
         this.msg = L.t('dbg.st.fired', { id: r.id });
       }
     } else if (id.startsWith('fire:')) {

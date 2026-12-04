@@ -634,5 +634,6 @@ const UNLOCKS = [];   // v3.30: declared only — the full registry ({ id, when:
    entries (rep.change dropped first), SAVE_SLOT = the autosave before a gameOver cutscene, ACT_MD = league matchdays played from which
    acts 2 / 3 / 4 start (act 1 = before matchday 1). Hidden kid attributes reach the facts only as bands (kid.wealth, pair.band). */
 const STORY_RT = { MAX_SCENES_DAY: 1, MAX_NOTES_DAY: 2, QUEUE_DAYS: 3, BENCH_STREAK: 3, CHRON_MAX: 1500, SAVE_SLOT: 'story-before-end',
-  ACT_MD: [1, 7, 13] };
+  ACT_MD: [1, 7, 13],
+  MAX_NODES: 4, MAX_CHOICES: 4, MAX_SLOTS: 4 };   // v3.33 "Scenarist": dialogue nodes, buttons per node, cast slots
 const COACH_FIRST = ['Mark', 'Steve', 'Paul', 'Gary', 'Neil', 'Ian', 'Andy', 'Martin', 'Simon', 'Graham', 'Colin', 'Keith', 'Alan', 'Rob', 'Phil', 'Tony'];

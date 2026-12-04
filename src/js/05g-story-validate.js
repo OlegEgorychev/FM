@@ -3,6 +3,14 @@
    Shared by the game (smoke), tools/story-editor.html (it loads this file) and Node (vm). An error blocks saving in the editor;
    a warning does not. Each entry: { id: ruleId | null, msg }.
    ========================================================= */
+/** v3.33: a cast selector string → { id, arg } ('query:top(kid.goalsSeason)' → { id: 'query:top', arg: 'kid.goalsSeason' };
+    'npc:bailey' → { id: 'npc', arg: 'bailey' }; 'parent:kid' → { id: 'parent', arg: 'kid' }; '$kid' → { id: '$kid' }). null = malformed. */
+const storySel = sel => {
+  if (typeof sel !== 'string' || !sel) return null;
+  let m = /^(query:\w+)\(([\w.]+)\)$/.exec(sel); if (m) return { id: m[1], arg: m[2] };
+  m = /^(npc|parent):([\w]+)$/.exec(sel); if (m) return { id: m[1], arg: m[2] };
+  return /^(\$\w+(\[0\])?|captain|query:witness)$/.test(sel) ? { id: sel, arg: null } : null;
+};
 const StoryValidate = (rules, text, { schema = STORY_SCHEMA, assets = null } = {}) => {
   const errors = [], warnings = [], err = (id, msg) => errors.push({ id, msg }), warn = (id, msg) => warnings.push({ id, msg });
   const T = Object.fromEntries(schema.triggers.map(t => [t.id, t])), F = Object.fromEntries(schema.facts.map(f => [f.id, f]));
@@ -27,7 +35,27 @@ const StoryValidate = (rules, text, { schema = STORY_SCHEMA, assets = null } = {
     if (t.type === 'time.window' && (!isDate(t.from) || !isDate(t.to) || t.from.length !== t.to.length)) err(id, 'time.window needs from / to in the same format');
     if (t.type === 'rep.change' && t.scale && !['board', 'parents', 'squad'].includes(t.scale)) err(id, `unknown scale "${t.scale}"`);
     const ctxVars = new Set(trig.ctx.filter(c => c.startsWith('$')).map(c => c.slice(1)));
+    // v3.33: the cast — slots become context vars ($friend) and substitutions ({friend})
+    const slots = r.insert?.cast || {}, slotNames = Object.keys(slots), seen = [];
+    const maxSlots = typeof STORY_RT !== 'undefined' ? STORY_RT.MAX_SLOTS : 4;
+    if (slotNames.length > maxSlots) err(id, `more than ${maxSlots} cast slots`);
     if (t.type === 'rule.scheduled') list.forEach(x => (x.effects || []).forEach(e => { if (e.type === 'schedule' && e.rule === id) { const src = T[x.trigger?.type]; (src?.ctx || []).forEach(c => c.startsWith('$') && ctxVars.add(c.slice(1))); } }));
+    for (const name of slotNames) {
+      const def = slots[name] || {}, sel = storySel(def.sel), sd = sel && (schema.selectors || []).find(x => x.id === sel.id);
+      if (!/^[a-z][a-z0-9_]*$/.test(name)) err(id, `bad slot name "${name}"`);
+      if (!sel || !sd) err(id, `slot ${name}: unknown selector "${def.sel}"`);
+      else {
+        if (sd.ctx && !ctxVars.has(sd.ctx.slice(1))) err(id, `slot ${name}: trigger ${t.type} brings no ${sd.ctx}`);
+        if (sd.arg === 'slot' && !seen.includes(sel.arg) && !ctxVars.has(sel.arg)) err(id, `slot ${name}: "${sel.arg}" is not an earlier slot`);
+        if (sd.arg === 'fact' && (F[sel.arg]?.scope !== 'kid' || F[sel.arg]?.type !== 'number')) err(id, `slot ${name}: "${sel.arg}" is not a number kid fact`);
+        if (sd.arg === 'npc' && !schema.npcs.some(n => n.id === sel.arg)) err(id, `slot ${name}: no NPC "${sel.arg}"`);
+      }
+      for (const f of def.filter || []) if (!(schema.slotFilters || []).some(x => x.id === f)) err(id, `slot ${name}: unknown filter "${f}"`);
+      const oe = def.onEmpty || 'drop';
+      if (oe !== 'drop' && !(oe.startsWith('fallback:') && seen.includes(oe.slice(9)))) err(id, `slot ${name}: "if empty" must be drop or fallback:<an earlier slot>`);
+      seen.push(name);
+    }
+    for (const n of slotNames) ctxVars.add(n);
     // conditions
     const walk = n => {
       if (!n) return;
@@ -107,8 +135,9 @@ const StoryFormat = {
   TRIGGER: ['type', 'date', 'from', 'to', 'scale', 'rule'],
   LEAF: ['f', 'of', 'op', 'v'],
   REPEAT: ['kind', 'days'],
-  CUTSCENE: ['kind', 'frames', 'epilogue'], FRAME: ['img', 'pan', 'text'],
-  NOTE: ['kind', 'channel', 'text', 'kid'],
+  CUTSCENE: ['kind', 'cast', 'frames', 'epilogue'], FRAME: ['img', 'pan', 'text'],
+  NOTE: ['kind', 'cast', 'channel', 'text', 'kid'],
+  SLOT: ['sel', 'filter', 'onEmpty'],
   EFFECT: ['type', 'name', 'on', 'who', 'a', 'b', 'scale', 'by', 'rule', 'days', 'ending'],
   pick(o, keys) { const r = {}; for (const k of keys) if (o && o[k] !== undefined && o[k] !== null && o[k] !== '') r[k] = o[k]; return r; },
   cond(n) {
@@ -124,9 +153,12 @@ const StoryFormat = {
     if (o.trigger) o.trigger = this.pick(o.trigger, this.TRIGGER);
     if (o.if) o.if = this.cond(o.if);
     if (o.repeat) o.repeat = this.pick(o.repeat, this.REPEAT);
-    if (o.insert) o.insert = o.insert.kind === 'cutscene'
-      ? { ...this.pick(o.insert, this.CUTSCENE), frames: (o.insert.frames || []).map(f => this.pick(f, this.FRAME)) }
-      : this.pick(o.insert, this.NOTE);
+    if (o.insert) {
+      o.insert = o.insert.kind === 'cutscene'
+        ? { ...this.pick(o.insert, this.CUTSCENE), frames: (o.insert.frames || []).map(f => this.pick(f, this.FRAME)) }
+        : this.pick(o.insert, this.NOTE);
+      if (o.insert.cast) o.insert.cast = Object.fromEntries(Object.entries(o.insert.cast).map(([k, d]) => [k, this.pick({ ...d, filter: d.filter?.length ? d.filter : undefined }, this.SLOT)]));
+    }
     o.effects = (r.effects || []).map(e => this.pick(e, this.EFFECT));
     return o;
   },

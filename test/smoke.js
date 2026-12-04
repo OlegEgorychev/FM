@@ -5174,6 +5174,59 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       });
       check('v3.32 rules runtime (units): effect limits (morale 10 / 20, rep 15, bond 20, gameOver cutscene-only, money never into debt); repeat once / season / every N days / always; conditions as data (= ≠ < ≤ > ≥, exists / not, in, all / any / not, kid facts via $kid, $ctx); windows (MM-DD, over New Year, fallback on the last day), dates, scale / self filters; notes: brief = important line, notebook clue, ≤ 2 a day, conditions re-checked; no random event on a story-scene day; ≤ 2 ms a signal with 200 rules',
         Object.entries(ru).every(([k, v]) => k === 'ms' || v === true), JSON.stringify(ru));
+      // v3.33 cast: every selector on the live squad, filters, distinct slots, drop / fallback, stored with the queue entry, validation
+      const cs = await rp.evaluate(() => {
+        const s = YAM.game, R = StoryRules, out = {}, d = s.calendar.date, keep = { story: JSON.stringify(s.story), bonds: JSON.stringify(s.bonds), cap: s.duties?.captain };
+        const [k0, k1, k2, k3, k4] = s.squad, rule = cast => ({ id: 'c_' + Object.keys(cast).join('_'), trigger: { type: 'kid.join' }, insert: { kind: 'note', channel: 'diary', text: 'sr.c.n', cast } });
+        const C = (cast, ctx = {}) => R.castFor(s, rule(cast), ctx, d);
+        const ctx = { kid: k0.id, a: k1.id, b: k2.id, motm: k3.id, scorers: [k4.id, k1.id] };
+        s.duties = { ...(s.duties || {}), captain: k2.id };
+        out.ctx = JSON.stringify(C({ x: { sel: '$kid' }, y: { sel: '$scorers[0]' }, z: { sel: '$motm' } }, ctx)) === JSON.stringify({ x: k0.id, y: k4.id, z: k3.id });
+        out.captain = C({ c: { sel: 'captain' } }).c === k2.id;
+        out.npc = C({ n: { sel: 'npc:bailey' } }).n === 'npc:bailey' && C({ n: { sel: 'npc:nobody' } }) === null;
+        out.parent = C({ kid: { sel: '$kid' }, p: { sel: 'parent:kid' } }, ctx).p === 'parent:' + k0.id;
+        for (const p of s.squad) if (p !== k0) s.addBond(k0.id, p.id, -s.bondV(k0.id, p.id));   // everyone neutral to k0
+        s.addBond(k0.id, k1.id, 100); s.addBond(k0.id, k3.id, -100);
+        out.friend = C({ kid: { sel: '$kid' }, f: { sel: 'query:bestFriend(kid)' }, e: { sel: 'query:enemy(kid)' } }, ctx).f === k1.id
+          && C({ kid: { sel: '$kid' }, e: { sel: 'query:enemy(kid)' } }, ctx).e === k3.id;
+        s.addBond(k0.id, k1.id, -s.bondV(k0.id, k1.id));
+        out.friendNone = C({ kid: { sel: '$kid' }, f: { sel: 'query:bestFriend(kid)' } }, ctx) === null
+          && C({ kid: { sel: '$kid' }, f: { sel: 'query:bestFriend(kid)', onEmpty: 'fallback:kid' } }, ctx)?.f === k0.id;
+        const m = s.squad.map(p => p.dyn.morale); s.squad.forEach((p, i) => { p.dyn.morale = 30 + i; });
+        out.topBottom = C({ t: { sel: 'query:top(kid.morale)' } }).t === s.squad.at(-1).id && C({ b: { sel: 'query:bottom(kid.morale)' } }).b === k0.id;
+        s.squad.forEach((p, i) => { p.dyn.morale = m[i]; });
+        const w1 = C({ w: { sel: 'query:witness' } }).w, w2 = C({ w: { sel: 'query:witness' } }).w;
+        out.witness = !!w1 && w1 === w2 && s.player(w1).available && !s.player(w1).absentToday;
+        const inj = k0.injuryDays; k0.injuryDays = 3;
+        out.fit = C({ x: { sel: '$kid', filter: ['fit'] } }, ctx) === null && !!C({ x: { sel: '$kid' } }, ctx);
+        k0.injuryDays = inj; const ab = k0.absentToday; k0.absentToday = 'skipped';
+        out.present = C({ x: { sel: '$kid', filter: ['present'] } }, ctx) === null;
+        k0.absentToday = ab;
+        out.distinct = C({ x: { sel: '$b' }, c: { sel: 'captain' } }, ctx) === null;   // the captain is $b: one kid, two slots → empty
+        // the queue: a dropped cast is not queued; a cast is stored with the entry (survives the save) and its kids name the text
+        Object.assign(I18N.en, { 'sr.c.n': 'With {friend}' }); Object.assign(I18N.ru, { 'sr.c.n': 'С {friend}' });
+        s.addBond(k0.id, k1.id, 100);
+        R.use([{ id: 'cq', trigger: { type: 'kid.join' }, repeat: { kind: 'always' }, if: { all: [{ f: 'kid.morale', of: '$friend', op: '>=', v: 0 }] },
+          insert: { kind: 'cutscene', cast: { kid: { sel: '$kid' }, friend: { sel: 'query:bestFriend(kid)' } }, frames: [{ img: 'assets/office.webp', text: ['sr.c.n'] }] } },
+          { id: 'cd', trigger: { type: 'kid.join' }, repeat: { kind: 'always' }, insert: { kind: 'cutscene', cast: { n: { sel: 'npc:nobody' } }, frames: [{ img: 'assets/office.webp', text: ['sr.c.n'] }] } }]);
+        s.story.queue = []; s.signal('kid.join', { kid: k0.id }); s.save();
+        const q = s.story.queue.find(x => x.id === 'cq'), disk = JSON.parse(localStorage.getItem(GameState.KEY)).story.queue.find(x => x.id === 'cq');
+        out.queued = !!q && q.cast.friend === k1.id && q.ctx.friend === k1.id && !s.story.queue.some(x => x.id === 'cd') && disk?.cast?.friend === k1.id
+          && L.t('sr.c.n', Object.fromEntries(Object.entries(R.vars(s, q.ctx, q.cast)).map(([kk, v]) => [kk, v && typeof v === 'object' ? YAM.ui.v(v) : v]))).includes(L.name(k1.surname));
+        out.explain = (x => x.castOk && x.cast.length === 2 && x.cast[1].who === k1.id)(R.explain(s, R.rule('cq'), { kid: k0.id }));
+        out.castOk = R.castOk(s, q) && !R.castOk(s, { ...q, cast: { ...q.cast, friend: 'ghost' } });
+        // the validator: unknown selector / filter, a slot arg that is not an earlier slot, a trigger without the var, $slot usable in conditions
+        const vr = (cast, trig = 'kid.join', cond) => StoryValidate([{ id: 'v', trigger: { type: trig }, if: cond, insert: { kind: 'note', channel: 'diary', text: 'sr.v.n', cast } }],
+          { en: { 'sr.v.n': 'x {f}' }, ru: { 'sr.v.n': 'x {f}' } }).errors.map(e => e.msg).join(' | ');
+        out.valid = vr({ kid: { sel: '$kid' }, f: { sel: 'query:bestFriend(kid)', filter: ['present'] } }, 'kid.join', { all: [{ f: 'kid.morale', of: '$f', op: '>', v: 1 }] }) === ''
+          && /unknown selector/.test(vr({ f: { sel: 'query:nope(x)' } })) && /unknown filter/.test(vr({ f: { sel: 'captain', filter: ['tall'] } }))
+          && /not an earlier slot/.test(vr({ f: { sel: 'query:bestFriend(zz)' } })) && /brings no \$motm/.test(vr({ f: { sel: '$motm' } }))
+          && /not a number kid fact/.test(vr({ f: { sel: 'query:top(kid.wealth)' } })) && /no NPC/.test(vr({ f: { sel: 'npc:zz' } }));
+        R.use(null); s.story = GameState.validStory(JSON.parse(keep.story)); s.bonds = JSON.parse(keep.bonds); s.duties.captain = keep.cap; s.save();
+        return out;
+      });
+      check('v3.33 cast: $ctx / $scorers[0], captain, npc, parent, bestFriend / enemy (bands), top / bottom (kid facts), witness (seeded, present); filters fit / present; distinct slots; drop / fallback; the cast is stored with the queue entry (save) and names the text; DEBUG explain; validation',
+        Object.values(cs).every(v => v === true), JSON.stringify(cs));
       // DEBUG.EXE → STORY: rules table, "Why not" (✓ / ✗ + values), Fire now (note / cutscene, not a repeat), Reset, Export, Go to date
       const dg = await rp.evaluate(() => {
         const s = YAM.game, ui = YAM.ui, D = ui.debug, out = {}, keep = JSON.stringify(s.story), d = s.calendar.date;
@@ -5406,7 +5459,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         const { buildJson, OUT } = require(path.join(__dirname, '..', 'tools', 'schema.js'));
         const fresh = buildJson(), disk = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
         const o = JSON.parse(fresh);
-        up = fresh === disk && fresh === buildJson() && JSON.stringify(Object.keys(o)) === JSON.stringify(['version', 'triggers', 'facts', 'families', 'ops', 'effects', 'npcs', 'assets'])
+        up = fresh === disk && fresh === buildJson() && JSON.stringify(Object.keys(o)) === JSON.stringify(['version', 'triggers', 'facts', 'families', 'ops', 'effects', 'selectors', 'slotFilters', 'npcs', 'assets'])
           && o.assets.length > 0 && o.assets.every(a => /^assets\/.+\.webp$/.test(a) && fs.existsSync(path.join(__dirname, '..', a)));
         info = up ? '' : fresh !== disk ? 'out of date — run `node tools/schema.js`' : 'bad shape';
       } catch (e) { info = e.message; }

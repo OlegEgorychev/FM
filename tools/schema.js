@@ -3,7 +3,7 @@
    `node tools/schema.js` loads src/js/05d-story-schema.js in a vm sandbox (no browser, no dependencies), reads STORY_SCHEMA,
    lists assets/*.webp and writes tools/story-schema.json (stable order, 2-space indent → readable git diffs).
    Run it whenever STORY_SCHEMA or the assets change; test/smoke.js fails if the JSON is out of date.
-   Output: { version, triggers, facts, families, ops, effects, npcs, assets }. */
+   Output: { version, triggers, facts, families, ops, effects, selectors, slotFilters, npcs, assets }. */
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -30,7 +30,7 @@ function loadSchema() {
 function buildJson() {
   const s = loadSchema();
   const assets = fs.existsSync(ASSETS) ? fs.readdirSync(ASSETS).filter(f => /\.webp$/i.test(f)).sort().map(f => 'assets/' + f) : [];
-  const out = { version: s.version, triggers: s.triggers, facts: s.facts, families: s.families, ops: s.ops, effects: s.effects, npcs: s.npcs, assets };
+  const out = { version: s.version, triggers: s.triggers, facts: s.facts, families: s.families, ops: s.ops, effects: s.effects, selectors: s.selectors, slotFilters: s.slotFilters, npcs: s.npcs, assets };
   return JSON.stringify(out, null, 2) + '\n';
 }
 
