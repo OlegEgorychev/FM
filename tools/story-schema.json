@@ -240,6 +240,25 @@
       ]
     },
     {
+      "id": "event.choice",
+      "group": "story",
+      "label": {
+        "en": "The coach answered an event",
+        "ru": "Тренер ответил на событие"
+      },
+      "params": [
+        {
+          "id": "event",
+          "type": "string"
+        }
+      ],
+      "ctx": [
+        "$event",
+        "$choice",
+        "$kid"
+      ]
+    },
+    {
       "id": "rule.done",
       "group": "story",
       "label": {

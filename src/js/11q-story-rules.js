@@ -32,7 +32,7 @@ const StoryRules = {
     if (!st.today || st.today.d !== d) st.today = { d, scenes: 0, notes: 0 };
     return st;
   },
-  kindOf(r) { return r?.insert?.kind === 'cutscene' ? 'scene' : 'note'; },
+  kindOf(r) { return ['cutscene', 'dialogue'].includes(r?.insert?.kind) ? 'scene' : 'note'; },   // v3.33: a dialogue takes the scene slot
 
   /* ---------- signal → queue ---------- */
   onSignal(s, type, ctx = {}) {
@@ -72,6 +72,7 @@ const StoryRules = {
       return { ok: inside, fallback: inside && k === b };
     }
     if (t.type === 'rep.change' && t.scale && t.scale !== ctx.scale) return { ok: false };
+    if (t.type === 'event.choice' && t.event && t.event !== ctx.event) return { ok: false };   // v3.33
     if (t.type === 'rule.done' && (ctx.rule === r.id || (t.rule && t.rule !== ctx.rule))) return { ok: false };
     return { ok: t.type === type };
   },
@@ -220,6 +221,63 @@ const StoryRules = {
     return ending;
   },
 
+  /* ---------- v3.33 dialogues (spec §2.1, §3.1) ---------- */
+  /** Condition leaves in a node (the "precision" of a variant). */
+  leaves(n) { return !n ? 0 : Array.isArray(n) ? n.reduce((a, x) => a + this.leaves(x), 0) : n.all || n.any ? this.leaves(n.all || n.any) : n.not ? this.leaves(n.not) : n.f ? 1 : 0; },
+  /** The line of a node: every condition holds → most leaves → longest unsaid (story.said) → seeded(date+rule+node). Returns { i, v, why }. */
+  variant(s, r, node, ctx, date = s.calendar?.date) {
+    const said = s.story?.said || {}, vs = node.variants || [];
+    const ok = vs.map((v, i) => ({ i, v, n: this.leaves(v.if) })).filter(x => !x.v.if || this.test(s, x.v.if, ctx));
+    if (!ok.length) return null;
+    const top = Math.max(...ok.map(x => x.n));
+    let c = ok.filter(x => x.n === top);
+    if (c.length > 1) { const old = Math.min(...c.map(x => said[x.v.text] ? Date.parse(said[x.v.text]) : -Infinity)); c = c.filter(x => (said[x.v.text] ? Date.parse(said[x.v.text]) : -Infinity) === old); }
+    const w = c.length > 1 ? c[Math.floor(seeded(date + '#sr#' + r.id + '#' + node.id)() * c.length)] : c[0];
+    return { i: w.i, v: w.v, why: `${ok.length}/${vs.length} fit · ${top} cond.` + (c.length > 1 ? ' · seeded' : '') };
+  },
+  /** The id a choice reports as $choice. */
+  choiceId(node, c, i) { return c.id || `${node.id}.c${i + 1}`; },
+  /** Who is on screen: a kid (portrait), an NPC or a parent (silhouette). */
+  face(s, x) {
+    if (typeof x === 'string' && x.startsWith('npc:')) { const n = STORY_SCHEMA.npcs.find(y => y.id === x.slice(4)); return { face: PortraitGenerator.silhouette('#1f4f8a'), name: n ? n.name[L.code] || n.name.en : x, role: L.t('talk.roleVisitor') }; }
+    if (typeof x === 'string' && x.startsWith('parent:')) { const p = s.player(x.slice(7)); return { face: PortraitGenerator.silhouette(), name: L.t('talk.parentName', { s: L.name(p?.surname || '') }), role: L.t('talk.roleParent') }; }
+    const p = s.player(x);
+    return p ? { face: p.portraitSvg, name: L.name(p.name), role: L.t('talk.roleKid', { n: p.number, p: L.pos(p.position) }) } : null;
+  },
+  /** EventEngine.open() for a pending 'sr:<id>': the current node in the shared dialogue box. false = the dialogue can't go on (dropped). */
+  showDialogue(eng, pe) {
+    const s = eng.state, ui = eng.ui, r = this.rule(pe.id.slice(3)), d = pe.sr;
+    const nodes = r?.insert?.kind === 'dialogue' ? r.insert.nodes || [] : [];
+    const node = nodes.find(n => n.id === d?.node);
+    if (!node || !this.castOk(s, d)) return false;
+    d.v ||= {};
+    if (d.v[node.id] == null || !node.variants[d.v[node.id]]) {   // chosen once per node: a reload / a language switch shows the same line
+      const w = this.variant(s, r, node, d.ctx, pe.date);
+      if (!w) return false;
+      d.v[node.id] = w.i;
+      (s.story.said ||= {})[w.v.text] = pe.date;
+      s.save();
+    }
+    const v = node.variants[d.v[node.id]], who = d.cast[v.speaker || node.speaker] ?? d.ctx?.[v.speaker || node.speaker], f = this.face(s, who);
+    if (!f) return false;
+    const raw = { ...this.vars(s, d.ctx, d.cast), speaker: f.name };
+    const vars = Object.fromEntries(Object.entries(raw).map(([k, x]) => [k, x && typeof x === 'object' ? ui.v(x) : x]));
+    const kid = s.player(d.ctx?.kid) ? d.ctx.kid : null;
+    eng.view.show({ ...f, text: L.t(v.text, vars), choices: (node.choices || []).map((c, i) => {
+      const cid = this.choiceId(node, c, i), nx = c.next && nodes.some(n => n.id === c.next) ? c.next : null;
+      return { key: c.text, vars, tone: c.tone || 'gray', ap: c.ap || 0, cost: c.cost || 0, who: kid, cid,
+        run: () => { this.effects(s, { id: r.id, effects: c.effects || [] }, d.ctx, { scene: false }); (d.path ||= []).push(cid); return {}; },
+        ...(nx ? { next: () => { d.node = nx; return 'n:' + nx; } } : {}) };
+    }) });
+    return true;
+  },
+  /** After the last choice: the rule's own effects, then rule.done ($choice = the last button). */
+  endDialogue(s, pe, cid) {
+    const r = this.rule(pe.id.slice(3));
+    if (r) this.effects(s, r, pe.sr.ctx, { scene: false });
+    s.signal('rule.done', { rule: pe.id.slice(3), choice: cid || null });
+  },
+
   /* ---------- DEBUG.EXE → STORY ---------- */
   /** "Why not": the trigger today, repeat, queue, the day's limit and every condition (✓ / ✗ + the actual value). ctx = a test context. */
   explain(s, r, ctx0 = {}) {
@@ -262,8 +320,10 @@ const StoryRules = {
     };
     const condOk = walk(r.if, 0);
     const queued = st.queue.some(q => q.id === r.id);
+    const n0 = r.insert?.kind === 'dialogue' && castOk ? r.insert.nodes?.[0] : null, w0 = n0 ? this.variant(s, r, n0, ctx) : null;   // v3.33
+    const line = n0 ? { node: n0.id, text: w0?.v.text || null, why: w0?.why || 'no variant fits' } : null;
     return { id: r.id, kind, trigger, repeat: rep, limit, queued, condOk, conds, fired: fired.slice(-5), count: fired.length,
-      cast, castOk, would: (trigger.today !== false) && rep.ok && limit && castOk && (condOk || trigger.fallback) && !queued };
+      cast, castOk, line, would: (trigger.today !== false) && rep.ok && limit && castOk && (condOk || trigger.fallback) && !queued };
   },
   /** DEBUG "Fire now": a queue item that ignores conditions and does not count as a repeat. */
   debugItem(s, id, ctx = {}) {
@@ -335,6 +395,7 @@ class StoryPlayer {
     if (this.playing || this.s.over) return false;
     const q = StoryRules.nextScene(this.s);
     if (!q) return false;
+    if (StoryRules.rule(q.id)?.insert?.kind === 'dialogue') return this.ui.events.fireRule(q, { resume, cont });   // v3.33: a scripted coach answers it like an event
     if (this.scripted) { this.playScripted(q); return false; }   // a scripted coach (policy.js): no cutscene UI, the day goes on (random events stay silent)
     this.play(q, () => {
       if (resume && this.s.phase === 'calendar') this.ui.runCalendar();
@@ -346,6 +407,7 @@ class StoryPlayer {
   playNow() {
     if (this.playing || this.s.over || this.ui.events.active || this.s.pendingEvent) return false;
     const q = StoryRules.nextScene(this.s);
+    if (q && StoryRules.rule(q.id)?.insert?.kind === 'dialogue') return this.ui.events.fireRule(q, { after: 'stay' });   // v3.33
     if (q && this.scripted) { this.playScripted(q); return false; }
     return q ? this.play(q, () => this.ui.renderAll()) : false;
   }
@@ -365,6 +427,7 @@ class StoryPlayer {
   play(q, after = () => this.ui.renderAll()) {
     const s = this.s, r = StoryRules.rule(q.id);
     if (!r) return false;
+    if (r.insert.kind === 'dialogue') return this.ui.events.fireRule(q, { after: 'stay' });   // v3.33 (DEBUG "Fire now")
     const ends = (r.effects || []).some(e => e.type === 'gameOver');
     StoryRules.mark(s, q);   // in memory only: closing the game mid-scene → the saved queue still has it, it plays again (effects are never lost)
     if (ends) { s.save(); try { localStorage.setItem(StoryPlayer.slotKey(), localStorage.getItem(GameState.KEY)); } catch (e) {} }   // the save before the end (this rule already played)

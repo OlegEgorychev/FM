@@ -793,7 +793,7 @@ class EventEngine {
   get state() { return this.ui.state; }
   get active() { return !!this.state.pendingEvent; }
   get events() { return NARRATIVE_EVENTS; }
-  find(id) { return NARRATIVE_EVENTS.find(e => e.id === id); }
+  find(id) { return typeof id === 'string' && id.startsWith('sr:') ? { id, when: 'story' } : NARRATIVE_EVENTS.find(e => e.id === id); }   // v3.33: sr:<rule> = a story rule dialogue
   /** v3.29 honeymoon: PRESEASON.NO_EVENTS (dad / scout / pool / truant) never roll and are never queued before matchday 1. */
   offSeason(id, date = this.state.calendar.date) { return PRESEASON.NO_EVENTS.includes(id) && this.state.inPreseason(date); }
 
@@ -862,9 +862,24 @@ class EventEngine {
     this.open();
     return true;
   }
+  /** v3.33: a story rule dialogue as a virtual event 'sr:<rule id>' (cast, node and chosen lines are saved with it). */
+  fireRule(q, { resume = false, cont = false, after = null } = {}) {
+    const s = this.state, r = StoryRules.rule(q.id), n0 = r?.insert?.nodes?.[0];
+    if (this.active || !n0) return false;
+    StoryRules.mark(s, q);   // out of the queue + the day's scene slot, saved together with pendingEvent (a reload re-opens it)
+    s.pendingEvent = { id: 'sr:' + q.id, date: s.calendar.date, cast: {}, sr: { ctx: q.ctx || {}, cast: q.cast || {}, node: n0.id, v: {}, path: [] },
+      resume, after, step: 'start', ...(cont ? { cont } : {}) };
+    s.save();
+    this._firing = true; try { this.open(); } finally { this._firing = false; }
+    return !!s.pendingEvent;
+  }
   /** Re-builds the dialogue of the pending event (after a fire, a reload, a language switch or a new STEP). */
   open() {
     const pe = this.state.pendingEvent;
+    if (pe?.sr) {   // v3.33
+      if (!StoryRules.showDialogue(this, pe)) { this.state.pendingEvent = null; this.state.save(); this.view.close(); if (!this._firing) this.finishLeave(pe); }
+      return;
+    }
     const ev = pe && this.find(pe.id);
     const cast = {};
     for (const k in pe?.cast || {}) cast[k] = Array.isArray(pe.cast[k]) ? pe.cast[k].map(id => this.state.player(id)) : this.state.player(pe.cast[k]);
@@ -897,16 +912,27 @@ class EventEngine {
     }
     const delta = choice.cost ? -choice.cost : choice.debt ? -choice.debt : choice.gain || 0;
     const key = choice.as || choice.key;   // v3.24: a result step logs / writes the diary of the option that led to it
-    s.eventLog.push({ id: pe.id, date: pe.date, season: s.season, choice: key, who: choice.who });   // ('office' is skipped by the cooldown)
-    if (s.eventLog.length > 60) s.eventLog.shift();
-    s.addDiary({ date: pe.date, key: (choice.diary || key) + '.diary', vars: { ...vars, m: delta ? (delta > 0 ? '+$' : '−$') + Math.abs(delta) : vars.m ?? '' }, cls: 'ev' });
+    if (!pe.sr) {   // (a story dialogue writes no event log / diary line of its own: the rule's notes and effects do)
+      s.eventLog.push({ id: pe.id, date: pe.date, season: s.season, choice: key, who: choice.who });   // ('office' is skipped by the cooldown)
+      if (s.eventLog.length > 60) s.eventLog.shift();
+      s.addDiary({ date: pe.date, key: (choice.diary || key) + '.diary', vars: { ...vars, m: delta ? (delta > 0 ? '+$' : '−$') + Math.abs(delta) : vars.m ?? '' }, cls: 'ev' });
+    }
     s.pendingEvent = null;
+    const kid = pe.sr ? pe.sr.ctx?.kid : [].concat(pe.cast?.kid || [])[0];
+    s.signal('event.choice', { event: pe.id, choice: pe.sr ? choice.cid : key, kid: s.player(kid) ? kid : null });   // v3.33
+    if (pe.sr) StoryRules.endDialogue(s, pe, choice.cid);
     s.scanHealth();   // v3.32: an event's knock / clinic → kid.injury
     // v3.28: ensureAvailableXI itself ignores absentToday outside match day (was a v3.27 bond-only workaround)
     s.xiAutoDiary(s.ensureAvailableXI(), pe.date);
     s.save();
     this.view.close();
     this.ui.renderAll();
+    this.finishLeave(pe);
+  }
+  /** Where the game goes after an event closes (also a story dialogue that could not be shown). */
+  finishLeave(pe) {
+    const s = this.state;
+    if (pe.after === 'stay') return;   // v3.33: a rule dialogue opened from the dashboard / DEBUG
     if (pe.after === 'matchday') this.ui.afterMatchdayEvent();
     else if (pe.after === 'post') this.ui.afterPostEvent?.(pe);   // v3.27: "It's your fault" → back to the evening windows
     else if (pe.resume && s.phase === 'calendar') this.ui.runCalendar();

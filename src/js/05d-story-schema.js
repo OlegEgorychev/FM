@@ -33,6 +33,8 @@ const STORY_SCHEMA = {
     { id: 'rep.change', group: 'team', label: { en: 'A scale changed', ru: 'Изменилась шкала' },
       params: [{ id: 'scale', type: 'enum', options: ['board', 'parents', 'squad'] }], ctx: ['$scale', '$from', '$to'] },
     { id: 'money.kassa', group: 'money', label: { en: 'KASSA closed', ru: 'Закрыта KASSA' }, params: [], ctx: ['$balance', '$level'] },
+    { id: 'event.choice', group: 'story', label: { en: 'The coach answered an event', ru: 'Тренер ответил на событие' },
+      params: [{ id: 'event', type: 'string' }], ctx: ['$event', '$choice', '$kid'] },   // v3.33: any event (old ones and sr:<rule> dialogues)
     { id: 'rule.done', group: 'story', label: { en: 'Another rule played', ru: 'Сыграло другое правило' }, params: [{ id: 'rule', type: 'rule' }], ctx: ['$rule', '$choice'] },
     { id: 'rule.scheduled', group: 'story', label: { en: 'Scheduled run (effect "in N days")', ru: 'Отложенный запуск (эффект «через N дней»)' }, params: [], ctx: ['(source rule context)'] },
   ],

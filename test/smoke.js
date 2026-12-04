@@ -4940,7 +4940,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         out.rt = STORY_RT.MAX_SCENES_DAY === 1 && STORY_RT.MAX_NOTES_DAY === 2 && STORY_RT.QUEUE_DAYS === 3 && STORY_RT.BENCH_STREAK === 3
           && STORY_RT.CHRON_MAX === 1500 && STORY_RT.SAVE_SLOT === 'story-before-end';
         const trig = ['time.date', 'time.window', 'time.week', 'time.month', 'match.end', 'kid.injury', 'kid.return', 'kid.bench', 'kid.leave', 'kid.join',
-          'pair.clash', 'pair.fight', 'pair.band', 'captain.change', 'rep.change', 'money.kassa', 'rule.done', 'rule.scheduled'];
+          'pair.clash', 'pair.fight', 'pair.band', 'captain.change', 'rep.change', 'money.kassa', 'event.choice', 'rule.done', 'rule.scheduled'];   // v3.33: + event.choice
         out.triggers = JSON.stringify(S.triggers.map(t => t.id)) === JSON.stringify(trig) && S.triggers.every(t => t.label.en && t.label.ru && Array.isArray(t.ctx) && Array.isArray(t.params));
         out.factLabels = S.facts.every(f => f.label.en && f.label.ru && S.ops[f.type] && (f.type !== 'enum' || f.options.length) && (f.type !== 'number' || f.min < f.max));
         out.uniq = new Set(S.facts.map(f => f.id)).size === S.facts.length;
@@ -4957,7 +4957,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         out.json = JSON.stringify(JSON.parse(JSON.stringify(S))) === JSON.stringify(S);   // pure data → dumps to JSON for the editor
         return out;
       });
-      check('v3.32 STORY_RT + STORY_SCHEMA: 18 triggers with ctx, facts v1 (EN + RU labels, types, ranges, ops; no kid.role, no hidden skill numbers), causes = BOND.CAUSES, 8 effects with limits (morale 20 / 10, bond 20, rep 15, $300, N ≥ 1, gameOver cutscene-only), NPCs; pure JSON',
+      check('v3.32 STORY_RT + STORY_SCHEMA: 19 triggers (v3.33 + event.choice) with ctx, facts v1 (EN + RU labels, types, ranges, ops; no kid.role, no hidden skill numbers), causes = BOND.CAUSES, 8 effects with limits (morale 20 / 10, bond 20, rep 15, $300, N ≥ 1, gameOver cutscene-only), NPCs; pure JSON',
         Object.values(sc).every(Boolean), JSON.stringify(sc));
 
       const fc = await page.evaluate(() => {
@@ -5227,6 +5227,88 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       });
       check('v3.33 cast: $ctx / $scorers[0], captain, npc, parent, bestFriend / enemy (bands), top / bottom (kid facts), witness (seeded, present); filters fit / present; distinct slots; drop / fallback; the cast is stored with the queue entry (save) and names the text; DEBUG explain; validation',
         Object.values(cs).every(v => v === true), JSON.stringify(cs));
+      // v3.33 dialogue: the line by precision → unsaid → seeded, shown as event sr:<id>, survives a reload, nodes / buttons / effects, event.choice + rule.done($choice)
+      const dl = await rp.evaluate(() => {
+        const s = YAM.game, ui = YAM.ui, R = StoryRules, out = {}, d = s.calendar.date, keep = { story: JSON.stringify(s.story), bonds: JSON.stringify(s.bonds), chron: s.chronicle.length, diary: s.diary.length };
+        const [k0, k1] = s.squad;
+        const T = { a: 'Coach, it hurts again. {kid}', b: 'Second time this season, coach.', c: '{speaker}: he is hurt again, coach. {kid}', c1: 'Sit with him', c2: 'Later', n2: '{speaker}: thanks, coach.', ok: 'OK', done: 'You sat with {kid}.' };
+        for (const l of ['en', 'ru']) for (const [k, v] of Object.entries(T)) I18N[l]['sr.dq.' + k] = v;
+        const inj2 = { all: [{ f: 'kid.injuriesSeason', of: '$kid', op: '>=', v: 2 }] };
+        const rule = { id: 'dq', trigger: { type: 'kid.join' }, repeat: { kind: 'always' },
+          insert: { kind: 'dialogue', cast: { kid: { sel: '$kid' }, friend: { sel: 'query:bestFriend(kid)', onEmpty: 'fallback:kid' } }, nodes: [
+            { id: 'n1', speaker: 'kid', variants: [{ text: 'sr.dq.a' }, { if: inj2, text: 'sr.dq.b' }, { if: { all: [...inj2.all, { f: '$friend', op: 'is' }] }, speaker: 'friend', text: 'sr.dq.c' }],
+              choices: [{ text: 'sr.dq.c1', tone: 'green', ap: 1, effects: [{ type: 'morale', who: '$kid', by: 5 }], next: 'n2' }, { text: 'sr.dq.c2' }] },
+            { id: 'n2', speaker: 'friend', variants: [{ text: 'sr.dq.n2' }], choices: [{ text: 'sr.dq.ok', effects: [{ type: 'bond', a: '$kid', b: '$friend', by: 4 }] }] }] } };
+        const chain = { id: 'dq_after', trigger: { type: 'rule.done', rule: 'dq' }, repeat: { kind: 'always' }, if: { all: [{ f: '$choice', op: '=', v: 'n2.c1' }] }, insert: { kind: 'note', channel: 'diary', text: 'sr.dq.done' } };
+        out.valid = StoryValidate([rule, chain], { en: Object.fromEntries(Object.entries(T).map(([k, v]) => ['sr.dq.' + k, v])), ru: Object.fromEntries(Object.entries(T).map(([k, v]) => ['sr.dq.' + k, v])) }).errors.length === 0;
+        R.use([rule, chain]);
+        for (const p of s.squad) if (p !== k0) s.addBond(k0.id, p.id, -s.bondV(k0.id, p.id));
+        s.addBond(k0.id, k1.id, 100);
+        // three test situations (spec §1): no injuries → a; 2 injuries → c (3 leaves beat 1); equal precision → the unsaid one, then the other
+        const n1 = rule.insert.nodes[0], ctx = { kid: k0.id, friend: k1.id }, inj = () => s.chronicle.filter(e => e.t === 'kid.injury' && e.kid === k0.id).length;
+        s.story.said = {};
+        out.v0 = inj() > 0 || R.variant(s, rule, n1, ctx).v.text === 'sr.dq.a';
+        while (inj() < 2) s.chronicle.push({ t: 'kid.injury', d, kid: k0.id });
+        s.facts(true);
+        out.v2 = R.variant(s, rule, n1, ctx).v.text === 'sr.dq.c' && R.variant(s, rule, { ...n1, variants: n1.variants.slice(0, 2) }, ctx).v.text === 'sr.dq.b';
+        const tie = { id: 'nt', variants: [{ text: 'sr.dq.a' }, { text: 'sr.dq.b' }] };
+        s.story.said = { 'sr.dq.a': d };
+        const t1 = R.variant(s, rule, tie, ctx).v.text; s.story.said = { 'sr.dq.b': d };
+        out.unsaid = t1 === 'sr.dq.b' && R.variant(s, rule, tie, ctx).v.text === 'sr.dq.a';
+        s.story.said = {};
+        out.seeded = R.variant(s, rule, tie, ctx).v.text === R.variant(s, rule, tie, ctx).v.text;
+        const t1s = performance.now(); R.castFor(s, rule, { kid: k0.id }, d); R.variant(s, rule, n1, ctx); out.ms = +(performance.now() - t1s).toFixed(2);   // spec §3.2: cast + variant ≤ 3 ms
+        // the game: queued as a scene, played as the event sr:dq, the line + cast survive a reload
+        s.story.queue = []; s.story.today = null; s.signal('kid.join', { kid: k0.id });
+        const q = s.story.queue.find(x => x.id === 'dq');
+        out.queued = q?.kind === 'scene';
+        s.weekState().ap = 3;
+        const m0 = k0.dyn.morale = 50, b0 = s.bondV(k0.id, k1.id);
+        ui.storyRules.playNow();
+        const pe = s.pendingEvent, layer = document.getElementById('talk-layer');
+        ui.events.view.finishTyping();
+        const txt = () => document.getElementById('talk-text').textContent;
+        out.shown = pe?.id === 'sr:dq' && !layer.hidden && txt().includes(L.name(k1.name)) && document.getElementById('talk-name').textContent === L.name(k1.name)
+          && document.querySelectorAll('#talk-choices .talk-btn').length === 2 && R.sceneToday(s) && !s.story.queue.some(x => x.id === 'dq');
+        const disk = JSON.parse(localStorage.getItem(GameState.KEY)).pendingEvent;
+        out.saved = disk?.sr?.node === 'n1' && disk.sr.cast.friend === k1.id && disk.sr.v.n1 === 2 && s.story.said['sr.dq.c'] === d;
+        const before = txt(); ui.events.open(); ui.events.view.finishTyping();
+        out.reopen = txt() === before;
+        ui.events.choose(ui.events.view.choices[0]); ui.events.view.finishTyping();
+        out.node2 = s.pendingEvent?.sr?.node === 'n2' && k0.dyn.morale === m0 + 5 && s.ap === 2 && txt().startsWith(L.name(k1.name) + ':');
+        const ch0 = s.chronicle.length;
+        ui.events.choose(ui.events.view.choices[0]);
+        const ec = s.chronicle.slice(ch0).find(e => e.t === 'event.choice');
+        out.closed = !s.pendingEvent && layer.hidden && s.bondV(k0.id, k1.id) >= b0;
+        out.signals = ec?.event === 'sr:dq' && ec.choice === 'n2.c1' && ec.kid === k0.id && (s.story.fired.dq || []).includes(d)
+          && s.diary.slice(-5).some(x => x.key === 'sr.dq.done');
+        // a cast that left before the show → the dialogue silently drops
+        out.drop = ui.events.fireRule({ id: 'dq', ctx: { kid: k0.id, friend: 'ghost' }, cast: { kid: k0.id, friend: 'ghost' }, kind: 'scene', dbg: true }, { after: 'stay' }) === false && !s.pendingEvent;
+        // old events report event.choice too
+        const ch1 = s.chronicle.length;
+        ui.events.fire('boots'); const gray = ui.events.view.choices.findIndex(c => c.tone === 'gray'); ui.events.view.finishTyping(); ui.events.choose(ui.events.view.choices[gray]);
+        out.oldEvent = s.chronicle.slice(ch1).some(e => e.t === 'event.choice' && e.event === 'boots' && e.choice === 'ev.boots.b');
+        R.use(null); s.story = GameState.validStory(JSON.parse(keep.story)); s.bonds = JSON.parse(keep.bonds); s.chronicle.length = keep.chron; s.save();
+        return out;
+      });
+      check('v3.33 dialogue: line by precision / unsaid / seeded (3 situations, ≤ 3 ms); a scene shown as sr:<id> in the event box (speaker, cast names); cast + line survive a reload; buttons: AP, effects, next node; event.choice + rule.done($choice) → a chained note; an absent cast drops; old events signal event.choice',
+        Object.entries(dl).every(([k, v]) => k === 'ms' ? v <= 3 : v === true), JSON.stringify(dl));
+      const dpol = await rp.evaluate(() => new Promise(res => {   // v3.33: a scripted coach answers a rule dialogue through policyPick('talk:sr:<id>')
+        const s = YAM.game, ui = YAM.ui, k0 = s.squad[0], keep = JSON.stringify(s.story), ap0 = ui.autoPolicy;
+        for (const l of ['en', 'ru']) Object.assign(I18N[l], { 'sr.pq.a': 'Hi {kid}', 'sr.pq.c1': 'Yes', 'sr.pq.c2': 'No' });
+        StoryRules.use([{ id: 'pq', trigger: { type: 'kid.join' }, repeat: { kind: 'always' }, insert: { kind: 'dialogue', cast: { kid: { sel: '$kid' } },
+          nodes: [{ id: 'n1', speaker: 'kid', variants: [{ text: 'sr.pq.a' }], choices: [{ text: 'sr.pq.c1' }, { text: 'sr.pq.c2' }] }] } }]);
+        const seen = []; const pp = ui.policyPick; ui.policyPick = function (w, o) { seen.push(w); return pp.call(this, w, o); };
+        ui.autoPolicy = 'first'; s.story.queue = []; s.story.today = null; s.signal('kid.join', { kid: k0.id });
+        const ch = s.chronicle.length, fired = StoryPlayer.prototype.playDue.call(ui.storyRules, s.calendar.date, { resume: false, cont: false });
+        ui.morning = () => {};   // (the answered dialogue hands the day back; nothing to run here)
+        setTimeout(() => {
+          const out = { fired, answered: !s.pendingEvent, window: seen.includes('talk:sr:pq'), choice: s.chronicle.slice(ch).find(e => e.t === 'event.choice')?.choice === 'n1.c1' };
+          delete ui.morning; ui.policyPick = pp; ui.autoPolicy = ap0; StoryRules.use(null); s.story = GameState.validStory(JSON.parse(keep)); s.save();
+          res(out);
+        }, 200);
+      }));
+      check('v3.33 dialogue + scripted coach: policyPick("talk:sr:<id>") answers it, the day goes on', Object.values(dpol).every(v => v === true), JSON.stringify(dpol));
       // DEBUG.EXE → STORY: rules table, "Why not" (✓ / ✗ + values), Fire now (note / cutscene, not a repeat), Reset, Export, Go to date
       const dg = await rp.evaluate(() => {
         const s = YAM.game, ui = YAM.ui, D = ui.debug, out = {}, keep = JSON.stringify(s.story), d = s.calendar.date;

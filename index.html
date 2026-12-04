@@ -4257,7 +4257,7 @@ Object.assign(I18N.ru, {
 Object.assign(I18N.en, {
   'hdr.budget': '<span>Budget:</span> {b}', 'dash.budget': 'Budget',
   'talk.strip': 'Locker room', 'talk.budget': 'Budget: {b}', 'talk.short': 'Not enough money: budget {b}, needs ${c}.',
-  'talk.roleSnitch': '#{n} · {p} · came to talk', 'talk.roleParent': 'Parent · hallway', 'talk.parentName': 'Mr. {s}',
+  'talk.roleSnitch': '#{n} · {p} · came to talk', 'talk.roleParent': 'Parent · hallway', 'talk.roleVisitor': 'Came by the office', 'talk.parentName': 'Mr. {s}',
   'ev.boots.text': '{s} walks in. "Coach, {k} keeps slipping on the pitch. His boots are completely torn, but his family is broke."',
   'ev.boots.a': 'Buy him professional boots', 'ev.boots.b': 'We can\'t afford it.',
   'ev.boots.a.diary': 'Bought new boots for {k} ({m}). He hasn\'t stopped smiling.',
@@ -4280,7 +4280,7 @@ Object.assign(I18N.en, {
 Object.assign(I18N.ru, {
   'hdr.budget': '<span>Бюджет:</span> {b}', 'dash.budget': 'Бюджет',
   'talk.strip': 'Раздевалка', 'talk.budget': 'Бюджет: {b}', 'talk.short': 'Не хватает денег: в бюджете {b}, нужно ${c}.',
-  'talk.roleSnitch': '№{n} · {p} · пришёл поговорить', 'talk.roleParent': 'Родитель · коридор', 'talk.parentName': 'Мистер {s}',
+  'talk.roleSnitch': '№{n} · {p} · пришёл поговорить', 'talk.roleParent': 'Родитель · коридор', 'talk.roleVisitor': 'Зашёл в кабинет', 'talk.parentName': 'Мистер {s}',
   'ev.boots.text': 'Входит {s}. «Тренер, {k} всё время скользит на поле. Бутсы у него совсем развалились, а семья без гроша».',
   'ev.boots.a': 'Купить ему профессиональные бутсы', 'ev.boots.b': 'Нам это не по карману.',
   'ev.boots.a.diary': 'Купили новые бутсы. Игрок: {k} ({m}). Улыбается весь день.',
@@ -10533,6 +10533,8 @@ const STORY_SCHEMA = {
     { id: 'rep.change', group: 'team', label: { en: 'A scale changed', ru: 'Изменилась шкала' },
       params: [{ id: 'scale', type: 'enum', options: ['board', 'parents', 'squad'] }], ctx: ['$scale', '$from', '$to'] },
     { id: 'money.kassa', group: 'money', label: { en: 'KASSA closed', ru: 'Закрыта KASSA' }, params: [], ctx: ['$balance', '$level'] },
+    { id: 'event.choice', group: 'story', label: { en: 'The coach answered an event', ru: 'Тренер ответил на событие' },
+      params: [{ id: 'event', type: 'string' }], ctx: ['$event', '$choice', '$kid'] },   // v3.33: any event (old ones and sr:<rule> dialogues)
     { id: 'rule.done', group: 'story', label: { en: 'Another rule played', ru: 'Сыграло другое правило' }, params: [{ id: 'rule', type: 'rule' }], ctx: ['$rule', '$choice'] },
     { id: 'rule.scheduled', group: 'story', label: { en: 'Scheduled run (effect "in N days")', ru: 'Отложенный запуск (эффект «через N дней»)' }, params: [], ctx: ['(source rule context)'] },
   ],
@@ -11064,21 +11066,55 @@ const StoryValidate = (rules, text, { schema = STORY_SCHEMA, assets = null } = {
         keys.push(...(f.text || []));
       }
       if (ins.epilogue) keys.push(ins.epilogue);
+    } else if (ins.kind === 'dialogue') {   // v3.33 (spec §2.1, §2.5)
+      const RT = typeof STORY_RT !== 'undefined' ? STORY_RT : { MAX_NODES: 4, MAX_CHOICES: 4 };
+      const nodes = Array.isArray(ins.nodes) ? ins.nodes : [], nid = nodes.map(n => n?.id);
+      if (!nodes.length) err(id, 'a dialogue needs at least one node');
+      if (nodes.length > RT.MAX_NODES) err(id, `more than ${RT.MAX_NODES} nodes`);
+      if (new Set(nid).size !== nid.length) err(id, 'duplicate node id');
+      const who = x => slotNames.includes(x) || ctxVars.has(x);
+      for (const n of nodes) {
+        const nm = `node ${n?.id}`;
+        if (!/^[a-z][a-z0-9_]*$/.test(n?.id || '')) err(id, `bad node id "${n?.id}"`);
+        if (!who(n.speaker)) err(id, `${nm}: speaker "${n.speaker}" is not a cast slot`);
+        const vs = Array.isArray(n.variants) ? n.variants : [];
+        if (!vs.some(v => !v.if)) err(id, `${nm}: needs a variant without conditions`);
+        for (const v of vs) {
+          if (v.speaker && !who(v.speaker)) err(id, `${nm}: speaker "${v.speaker}" is not a cast slot`);
+          walk(v.if);
+          if (!v.text) err(id, `${nm}: a variant without text`); else keys.push(v.text);
+        }
+        const cs = Array.isArray(n.choices) ? n.choices : [];
+        if (!cs.length) err(id, `${nm}: needs at least one button`);
+        if (cs.length > RT.MAX_CHOICES) err(id, `${nm}: more than ${RT.MAX_CHOICES} buttons`);
+        for (const c of cs) {
+          if (!c.text) err(id, `${nm}: a button without text`); else keys.push(c.text);
+          if (c.tone && !['red', 'gray', 'green'].includes(c.tone)) err(id, `${nm}: unknown tone "${c.tone}"`);
+          if (c.ap != null && !(Number.isInteger(c.ap) && c.ap >= 0 && c.ap <= 2)) err(id, `${nm}: AP must be 0–2`);
+          if (c.cost != null && !(c.cost >= 0 && c.cost <= 300)) err(id, `${nm}: price must be $0–300`);
+          if (c.next != null && !nid.includes(c.next)) err(id, `${nm}: next "${c.next}" is not a node`);
+          for (const e of c.effects || []) checkEffect(e, `${nm}: `);
+        }
+      }
+      const seenN = new Set(), stack = nodes.length ? [nodes[0].id] : [];
+      while (stack.length) { const x = stack.pop(); if (seenN.has(x)) continue; seenN.add(x); for (const c of nodes.find(n => n.id === x)?.choices || []) if (c.next) stack.push(c.next); }
+      for (const x of nid) if (!seenN.has(x)) err(id, `node ${x} is never reached`);
     } else if (ins.kind === 'note') {
       if (!['diary', 'brief', 'notebook'].includes(ins.channel)) err(id, `unknown note channel "${ins.channel}"`);
       if (ins.channel === 'notebook' && !ins.kid) err(id, 'a Notebook note needs a kid ($kid)');
       keys.push(ins.text || `sr.${id}.note`);
     } else err(id, `unknown insert "${ins.kind}"`);
-    const subs = new Set([...SUBS_BASE, ...ctxVars]);
+    const subs = new Set([...SUBS_BASE, ...ctxVars, ...(ins.kind === 'dialogue' ? ['speaker'] : [])]);
     for (const k of keys) for (const l of lang) {
       const s = tx[l]?.[k];
       if (typeof s !== 'string' || !s.trim()) { err(id, `no ${l.toUpperCase()} text for ${k}`); continue; }
       for (const m of s.matchAll(/\{(\w+)\}/g)) if (!subs.has(m[1])) err(id, `${l.toUpperCase()} ${k}: unknown substitution {${m[1]}}`);
     }
-    // effects
-    for (const e of r.effects || []) {
-      const d = E[e.type], L = d?.limit || {};
-      if (!d) { err(id, `unknown effect "${e.type}"`); continue; }
+    // effects (and every dialogue button's effects — checkEffect is hoisted for them)
+    for (const e of r.effects || []) checkEffect(e, '');
+    function checkEffect(e, at) {
+      const d = E[e.type], L = d?.limit || {}, err = (i, m) => errors.push({ id: i, msg: at + m });
+      if (!d) { err(id, `unknown effect "${e.type}"`); return; }
       const by = Math.abs(Number(e.by) || 0);
       if (e.type === 'morale' && by > (e.who === 'all' ? L.all : L.kid)) err(id, `morale ${e.by} is over the limit ±${e.who === 'all' ? L.all : L.kid}`);
       if (['bond', 'rep', 'money'].includes(e.type) && by > L.abs) err(id, `${e.type} ${e.by} is over the limit ±${L.abs}`);
@@ -11089,7 +11125,7 @@ const StoryValidate = (rules, text, { schema = STORY_SCHEMA, assets = null } = {
         else if (list.find(x => x.id === e.rule).trigger?.type !== 'rule.scheduled') warn(id, `schedule: "${e.rule}" is not a rule.scheduled rule — it will never run from here`);
         if (!(Math.round(e.days) >= (L.min || 1))) err(id, 'schedule needs N ≥ 1 days');
       }
-      if (e.type === 'gameOver' && ins.kind !== 'cutscene') err(id, 'gameOver works only after a cutscene');
+      if (e.type === 'gameOver' && (ins.kind !== 'cutscene' || at)) err(id, 'gameOver works only after a cutscene');
     }
   }
   // a chain of rule.done without a delay must not loop (A → B → A the same day)
@@ -11106,11 +11142,13 @@ const StoryValidate = (rules, text, { schema = STORY_SCHEMA, assets = null } = {
    Canonical key order, rules sorted by id, texts sorted by key, 2-space JSON → readable git diffs. */
 const StoryFormat = {
   RULE: ['id', 'name', 'tags', 'trigger', 'if', 'repeat', 'prio', 'insert', 'effects'],
-  TRIGGER: ['type', 'date', 'from', 'to', 'scale', 'rule'],
+  TRIGGER: ['type', 'date', 'from', 'to', 'scale', 'rule', 'event'],
   LEAF: ['f', 'of', 'op', 'v'],
   REPEAT: ['kind', 'days'],
   CUTSCENE: ['kind', 'cast', 'frames', 'epilogue'], FRAME: ['img', 'pan', 'text'],
   NOTE: ['kind', 'cast', 'channel', 'text', 'kid'],
+  DIALOGUE: ['kind', 'cast', 'nodes'], NODE: ['id', 'speaker', 'variants', 'choices'], VARIANT: ['if', 'speaker', 'text'],
+  CHOICE: ['id', 'text', 'tone', 'ap', 'cost', 'effects', 'next'],
   SLOT: ['sel', 'filter', 'onEmpty'],
   EFFECT: ['type', 'name', 'on', 'who', 'a', 'b', 'scale', 'by', 'rule', 'days', 'ending'],
   pick(o, keys) { const r = {}; for (const k of keys) if (o && o[k] !== undefined && o[k] !== null && o[k] !== '') r[k] = o[k]; return r; },
@@ -11130,6 +11168,9 @@ const StoryFormat = {
     if (o.insert) {
       o.insert = o.insert.kind === 'cutscene'
         ? { ...this.pick(o.insert, this.CUTSCENE), frames: (o.insert.frames || []).map(f => this.pick(f, this.FRAME)) }
+        : o.insert.kind === 'dialogue' ? { ...this.pick(o.insert, this.DIALOGUE), nodes: (o.insert.nodes || []).map(n => ({ ...this.pick(n, this.NODE),
+          variants: (n.variants || []).map(v => this.pick({ ...v, if: v.if ? this.cond(v.if) : undefined }, this.VARIANT)),
+          choices: (n.choices || []).map(c => this.pick({ ...c, effects: (c.effects || []).map(e => this.pick(e, this.EFFECT)) }, this.CHOICE)) })) }
         : this.pick(o.insert, this.NOTE);
       if (o.insert.cast) o.insert.cast = Object.fromEntries(Object.entries(o.insert.cast).map(([k, d]) => [k, this.pick({ ...d, filter: d.filter?.length ? d.filter : undefined }, this.SLOT)]));
     }
@@ -14158,6 +14199,7 @@ class DebugConsole {
         `<li>${ok(x.limit)} ${esc(L.t('dbg.st.limit', { k: x.kind, n: x.kind === 'scene' ? st.today.scenes : st.today.notes, m: x.kind === 'scene' ? STORY_RT.MAX_SCENES_DAY : STORY_RT.MAX_NOTES_DAY }))}</li>`,
         x.queued ? `<li>${ok(false)} ${esc(L.t('dbg.st.queued'))}</li>` : '',
         ...x.cast.map(c => `<li>${ok(c.who != null)} cast <code>${esc(c.slot)} = ${esc(c.sel)}</code> → <b>${esc(c.who == null ? '—' : s.player(c.who) ? squadName(s.player(c.who), s.squad) : c.who)}</b></li>`),   // v3.33
+        ...(x.line ? [`<li>${ok(!!x.line.text)} line <code>${esc(x.line.node)}</code> → <b>${esc(x.line.text || '—')}</b> <small>(${esc(x.line.why)})</small></li>`] : []),   // v3.33: the first node's winning variant
         ...x.conds.map(c => `<li style="padding-left:${c.depth * 16 + 4}px">${ok(c.ok)} <code>${esc(c.text)}</code>${c.actual !== undefined ? ` → <b>${esc(c.actual)}</b>` : ''}</li>`),
         !x.conds.length ? `<li>${ok(true)} ${esc(L.t('dbg.st.noConds'))}</li>` : '',
       ].join('');
@@ -15087,7 +15129,7 @@ class EventEngine {
   get state() { return this.ui.state; }
   get active() { return !!this.state.pendingEvent; }
   get events() { return NARRATIVE_EVENTS; }
-  find(id) { return NARRATIVE_EVENTS.find(e => e.id === id); }
+  find(id) { return typeof id === 'string' && id.startsWith('sr:') ? { id, when: 'story' } : NARRATIVE_EVENTS.find(e => e.id === id); }   // v3.33: sr:<rule> = a story rule dialogue
   /** v3.29 honeymoon: PRESEASON.NO_EVENTS (dad / scout / pool / truant) never roll and are never queued before matchday 1. */
   offSeason(id, date = this.state.calendar.date) { return PRESEASON.NO_EVENTS.includes(id) && this.state.inPreseason(date); }
 
@@ -15156,9 +15198,24 @@ class EventEngine {
     this.open();
     return true;
   }
+  /** v3.33: a story rule dialogue as a virtual event 'sr:<rule id>' (cast, node and chosen lines are saved with it). */
+  fireRule(q, { resume = false, cont = false, after = null } = {}) {
+    const s = this.state, r = StoryRules.rule(q.id), n0 = r?.insert?.nodes?.[0];
+    if (this.active || !n0) return false;
+    StoryRules.mark(s, q);   // out of the queue + the day's scene slot, saved together with pendingEvent (a reload re-opens it)
+    s.pendingEvent = { id: 'sr:' + q.id, date: s.calendar.date, cast: {}, sr: { ctx: q.ctx || {}, cast: q.cast || {}, node: n0.id, v: {}, path: [] },
+      resume, after, step: 'start', ...(cont ? { cont } : {}) };
+    s.save();
+    this._firing = true; try { this.open(); } finally { this._firing = false; }
+    return !!s.pendingEvent;
+  }
   /** Re-builds the dialogue of the pending event (after a fire, a reload, a language switch or a new STEP). */
   open() {
     const pe = this.state.pendingEvent;
+    if (pe?.sr) {   // v3.33
+      if (!StoryRules.showDialogue(this, pe)) { this.state.pendingEvent = null; this.state.save(); this.view.close(); if (!this._firing) this.finishLeave(pe); }
+      return;
+    }
     const ev = pe && this.find(pe.id);
     const cast = {};
     for (const k in pe?.cast || {}) cast[k] = Array.isArray(pe.cast[k]) ? pe.cast[k].map(id => this.state.player(id)) : this.state.player(pe.cast[k]);
@@ -15191,16 +15248,27 @@ class EventEngine {
     }
     const delta = choice.cost ? -choice.cost : choice.debt ? -choice.debt : choice.gain || 0;
     const key = choice.as || choice.key;   // v3.24: a result step logs / writes the diary of the option that led to it
-    s.eventLog.push({ id: pe.id, date: pe.date, season: s.season, choice: key, who: choice.who });   // ('office' is skipped by the cooldown)
-    if (s.eventLog.length > 60) s.eventLog.shift();
-    s.addDiary({ date: pe.date, key: (choice.diary || key) + '.diary', vars: { ...vars, m: delta ? (delta > 0 ? '+$' : '−$') + Math.abs(delta) : vars.m ?? '' }, cls: 'ev' });
+    if (!pe.sr) {   // (a story dialogue writes no event log / diary line of its own: the rule's notes and effects do)
+      s.eventLog.push({ id: pe.id, date: pe.date, season: s.season, choice: key, who: choice.who });   // ('office' is skipped by the cooldown)
+      if (s.eventLog.length > 60) s.eventLog.shift();
+      s.addDiary({ date: pe.date, key: (choice.diary || key) + '.diary', vars: { ...vars, m: delta ? (delta > 0 ? '+$' : '−$') + Math.abs(delta) : vars.m ?? '' }, cls: 'ev' });
+    }
     s.pendingEvent = null;
+    const kid = pe.sr ? pe.sr.ctx?.kid : [].concat(pe.cast?.kid || [])[0];
+    s.signal('event.choice', { event: pe.id, choice: pe.sr ? choice.cid : key, kid: s.player(kid) ? kid : null });   // v3.33
+    if (pe.sr) StoryRules.endDialogue(s, pe, choice.cid);
     s.scanHealth();   // v3.32: an event's knock / clinic → kid.injury
     // v3.28: ensureAvailableXI itself ignores absentToday outside match day (was a v3.27 bond-only workaround)
     s.xiAutoDiary(s.ensureAvailableXI(), pe.date);
     s.save();
     this.view.close();
     this.ui.renderAll();
+    this.finishLeave(pe);
+  }
+  /** Where the game goes after an event closes (also a story dialogue that could not be shown). */
+  finishLeave(pe) {
+    const s = this.state;
+    if (pe.after === 'stay') return;   // v3.33: a rule dialogue opened from the dashboard / DEBUG
     if (pe.after === 'matchday') this.ui.afterMatchdayEvent();
     else if (pe.after === 'post') this.ui.afterPostEvent?.(pe);   // v3.27: "It's your fault" → back to the evening windows
     else if (pe.resume && s.phase === 'calendar') this.ui.runCalendar();
@@ -17266,7 +17334,7 @@ const StoryRules = {
     if (!st.today || st.today.d !== d) st.today = { d, scenes: 0, notes: 0 };
     return st;
   },
-  kindOf(r) { return r?.insert?.kind === 'cutscene' ? 'scene' : 'note'; },
+  kindOf(r) { return ['cutscene', 'dialogue'].includes(r?.insert?.kind) ? 'scene' : 'note'; },   // v3.33: a dialogue takes the scene slot
 
   /* ---------- signal → queue ---------- */
   onSignal(s, type, ctx = {}) {
@@ -17306,6 +17374,7 @@ const StoryRules = {
       return { ok: inside, fallback: inside && k === b };
     }
     if (t.type === 'rep.change' && t.scale && t.scale !== ctx.scale) return { ok: false };
+    if (t.type === 'event.choice' && t.event && t.event !== ctx.event) return { ok: false };   // v3.33
     if (t.type === 'rule.done' && (ctx.rule === r.id || (t.rule && t.rule !== ctx.rule))) return { ok: false };
     return { ok: t.type === type };
   },
@@ -17454,6 +17523,63 @@ const StoryRules = {
     return ending;
   },
 
+  /* ---------- v3.33 dialogues (spec §2.1, §3.1) ---------- */
+  /** Condition leaves in a node (the "precision" of a variant). */
+  leaves(n) { return !n ? 0 : Array.isArray(n) ? n.reduce((a, x) => a + this.leaves(x), 0) : n.all || n.any ? this.leaves(n.all || n.any) : n.not ? this.leaves(n.not) : n.f ? 1 : 0; },
+  /** The line of a node: every condition holds → most leaves → longest unsaid (story.said) → seeded(date+rule+node). Returns { i, v, why }. */
+  variant(s, r, node, ctx, date = s.calendar?.date) {
+    const said = s.story?.said || {}, vs = node.variants || [];
+    const ok = vs.map((v, i) => ({ i, v, n: this.leaves(v.if) })).filter(x => !x.v.if || this.test(s, x.v.if, ctx));
+    if (!ok.length) return null;
+    const top = Math.max(...ok.map(x => x.n));
+    let c = ok.filter(x => x.n === top);
+    if (c.length > 1) { const old = Math.min(...c.map(x => said[x.v.text] ? Date.parse(said[x.v.text]) : -Infinity)); c = c.filter(x => (said[x.v.text] ? Date.parse(said[x.v.text]) : -Infinity) === old); }
+    const w = c.length > 1 ? c[Math.floor(seeded(date + '#sr#' + r.id + '#' + node.id)() * c.length)] : c[0];
+    return { i: w.i, v: w.v, why: `${ok.length}/${vs.length} fit · ${top} cond.` + (c.length > 1 ? ' · seeded' : '') };
+  },
+  /** The id a choice reports as $choice. */
+  choiceId(node, c, i) { return c.id || `${node.id}.c${i + 1}`; },
+  /** Who is on screen: a kid (portrait), an NPC or a parent (silhouette). */
+  face(s, x) {
+    if (typeof x === 'string' && x.startsWith('npc:')) { const n = STORY_SCHEMA.npcs.find(y => y.id === x.slice(4)); return { face: PortraitGenerator.silhouette('#1f4f8a'), name: n ? n.name[L.code] || n.name.en : x, role: L.t('talk.roleVisitor') }; }
+    if (typeof x === 'string' && x.startsWith('parent:')) { const p = s.player(x.slice(7)); return { face: PortraitGenerator.silhouette(), name: L.t('talk.parentName', { s: L.name(p?.surname || '') }), role: L.t('talk.roleParent') }; }
+    const p = s.player(x);
+    return p ? { face: p.portraitSvg, name: L.name(p.name), role: L.t('talk.roleKid', { n: p.number, p: L.pos(p.position) }) } : null;
+  },
+  /** EventEngine.open() for a pending 'sr:<id>': the current node in the shared dialogue box. false = the dialogue can't go on (dropped). */
+  showDialogue(eng, pe) {
+    const s = eng.state, ui = eng.ui, r = this.rule(pe.id.slice(3)), d = pe.sr;
+    const nodes = r?.insert?.kind === 'dialogue' ? r.insert.nodes || [] : [];
+    const node = nodes.find(n => n.id === d?.node);
+    if (!node || !this.castOk(s, d)) return false;
+    d.v ||= {};
+    if (d.v[node.id] == null || !node.variants[d.v[node.id]]) {   // chosen once per node: a reload / a language switch shows the same line
+      const w = this.variant(s, r, node, d.ctx, pe.date);
+      if (!w) return false;
+      d.v[node.id] = w.i;
+      (s.story.said ||= {})[w.v.text] = pe.date;
+      s.save();
+    }
+    const v = node.variants[d.v[node.id]], who = d.cast[v.speaker || node.speaker] ?? d.ctx?.[v.speaker || node.speaker], f = this.face(s, who);
+    if (!f) return false;
+    const raw = { ...this.vars(s, d.ctx, d.cast), speaker: f.name };
+    const vars = Object.fromEntries(Object.entries(raw).map(([k, x]) => [k, x && typeof x === 'object' ? ui.v(x) : x]));
+    const kid = s.player(d.ctx?.kid) ? d.ctx.kid : null;
+    eng.view.show({ ...f, text: L.t(v.text, vars), choices: (node.choices || []).map((c, i) => {
+      const cid = this.choiceId(node, c, i), nx = c.next && nodes.some(n => n.id === c.next) ? c.next : null;
+      return { key: c.text, vars, tone: c.tone || 'gray', ap: c.ap || 0, cost: c.cost || 0, who: kid, cid,
+        run: () => { this.effects(s, { id: r.id, effects: c.effects || [] }, d.ctx, { scene: false }); (d.path ||= []).push(cid); return {}; },
+        ...(nx ? { next: () => { d.node = nx; return 'n:' + nx; } } : {}) };
+    }) });
+    return true;
+  },
+  /** After the last choice: the rule's own effects, then rule.done ($choice = the last button). */
+  endDialogue(s, pe, cid) {
+    const r = this.rule(pe.id.slice(3));
+    if (r) this.effects(s, r, pe.sr.ctx, { scene: false });
+    s.signal('rule.done', { rule: pe.id.slice(3), choice: cid || null });
+  },
+
   /* ---------- DEBUG.EXE → STORY ---------- */
   /** "Why not": the trigger today, repeat, queue, the day's limit and every condition (✓ / ✗ + the actual value). ctx = a test context. */
   explain(s, r, ctx0 = {}) {
@@ -17496,8 +17622,10 @@ const StoryRules = {
     };
     const condOk = walk(r.if, 0);
     const queued = st.queue.some(q => q.id === r.id);
+    const n0 = r.insert?.kind === 'dialogue' && castOk ? r.insert.nodes?.[0] : null, w0 = n0 ? this.variant(s, r, n0, ctx) : null;   // v3.33
+    const line = n0 ? { node: n0.id, text: w0?.v.text || null, why: w0?.why || 'no variant fits' } : null;
     return { id: r.id, kind, trigger, repeat: rep, limit, queued, condOk, conds, fired: fired.slice(-5), count: fired.length,
-      cast, castOk, would: (trigger.today !== false) && rep.ok && limit && castOk && (condOk || trigger.fallback) && !queued };
+      cast, castOk, line, would: (trigger.today !== false) && rep.ok && limit && castOk && (condOk || trigger.fallback) && !queued };
   },
   /** DEBUG "Fire now": a queue item that ignores conditions and does not count as a repeat. */
   debugItem(s, id, ctx = {}) {
@@ -17569,6 +17697,7 @@ class StoryPlayer {
     if (this.playing || this.s.over) return false;
     const q = StoryRules.nextScene(this.s);
     if (!q) return false;
+    if (StoryRules.rule(q.id)?.insert?.kind === 'dialogue') return this.ui.events.fireRule(q, { resume, cont });   // v3.33: a scripted coach answers it like an event
     if (this.scripted) { this.playScripted(q); return false; }   // a scripted coach (policy.js): no cutscene UI, the day goes on (random events stay silent)
     this.play(q, () => {
       if (resume && this.s.phase === 'calendar') this.ui.runCalendar();
@@ -17580,6 +17709,7 @@ class StoryPlayer {
   playNow() {
     if (this.playing || this.s.over || this.ui.events.active || this.s.pendingEvent) return false;
     const q = StoryRules.nextScene(this.s);
+    if (q && StoryRules.rule(q.id)?.insert?.kind === 'dialogue') return this.ui.events.fireRule(q, { after: 'stay' });   // v3.33
     if (q && this.scripted) { this.playScripted(q); return false; }
     return q ? this.play(q, () => this.ui.renderAll()) : false;
   }
@@ -17599,6 +17729,7 @@ class StoryPlayer {
   play(q, after = () => this.ui.renderAll()) {
     const s = this.s, r = StoryRules.rule(q.id);
     if (!r) return false;
+    if (r.insert.kind === 'dialogue') return this.ui.events.fireRule(q, { after: 'stay' });   // v3.33 (DEBUG "Fire now")
     const ends = (r.effects || []).some(e => e.type === 'gameOver');
     StoryRules.mark(s, q);   // in memory only: closing the game mid-scene → the saved queue still has it, it plays again (effects are never lost)
     if (ends) { s.save(); try { localStorage.setItem(StoryPlayer.slotKey(), localStorage.getItem(GameState.KEY)); } catch (e) {} }   // the save before the end (this rule already played)

@@ -204,6 +204,7 @@ class DebugConsole {
         `<li>${ok(x.limit)} ${esc(L.t('dbg.st.limit', { k: x.kind, n: x.kind === 'scene' ? st.today.scenes : st.today.notes, m: x.kind === 'scene' ? STORY_RT.MAX_SCENES_DAY : STORY_RT.MAX_NOTES_DAY }))}</li>`,
         x.queued ? `<li>${ok(false)} ${esc(L.t('dbg.st.queued'))}</li>` : '',
         ...x.cast.map(c => `<li>${ok(c.who != null)} cast <code>${esc(c.slot)} = ${esc(c.sel)}</code> → <b>${esc(c.who == null ? '—' : s.player(c.who) ? squadName(s.player(c.who), s.squad) : c.who)}</b></li>`),   // v3.33
+        ...(x.line ? [`<li>${ok(!!x.line.text)} line <code>${esc(x.line.node)}</code> → <b>${esc(x.line.text || '—')}</b> <small>(${esc(x.line.why)})</small></li>`] : []),   // v3.33: the first node's winning variant
         ...x.conds.map(c => `<li style="padding-left:${c.depth * 16 + 4}px">${ok(c.ok)} <code>${esc(c.text)}</code>${c.actual !== undefined ? ` → <b>${esc(c.actual)}</b>` : ''}</li>`),
         !x.conds.length ? `<li>${ok(true)} ${esc(L.t('dbg.st.noConds'))}</li>` : '',
       ].join('');

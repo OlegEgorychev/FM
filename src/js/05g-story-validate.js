@@ -90,21 +90,55 @@ const StoryValidate = (rules, text, { schema = STORY_SCHEMA, assets = null } = {
         keys.push(...(f.text || []));
       }
       if (ins.epilogue) keys.push(ins.epilogue);
+    } else if (ins.kind === 'dialogue') {   // v3.33 (spec §2.1, §2.5)
+      const RT = typeof STORY_RT !== 'undefined' ? STORY_RT : { MAX_NODES: 4, MAX_CHOICES: 4 };
+      const nodes = Array.isArray(ins.nodes) ? ins.nodes : [], nid = nodes.map(n => n?.id);
+      if (!nodes.length) err(id, 'a dialogue needs at least one node');
+      if (nodes.length > RT.MAX_NODES) err(id, `more than ${RT.MAX_NODES} nodes`);
+      if (new Set(nid).size !== nid.length) err(id, 'duplicate node id');
+      const who = x => slotNames.includes(x) || ctxVars.has(x);
+      for (const n of nodes) {
+        const nm = `node ${n?.id}`;
+        if (!/^[a-z][a-z0-9_]*$/.test(n?.id || '')) err(id, `bad node id "${n?.id}"`);
+        if (!who(n.speaker)) err(id, `${nm}: speaker "${n.speaker}" is not a cast slot`);
+        const vs = Array.isArray(n.variants) ? n.variants : [];
+        if (!vs.some(v => !v.if)) err(id, `${nm}: needs a variant without conditions`);
+        for (const v of vs) {
+          if (v.speaker && !who(v.speaker)) err(id, `${nm}: speaker "${v.speaker}" is not a cast slot`);
+          walk(v.if);
+          if (!v.text) err(id, `${nm}: a variant without text`); else keys.push(v.text);
+        }
+        const cs = Array.isArray(n.choices) ? n.choices : [];
+        if (!cs.length) err(id, `${nm}: needs at least one button`);
+        if (cs.length > RT.MAX_CHOICES) err(id, `${nm}: more than ${RT.MAX_CHOICES} buttons`);
+        for (const c of cs) {
+          if (!c.text) err(id, `${nm}: a button without text`); else keys.push(c.text);
+          if (c.tone && !['red', 'gray', 'green'].includes(c.tone)) err(id, `${nm}: unknown tone "${c.tone}"`);
+          if (c.ap != null && !(Number.isInteger(c.ap) && c.ap >= 0 && c.ap <= 2)) err(id, `${nm}: AP must be 0–2`);
+          if (c.cost != null && !(c.cost >= 0 && c.cost <= 300)) err(id, `${nm}: price must be $0–300`);
+          if (c.next != null && !nid.includes(c.next)) err(id, `${nm}: next "${c.next}" is not a node`);
+          for (const e of c.effects || []) checkEffect(e, `${nm}: `);
+        }
+      }
+      const seenN = new Set(), stack = nodes.length ? [nodes[0].id] : [];
+      while (stack.length) { const x = stack.pop(); if (seenN.has(x)) continue; seenN.add(x); for (const c of nodes.find(n => n.id === x)?.choices || []) if (c.next) stack.push(c.next); }
+      for (const x of nid) if (!seenN.has(x)) err(id, `node ${x} is never reached`);
     } else if (ins.kind === 'note') {
       if (!['diary', 'brief', 'notebook'].includes(ins.channel)) err(id, `unknown note channel "${ins.channel}"`);
       if (ins.channel === 'notebook' && !ins.kid) err(id, 'a Notebook note needs a kid ($kid)');
       keys.push(ins.text || `sr.${id}.note`);
     } else err(id, `unknown insert "${ins.kind}"`);
-    const subs = new Set([...SUBS_BASE, ...ctxVars]);
+    const subs = new Set([...SUBS_BASE, ...ctxVars, ...(ins.kind === 'dialogue' ? ['speaker'] : [])]);
     for (const k of keys) for (const l of lang) {
       const s = tx[l]?.[k];
       if (typeof s !== 'string' || !s.trim()) { err(id, `no ${l.toUpperCase()} text for ${k}`); continue; }
       for (const m of s.matchAll(/\{(\w+)\}/g)) if (!subs.has(m[1])) err(id, `${l.toUpperCase()} ${k}: unknown substitution {${m[1]}}`);
     }
-    // effects
-    for (const e of r.effects || []) {
-      const d = E[e.type], L = d?.limit || {};
-      if (!d) { err(id, `unknown effect "${e.type}"`); continue; }
+    // effects (and every dialogue button's effects — checkEffect is hoisted for them)
+    for (const e of r.effects || []) checkEffect(e, '');
+    function checkEffect(e, at) {
+      const d = E[e.type], L = d?.limit || {}, err = (i, m) => errors.push({ id: i, msg: at + m });
+      if (!d) { err(id, `unknown effect "${e.type}"`); return; }
       const by = Math.abs(Number(e.by) || 0);
       if (e.type === 'morale' && by > (e.who === 'all' ? L.all : L.kid)) err(id, `morale ${e.by} is over the limit ±${e.who === 'all' ? L.all : L.kid}`);
       if (['bond', 'rep', 'money'].includes(e.type) && by > L.abs) err(id, `${e.type} ${e.by} is over the limit ±${L.abs}`);
@@ -115,7 +149,7 @@ const StoryValidate = (rules, text, { schema = STORY_SCHEMA, assets = null } = {
         else if (list.find(x => x.id === e.rule).trigger?.type !== 'rule.scheduled') warn(id, `schedule: "${e.rule}" is not a rule.scheduled rule — it will never run from here`);
         if (!(Math.round(e.days) >= (L.min || 1))) err(id, 'schedule needs N ≥ 1 days');
       }
-      if (e.type === 'gameOver' && ins.kind !== 'cutscene') err(id, 'gameOver works only after a cutscene');
+      if (e.type === 'gameOver' && (ins.kind !== 'cutscene' || at)) err(id, 'gameOver works only after a cutscene');
     }
   }
   // a chain of rule.done without a delay must not loop (A → B → A the same day)
@@ -132,11 +166,13 @@ const StoryValidate = (rules, text, { schema = STORY_SCHEMA, assets = null } = {
    Canonical key order, rules sorted by id, texts sorted by key, 2-space JSON → readable git diffs. */
 const StoryFormat = {
   RULE: ['id', 'name', 'tags', 'trigger', 'if', 'repeat', 'prio', 'insert', 'effects'],
-  TRIGGER: ['type', 'date', 'from', 'to', 'scale', 'rule'],
+  TRIGGER: ['type', 'date', 'from', 'to', 'scale', 'rule', 'event'],
   LEAF: ['f', 'of', 'op', 'v'],
   REPEAT: ['kind', 'days'],
   CUTSCENE: ['kind', 'cast', 'frames', 'epilogue'], FRAME: ['img', 'pan', 'text'],
   NOTE: ['kind', 'cast', 'channel', 'text', 'kid'],
+  DIALOGUE: ['kind', 'cast', 'nodes'], NODE: ['id', 'speaker', 'variants', 'choices'], VARIANT: ['if', 'speaker', 'text'],
+  CHOICE: ['id', 'text', 'tone', 'ap', 'cost', 'effects', 'next'],
   SLOT: ['sel', 'filter', 'onEmpty'],
   EFFECT: ['type', 'name', 'on', 'who', 'a', 'b', 'scale', 'by', 'rule', 'days', 'ending'],
   pick(o, keys) { const r = {}; for (const k of keys) if (o && o[k] !== undefined && o[k] !== null && o[k] !== '') r[k] = o[k]; return r; },
@@ -156,6 +192,9 @@ const StoryFormat = {
     if (o.insert) {
       o.insert = o.insert.kind === 'cutscene'
         ? { ...this.pick(o.insert, this.CUTSCENE), frames: (o.insert.frames || []).map(f => this.pick(f, this.FRAME)) }
+        : o.insert.kind === 'dialogue' ? { ...this.pick(o.insert, this.DIALOGUE), nodes: (o.insert.nodes || []).map(n => ({ ...this.pick(n, this.NODE),
+          variants: (n.variants || []).map(v => this.pick({ ...v, if: v.if ? this.cond(v.if) : undefined }, this.VARIANT)),
+          choices: (n.choices || []).map(c => this.pick({ ...c, effects: (c.effects || []).map(e => this.pick(e, this.EFFECT)) }, this.CHOICE)) })) }
         : this.pick(o.insert, this.NOTE);
       if (o.insert.cast) o.insert.cast = Object.fromEntries(Object.entries(o.insert.cast).map(([k, d]) => [k, this.pick({ ...d, filter: d.filter?.length ? d.filter : undefined }, this.SLOT)]));
     }

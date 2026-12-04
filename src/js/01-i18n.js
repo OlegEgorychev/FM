@@ -491,7 +491,7 @@ Object.assign(I18N.ru, {
 Object.assign(I18N.en, {
   'hdr.budget': '<span>Budget:</span> {b}', 'dash.budget': 'Budget',
   'talk.strip': 'Locker room', 'talk.budget': 'Budget: {b}', 'talk.short': 'Not enough money: budget {b}, needs ${c}.',
-  'talk.roleSnitch': '#{n} · {p} · came to talk', 'talk.roleParent': 'Parent · hallway', 'talk.parentName': 'Mr. {s}',
+  'talk.roleSnitch': '#{n} · {p} · came to talk', 'talk.roleParent': 'Parent · hallway', 'talk.roleVisitor': 'Came by the office', 'talk.parentName': 'Mr. {s}',
   'ev.boots.text': '{s} walks in. "Coach, {k} keeps slipping on the pitch. His boots are completely torn, but his family is broke."',
   'ev.boots.a': 'Buy him professional boots', 'ev.boots.b': 'We can\'t afford it.',
   'ev.boots.a.diary': 'Bought new boots for {k} ({m}). He hasn\'t stopped smiling.',
@@ -514,7 +514,7 @@ Object.assign(I18N.en, {
 Object.assign(I18N.ru, {
   'hdr.budget': '<span>Бюджет:</span> {b}', 'dash.budget': 'Бюджет',
   'talk.strip': 'Раздевалка', 'talk.budget': 'Бюджет: {b}', 'talk.short': 'Не хватает денег: в бюджете {b}, нужно ${c}.',
-  'talk.roleSnitch': '№{n} · {p} · пришёл поговорить', 'talk.roleParent': 'Родитель · коридор', 'talk.parentName': 'Мистер {s}',
+  'talk.roleSnitch': '№{n} · {p} · пришёл поговорить', 'talk.roleParent': 'Родитель · коридор', 'talk.roleVisitor': 'Зашёл в кабинет', 'talk.parentName': 'Мистер {s}',
   'ev.boots.text': 'Входит {s}. «Тренер, {k} всё время скользит на поле. Бутсы у него совсем развалились, а семья без гроша».',
   'ev.boots.a': 'Купить ему профессиональные бутсы', 'ev.boots.b': 'Нам это не по карману.',
   'ev.boots.a.diary': 'Купили новые бутсы. Игрок: {k} ({m}). Улыбается весь день.',
