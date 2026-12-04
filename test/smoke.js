@@ -5529,9 +5529,55 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       Object.assign(xe, await xp.evaluate(() => ({ dup: StoryEditor.S.sel === 'two_injured_copy' && StoryEditor.S.text.ru['sr.two_injured_copy.note'] === 'В лазарете двое.' && StoryEditor.S.text.ru['sr.two_injured.note'] === 'В лазарете двое.' })));
       xp.once('dialog', d => d.accept()); await xp.click('#b-del');
       Object.assign(xe, await xp.evaluate(() => ({ del: !StoryEditor.S.rules.some(r => r.id === 'two_injured_copy') && !('sr.two_injured_copy.note' in StoryEditor.S.text.ru) })));
+      // v3.33: the dialogue form — the "injured again" example (spec §1) built with the mouse; the test situation picks the right line in 3 situations and plays it
+      await xp.click('#b-new'); await xp.fill('[data-k="name"]', 'Injured again'); await xp.click('[data-act="idFromTitle"]');
+      await xp.selectOption('[data-k="t.type"]', 'kid.injury'); await xp.check('input[name="ik"][value="dialogue"]');
+      await xp.click('[data-act="addSlot"]'); await xp.selectOption('[data-k="cs.friend.onEmpty"]', 'fallback:kid');
+      await xp.click('[data-act="addNode"]'); await xp.selectOption('[data-k="nd.1.speaker"]', 'friend');
+      await xp.click('[data-act="nd.0.addVar"]');
+      await xp.click('[data-c-act="nd.0.variants.1.if.addLeaf"]'); await xp.selectOption('[data-c="nd.0.variants.1.if.all.0.f"]', 'kid.injuriesSeason');
+      await xp.selectOption('[data-c="nd.0.variants.1.if.all.0.op"]', '>='); await xp.fill('[data-c="nd.0.variants.1.if.all.0.v"]', '2'); await xp.dispatchEvent('[data-c="nd.0.variants.1.if.all.0.v"]', 'change');
+      await xp.click('[data-act="nd.0.addVar"]'); await xp.selectOption('[data-k="vr.0.2.speaker"]', 'friend');
+      for (const [i, f] of [[0, 'kid.injuriesSeason'], [1, '$friend']]) {
+        await xp.click('[data-c-act="nd.0.variants.2.if.addLeaf"]'); await xp.selectOption(`[data-c="nd.0.variants.2.if.all.${i}.f"]`, f);
+      }
+      await xp.selectOption('[data-c="nd.0.variants.2.if.all.0.op"]', '>='); await xp.fill('[data-c="nd.0.variants.2.if.all.0.v"]', '2'); await xp.dispatchEvent('[data-c="nd.0.variants.2.if.all.0.v"]', 'change');
+      await xp.click('[data-act="nd.0.addChoice"]');
+      await xp.selectOption('[data-k="ch.0.0.tone"]', 'green'); await xp.fill('[data-k="ch.0.0.ap"]', '1'); await xp.dispatchEvent('[data-k="ch.0.0.ap"]', 'change');
+      await xp.selectOption('[data-k="ch.0.0.next"]', 'n2'); await xp.selectOption('[data-addsel="ce.0.0"]', 'morale'); await xp.click('[data-act="ce.0.0.add"]');
+      const IK = { 'n1.v1': ['Опять нога, тренер.', 'My leg again, coach.'], 'n1.v2': ['Второй раз за сезон…', 'Second time this season…'],
+        'n1.v3': ['{speaker}: он снова травмирован. Поговорите с {kid}?', '{speaker}: he is hurt again. Will you talk to {kid}?'],
+        'n1.c1': ['Посижу с ним', 'Sit with him'], 'n1.c2': ['Потом', 'Later'], 'n2.v1': ['Спасибо, тренер.', 'Thanks, coach.'], 'n2.c1': ['Пустяки', 'No problem'] };
+      for (const [k, [ru, en]] of Object.entries(IK)) { await xp.fill(`textarea[data-tx="sr.injured_again.${k}"][data-l="ru"]`, ru); await xp.fill(`textarea[data-tx="sr.injured_again.${k}"][data-l="en"]`, en); }
+      Object.assign(xe, await xp.evaluate(() => {
+        const E = StoryEditor, r = E.S.rules.find(x => x.id === 'injured_again'), v = E.validate().errors.filter(e => e.id === 'injured_again');
+        const line = () => E.tsVariant(r.insert.nodes[0], E.tsCast(r).got).win?.i;
+        const set = (k, val) => { const el = document.querySelector(`[data-ts="${k}"]`); el.value = val; el.dispatchEvent(new Event('change', { bubbles: true })); };
+        const s0 = line(); set('f:kid.injuriesSeason|$kid', '2'); const s2 = line();
+        const named = /^Sam Price: он снова травмирован\. Поговорите с Danny Walker\?$/.test(document.querySelector('.dlg-pv .txt')?.textContent || '');
+        set('p:friend', '-'); const fb = E.tsCast(r).got.friend === 'Danny Walker' && line() === 2;   // nobody → fallback:kid
+        set('p:friend', ''); set('f:kid.injuriesSeason|$kid', '1'); const s1 = line();
+        set('f:kid.injuriesSeason|$kid', '2');
+        const btn = () => [...document.querySelectorAll('.dlg-pv [data-tsb]')];
+        const b0 = btn().length === 2 && /\[1 AP\]/.test(btn()[0].textContent); btn()[0].click();
+        const n2 = /Thanks|Спасибо/.test(document.querySelector('.dlg-pv .txt')?.textContent || '') && /Sam Price/.test(document.querySelector('.dlg-pv .who b').textContent);
+        btn()[0].click(); const end = /\$choice = n2\.c1/.test(document.querySelector('.dlg-pv').textContent);
+        set('f:kid.injuriesSeason|$kid', '0');   // DEBUG → STORY → Export chronicle: 2 injuries of the trigger's kid → line 3
+        const imp = E.tsImport({ v: 1, date: '2004-10-02', facts: { 'rep.board': 40 }, story: { flags: { met_bailey: true }, said: {} },
+          chron: [{ t: 'kid.injury', d: '2004-09-01', kid: 'p7' }, { t: 'kid.injury', d: '2004-10-01', kid: 'p7' }] }) && line() === 2 && E.TS.facts['flag.met_bailey'] === true && !E.tsImport({ nope: 1 });
+        const d = StoryFormat.parse(E.file()), saved = d.rules.find(x => x.id === 'injured_again');
+        return { dlgValid: !v.length, dlgLines: s0 === 0 && s2 === 2 && s1 === 0 && fb && imp, dlgPlay: named && b0 && n2 && end,
+          dlgShape: JSON.stringify(saved.insert.cast) === JSON.stringify({ kid: { sel: '$kid' }, friend: { sel: 'query:bestFriend(kid)', onEmpty: 'fallback:kid' } })
+            && saved.insert.nodes.length === 2 && saved.insert.nodes[0].choices[0].next === 'n2' && saved.insert.nodes[0].choices[0].effects[0].who === '$kid'
+            && !StoryValidate(d.rules, d.text).errors.some(e => e.id === 'injured_again') && JSON.stringify(StoryFormat.rule(saved)) === JSON.stringify(saved) };
+      }));
+      // a slot rename follows every reference
+      await xp.fill('[data-k="cs.friend.name"]', 'pal'); await xp.dispatchEvent('[data-k="cs.friend.name"]', 'change');
+      xe.dlgRename = await xp.evaluate(() => { const r = StoryEditor.S.rules.find(x => x.id === 'injured_again'), j = JSON.stringify(r);
+        return !j.includes('friend') && r.insert.nodes[1].speaker === 'pal' && r.insert.nodes[0].variants[2].speaker === 'pal' && j.includes('"$pal"'); });
       xe.noErrors = !xerr.length;
       await xp.close();
-      check('v3.32 tools/story-editor.html: loads the shipped rules (no errors), re-saves 05e byte for byte; a Russian title → a transliterated id; "31.12 → cutscene" and "2 injured → morning brief" built with the mouse validate; an error blocks Download (badge); Duplicate copies the texts, Delete drops them; no console errors',
+      check('v3.32 tools/story-editor.html: loads the shipped rules (no errors), re-saves 05e byte for byte; a Russian title → a transliterated id; v3.33 the "injured again" dialogue built with the mouse (cast, 2 nodes, lines with conditions, buttons with AP / effects / next) validates, the test situation picks line 1 / 3 / 1 for 0 / 2 / 1 injuries (+ fallback cast) and plays it to $choice; a slot rename follows; "31.12 → cutscene" and "2 injured → morning brief" built with the mouse validate; an error blocks Download (badge); Duplicate copies the texts, Delete drops them; no console errors',
         Object.values(xe).every(v => v === true), JSON.stringify(xe) + (xerr.length ? ' ' + xerr.slice(0, 2).join(' | ') : ''));
     }
     // v3.32 tools/schema.js: tools/story-schema.json is up to date with STORY_SCHEMA + assets (regenerated in memory)

@@ -76,6 +76,17 @@ legend{ font-weight: bold; padding: 0 4px; }
 .note-pv{ background: #1c2228; color: #d5dce2; padding: 10px; font: 13px var(--ui); }
 .note-pv .imp{ color: #ffcf5a; font-weight: bold; }
 .hidden{ display: none !important; }
+/* v3.33 dialogue */
+.variant{ background: #e3e5e0; padding: 4px; margin: 4px 0; border-left: 3px solid #7f8b95; }
+.choice{ background: #dfe3ea; padding: 4px; margin: 4px 0; border-left: 3px solid var(--info); }
+.slotrow{ background: #e3e5e0; padding: 3px 4px; margin: 3px 0; }
+.ts td, .ts th{ padding: 1px 4px; text-align: left; vertical-align: top; } .ts{ border-collapse: collapse; width: 100%; font-size: 12px; } .ts code{ word-break: break-all; } .ts select{ max-width: 130px; font-size: 12px; } .ts tr:nth-child(even){ background: #eef0ec; }
+.ok-y{ color: var(--green); font-weight: bold; } .ok-n{ color: var(--red); font-weight: bold; } .win-v{ background: #fff6c8; }
+.dlg-pv{ background: #1c2228; color: #e8e2cf; padding: 8px; font: 13px var(--ui); }
+.dlg-pv .who{ display: flex; gap: 8px; align-items: center; } .dlg-pv .face{ width: 40px; height: 40px; background: #3b4650; display: grid; place-items: center; font-weight: bold; color: #fff; }
+.dlg-pv .who small{ display: block; color: #8796a3; } .dlg-pv .txt{ font: 17px/1.3 var(--mono); margin: 8px 0; min-height: 44px; }
+.dlg-pv button{ display: block; width: 100%; text-align: left; margin: 3px 0; } .dlg-pv .tone-green{ border-left: 6px solid var(--green); } .dlg-pv .tone-red{ border-left: 6px solid var(--red); } .dlg-pv .tone-gray{ border-left: 6px solid #777; }
+.dlg-pv .tag{ float: right; color: #555; }
 </style>
 </head>
 <body>
@@ -95,7 +106,7 @@ legend{ font-weight: bold; padding: 0 4px; }
     <div class="pane">
       <input id="q" placeholder="Search id / title / text" style="width:100%">
       <div class="row"><select id="f-trig" class="grow"><option value="">all triggers</option></select>
-        <select id="f-kind"><option value="">all inserts</option><option value="cutscene">cutscene</option><option value="note">note</option></select></div>
+        <select id="f-kind"><option value="">all inserts</option><option value="cutscene">cutscene</option><option value="note">note</option><option value="dialogue">dialogue</option></select></div>
       <label class="row"><input type="checkbox" id="f-err"> with errors only</label>
       <ul id="list" class="inset"></ul>
     </div>
@@ -105,8 +116,10 @@ legend{ font-weight: bold; padding: 0 4px; }
         <div class="row"><label>Language <select id="pv-lang"><option value="ru">RU</option><option value="en">EN</option></select></label>
           <button id="pv-play" class="small">▶ Play</button><span class="hint">click the picture = next line</span></div>
         <div id="pv"></div>
-        <p class="hint">Test values: {kid} Danny Walker · {a} Jamie Ross · {b} Kyle Mason · {opp} Ironworks · {score} 2:1 · {coach} Hart · {days} 3</p>
+        <p class="hint" id="pv-test-hint">Test values: {kid} Danny Walker · {a} Jamie Ross · {b} Kyle Mason · {opp} Ironworks · {score} 2:1 · {coach} Hart · {days} 3</p>
       </fieldset>
+      <fieldset id="ts-box" class="hidden"><legend>Test situation</legend><div id="ts"></div>
+        <input type="file" id="ts-file" accept=".json" class="hidden"></fieldset>
       <fieldset><legend>Trigger context</legend><div id="ctxinfo" class="hint"></div></fieldset>
     </div>
   </div>
@@ -190,23 +203,36 @@ const trig = id => SCH.triggers.find(t => t.id === id);
 const ctxVars = r => {
   const t = trig(r?.trigger?.type); const v = new Set((t?.ctx || []).filter(c => c[0] === '$'));
   if (r?.trigger?.type === 'rule.scheduled') for (const x of S.rules) for (const e of x.effects || []) if (e.type === 'schedule' && e.rule === r.id) (trig(x.trigger?.type)?.ctx || []).forEach(c => c[0] === '$' && v.add(c));
+  for (const n of Object.keys(r?.insert?.cast || {})) v.add('$' + n);   // v3.33: cast slots are context vars too
   return [...v];
 };
-const slotVars = r => ctxVars(r).filter(v => ['$kid', '$a', '$b', '$motm', '$prev'].includes(v));
+const castKind = (r, n) => SCH.selectors.find(x => x.id === storySel(r?.insert?.cast?.[n]?.sel)?.id)?.kind;
+const slotVars = r => ctxVars(r).filter(v => ['$kid', '$a', '$b', '$motm', '$prev'].includes(v) || castKind(r, v.slice(1)) === 'kid');
 const TRANSLIT = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't',
   у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya' };   // a Russian title → a readable id ("Письмо Совета" → pismo_soveta)
 const slug = s => [...(s || '').toLowerCase()].map(c => TRANSLIT[c] ?? c).join('').normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, 'r_$1').slice(0, 40) || 'rule';
 const T = k => ({ ru: S.text.ru[k] ?? '', en: S.text.en[k] ?? '' });
 const setT = (k, l, v) => { S.text[l][k] = v; };
-const keysOf = r => r.insert?.kind === 'cutscene' ? (r.insert.frames || []).flatMap(f => f.text || []).concat(r.insert.epilogue ? [r.insert.epilogue] : []) : [r.insert?.text || `sr.${r.id}.note`];
+const keysOf = r => r.insert?.kind === 'cutscene' ? (r.insert.frames || []).flatMap(f => f.text || []).concat(r.insert.epilogue ? [r.insert.epilogue] : [])
+  : r.insert?.kind === 'dialogue' ? (r.insert.nodes || []).flatMap(n => [...(n.variants || []).map(v => v.text), ...(n.choices || []).map(c => c.text)]).filter(Boolean)
+  : [r.insert?.text || `sr.${r.id}.note`];
+/** v3.33: every text key inside the insert through fn (renames, copies). */
+function mapKeys(r, fn) {
+  const i = r.insert || {};
+  if (i.kind === 'cutscene') { for (const f of i.frames || []) f.text = (f.text || []).map(fn); if (i.epilogue) i.epilogue = fn(i.epilogue); }
+  else if (i.kind === 'dialogue') for (const n of i.nodes || []) { for (const v of n.variants || []) v.text = fn(v.text); for (const c of n.choices || []) c.text = fn(c.text); }
+  else if (i.text) i.text = fn(i.text);
+}
+/** A fresh key sr.<rule>.<stem><n> (n from 1). */
+const freshKey = (r, stem) => { const used = new Set([...keysOf(r), ...Object.keys(S.text.ru), ...Object.keys(S.text.en)]); let n = 1; while (used.has(`sr.${r.id}.${stem}${n}`)) n++; return `sr.${r.id}.${stem}${n}`; };
+const addKey = k => { setT(k, 'ru', ''); setT(k, 'en', ''); return k; };
 const newKey = r => { let n = 1; const used = new Set(keysOf(r)); while (used.has(`sr.${r.id}.${n}`)) n++; return `sr.${r.id}.${n}`; };
 /** Rename a rule (before its first save): its text keys follow. */
 function renameRule(r, id) {
   const old = r.id; if (old === id) return;
   const map = {};
   for (const k of keysOf(r)) { const nk = k.replace(`sr.${old}.`, `sr.${id}.`); map[k] = nk; for (const l of ['en', 'ru']) { if (k in S.text[l]) { S.text[l][nk] = S.text[l][k]; delete S.text[l][k]; } } }
-  if (r.insert?.kind === 'cutscene') { for (const f of r.insert.frames || []) f.text = (f.text || []).map(k => map[k] || k); if (r.insert.epilogue) r.insert.epilogue = map[r.insert.epilogue] || r.insert.epilogue; }
-  else if (r.insert?.text) r.insert.text = map[r.insert.text] || r.insert.text;
+  mapKeys(r, k => map[k] || k);
   for (const x of S.rules) for (const e of x.effects || []) if (e.type === 'schedule' && e.rule === old) e.rule = id;
   for (const x of S.rules) if (x.trigger?.type === 'rule.done' && x.trigger.rule === old) x.trigger.rule = id;
   r.id = id; S.sel = id;
@@ -214,7 +240,7 @@ function renameRule(r, id) {
 function dropTexts(r) { for (const k of keysOf(r)) for (const l of ['en', 'ru']) delete S.text[l][k]; }
 function factDef(f) {
   if (!f) return null;
-  if (f[0] === '$') return { id: f, type: typeOfCtx(f), scope: 'ctx' };
+  if (f[0] === '$') return { id: f, type: rule()?.insert?.cast?.[f.slice(1)] ? 'bool' : typeOfCtx(f), scope: 'ctx' };   // v3.33: a cast slot = set / empty
   const d = SCH.facts.find(x => x.id === f); if (d) return d;
   const fam = SCH.families.find(x => f.startsWith(x.prefix) && f.endsWith(x.suffix));
   return fam ? { ...fam, id: f, scope: 'family' } : null;
@@ -280,8 +306,10 @@ function renderForm() {
     <p class="hint">Facts are read on the trigger's day. "of" = which kid ($kid from the trigger). Hidden skills are never facts — only bands.</p></fieldset>
   <fieldset><legend>THEN</legend>
     <div class="row"><label><input type="radio" name="ik" value="cutscene" ${r.insert?.kind === 'cutscene' ? 'checked' : ''}> cutscene</label>
-      <label><input type="radio" name="ik" value="note" ${r.insert?.kind === 'note' ? 'checked' : ''}> note</label></div>
-    ${r.insert?.kind === 'cutscene' ? cutsceneHTML(r) : noteHTML(r)}
+      <label><input type="radio" name="ik" value="note" ${r.insert?.kind === 'note' ? 'checked' : ''}> note</label>
+      <label><input type="radio" name="ik" value="dialogue" ${r.insert?.kind === 'dialogue' ? 'checked' : ''}> dialogue</label></div>
+    <fieldset><legend>Cast</legend>${castHTML(r)}</fieldset>
+    ${r.insert?.kind === 'cutscene' ? cutsceneHTML(r) : r.insert?.kind === 'dialogue' ? dialogueHTML(r) : noteHTML(r)}
   </fieldset>
   <fieldset><legend>AFTER (effects)</legend>${effectsHTML(r)}</fieldset>`;
   const tr = trig(t.type);
@@ -291,7 +319,7 @@ function factOptions(r, cur) {
   const g = (label, list) => `<optgroup label="${esc(label)}">${list.map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('')}</optgroup>`;
   const by = sc => SCH.facts.filter(f => f.scope === sc).map(f => [f.id, `${f.id} — ${f.label.en}`]);
   const fams = SCH.families.map(f => [f.prefix + '…' + f.suffix, `${f.prefix}<name>${f.suffix} — ${f.label.en}`]);
-  const ctx = ctxVars(r).map(v => [v, `${v} (from the trigger)`]);
+  const ctx = ctxVars(r).map(v => [v, `${v} (${r.insert?.cast?.[v.slice(1)] ? 'cast: set / empty' : 'from the trigger'})`]);
   const known = [...by('game'), ...by('kid'), ...by('pair'), ...ctx, ...fams].some(([v]) => v === cur);
   return (cur && !known ? g('this rule', [[cur, cur]]) : '') + g('game', by('game')) + g('one kid (needs "of")', by('kid')) + g('a pair (needs "of")', by('pair')) + (ctx.length ? g('trigger context', ctx) : '') + g('history (type a name)', fams);
 }
@@ -350,37 +378,231 @@ function noteHTML(r) {
   return `<div class="row"><label>channel <select data-k="note.channel">${opts(Object.entries(CHANNELS), n.channel || 'diary')}</select></label>
     ${n.channel === 'notebook' ? `<label>kid <select data-k="note.kid">${opts(slotVars(r).map(v => [v, v]), n.kid)}</select></label>` : ''}</div>${textRows(r, [key], null)}`;
 }
+/* ---------- v3.33: cast + dialogue forms ---------- */
+const TONES = { green: 'green (warm)', gray: 'gray (neutral)', red: 'red (hard)' };
+const kidNumFacts = () => SCH.facts.filter(f => f.scope === 'kid' && f.type === 'number');
+/** A selector id + its argument → the selector string ('query:top' + 'kid.morale' → 'query:top(kid.morale)'). */
+function selOf(id, arg) {
+  const d = SCH.selectors.find(x => x.id === id);
+  if (!d?.arg) return id;
+  return id.startsWith('query:') ? `${id}(${arg})` : `${id}:${arg}`;
+}
+function selArgDefault(r, id, name) {
+  const d = SCH.selectors.find(x => x.id === id), prev = Object.keys(r.insert.cast || {}).filter(n => n !== name);
+  return d?.arg === 'slot' ? prev[0] || 'kid' : d?.arg === 'fact' ? kidNumFacts()[0].id : d?.arg === 'npc' ? SCH.npcs[0].id : null;
+}
+function castHTML(r) {
+  const c = r.insert?.cast || {}, names = Object.keys(c), ctx = new Set(ctxVars(r));
+  const rows = names.map((n, i) => {
+    const d = c[n] || {}, sp = storySel(d.sel) || { id: d.sel, arg: null }, sd = SCH.selectors.find(x => x.id === sp.id), earlier = names.slice(0, i);
+    const sels = SCH.selectors.filter(x => !x.ctx || ctx.has(x.ctx)).map(x => [x.id, `${x.id} — ${x.label.en}`]);
+    const arg = sd?.arg === 'slot' ? `<select data-k="cs.${n}.arg">${opts(earlier.map(x => [x, x]), sp.arg)}</select>`
+      : sd?.arg === 'fact' ? `<select data-k="cs.${n}.arg">${opts(kidNumFacts().map(f => [f.id, f.id]), sp.arg)}</select>`
+      : sd?.arg === 'npc' ? `<select data-k="cs.${n}.arg">${opts(SCH.npcs.map(x => [x.id, x.name.en]), sp.arg)}</select>` : '';
+    const filt = sd?.kind === 'kid' ? SCH.slotFilters.map(f => `<label title="${esc(f.label.en)}"><input type="checkbox" data-k="cs.${n}.filter.${f.id}" ${(d.filter || []).includes(f.id) ? 'checked' : ''}>${f.id}</label>`).join(' ') : '';
+    return `<div class="row slotrow"><input data-k="cs.${n}.name" value="${esc(n)}" size="8" title="slot name: $${esc(n)} in conditions, {${esc(n)}} in text">
+      <select data-k="cs.${n}.sel">${opts(sels, sp.id)}</select>${arg}${filt}
+      <label>if empty <select data-k="cs.${n}.onEmpty">${opts([['drop', 'skip the rule'], ...earlier.map(x => ['fallback:' + x, 'take ' + x])], d.onEmpty || 'drop')}</select></label>
+      <button class="small" data-act="cs.${n}.del">×</button></div>`;
+  }).join('');
+  return rows + `<div class="row"><button class="small" data-act="addSlot" ${names.length >= 4 ? 'disabled' : ''}>+ slot</button>
+    <span class="hint">who plays it — chosen once when the rule is queued; different slots are always different kids. ${names.length ? '' : 'No cast: the trigger\'s own $kid / $a / $b only.'}</span></div>`;
+}
+function dialogueHTML(r) {
+  const nodes = r.insert.nodes || [], slots = Object.keys(r.insert.cast || {}), sp = slots.map(x => [x, x]);
+  return nodes.map((n, i) => `<div class="frame"><div class="row"><b>Node ${esc(n.id)}</b>${i ? '' : '<span class="hint">(start)</span>'}
+      <label>speaker <select data-k="nd.${i}.speaker">${opts(sp, n.speaker)}</select></label>
+      <button class="small" data-act="nd.${i}.del" ${nodes.length > 1 ? '' : 'disabled'}>× node</button></div>
+    <div class="hint">Lines — the fitting line with the most conditions plays; a tie → the one unsaid longest.</div>
+    ${(n.variants || []).map((v, j) => `<div class="variant"><div class="row"><b>line ${j + 1}</b>${v.if ? '' : '<span class="hint">no conditions (fallback)</span>'}
+        <label>speaker <select data-k="vr.${i}.${j}.speaker">${opts([['', '(node speaker)'], ...sp], v.speaker || '')}</select></label>
+        ${v.if ? `<button class="small" data-act="vr.${i}.${j}.noIf">× conditions</button>` : `<button class="small" data-act="vr.${i}.${j}.addIf">+ conditions</button>`}
+        <button class="small" data-act="vr.${i}.${j}.del" ${(n.variants || []).length > 1 ? '' : 'disabled'}>× line</button></div>
+      ${v.if ? condHTML(v.if, `nd.${i}.variants.${j}.if`, r) : ''}${textRows(r, [v.text], null)}</div>`).join('')}
+    <button class="small" data-act="nd.${i}.addVar">+ line</button>
+    ${(n.choices || []).map((c, k) => `<div class="choice"><div class="row"><b>button ${k + 1}</b>
+        <select data-k="ch.${i}.${k}.tone">${opts(Object.entries(TONES), c.tone || 'gray')}</select>
+        <label>AP <input type="number" min="0" max="2" data-k="ch.${i}.${k}.ap" value="${c.ap ?? 0}" style="width:46px" class="${(c.ap || 0) > 2 ? 'over' : ''}"></label>
+        <label>$ <input type="number" min="0" max="300" data-k="ch.${i}.${k}.cost" value="${c.cost ?? 0}" style="width:60px" class="${(c.cost || 0) > 300 ? 'over' : ''}"></label>
+        <label>then <select data-k="ch.${i}.${k}.next">${opts([['', '— end —'], ...nodes.filter(x => x !== n).map(x => [x.id, 'node ' + x.id])], c.next || '')}</select></label>
+        <button class="small" data-act="ch.${i}.${k}.del" ${(n.choices || []).length > 1 ? '' : 'disabled'}>×</button>
+        <span class="hint">$choice = ${esc(c.id || `${n.id}.c${k + 1}`)}</span></div>
+      ${textRows(r, [c.text], null)}${effectsHTML(r, c.effects || [], `ce.${i}.${k}`)}</div>`).join('')}
+    <button class="small" data-act="nd.${i}.addChoice" ${(n.choices || []).length >= 4 ? 'disabled' : ''}>+ button</button></div>`).join('')
+    + `<button class="small" data-act="addNode" ${nodes.length >= 4 ? 'disabled' : ''}>+ node</button>`;
+}
+function newNode(r, id) {
+  const sp = Object.keys(r.insert.cast || {})[0] || 'kid';
+  const n = { id, speaker: sp, variants: [], choices: [] };
+  n.variants.push({ text: addKey(freshKey(r, id + '.v')) });
+  n.choices.push({ text: addKey(freshKey(r, id + '.c')), tone: 'gray' });
+  return n;
+}
+/** Rename a cast slot everywhere it is referenced ($old in conditions / effects, speakers, other slots' args, fallbacks). */
+function renameSlot(r, old, nu) {
+  const str = o => o === '$' + old ? '$' + nu : o === 'fallback:' + old ? 'fallback:' + nu : o === 'parent:' + old ? 'parent:' + nu
+    : typeof o === 'string' && /^query:\w+\(/.test(o) && o.endsWith(`(${old})`) ? o.slice(0, -old.length - 1) + nu + ')' : o;
+  const walk = o => Array.isArray(o) ? o.map(walk)
+    : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k === 'speaker' && v === old ? nu : walk(v)])) : str(o);
+  r.insert.cast = Object.fromEntries(Object.entries(r.insert.cast).map(([k, v]) => [k === old ? nu : k, v]));
+  r.insert = walk(r.insert); if (r.if) r.if = walk(r.if); r.effects = walk(r.effects || []);
+}
 function artList(r) {
   const used = S.rules.flatMap(x => x.insert?.kind === 'cutscene' ? x.insert.frames.map(f => f.img) : []);
   return [...new Set([...(S.assets || []), ...used, ...(r.insert?.frames || []).map(f => f.img)].filter(Boolean))].sort();
 }
-function effectsHTML(r) {
-  const L = id => SCH.effects.find(e => e.id === id)?.limit || {};
-  const num = (i, e, max) => `<input type="number" data-k="ef.${i}.by" value="${e.by ?? 0}" style="width:70px" class="${Math.abs(e.by || 0) > max ? 'over' : ''}" title="limit ±${max}"><span class="hint">±${max}</span>`;
+function effectsHTML(r, list = r.effects || [], pfx = 'ef') {   // v3.33: pfx 'ce.<node>.<button>' = a dialogue button's effects
+  const L = id => SCH.effects.find(e => e.id === id)?.limit || {}, ef = pfx;
+  const num = (i, e, max) => `<input type="number" data-k="${ef}.${i}.by" value="${e.by ?? 0}" style="width:70px" class="${Math.abs(e.by || 0) > max ? 'over' : ''}" title="limit ±${max}"><span class="hint">±${max}</span>`;
   const slots = slotVars(r);
-  const rows = (r.effects || []).map((e, i) => {
+  const rows = list.map((e, i) => {
     let p = '';
-    if (e.type === 'flag') p = `<input data-k="ef.${i}.name" value="${esc(e.name || '')}" placeholder="name" size="16"><select data-k="ef.${i}.on">${opts([['true', 'set'], ['false', 'clear']], String(e.on !== false))}</select>`;
-    if (e.type === 'count') p = `<input data-k="ef.${i}.name" value="${esc(e.name || '')}" placeholder="name" size="16"> ± <input type="number" data-k="ef.${i}.by" value="${e.by ?? 1}" style="width:60px">`;
-    if (e.type === 'morale') p = `<select data-k="ef.${i}.who">${opts([...slots.map(v => [v, v]), ['all', 'whole squad']], e.who)}</select>${num(i, e, e.who === 'all' ? L('morale').all : L('morale').kid)}`;
-    if (e.type === 'bond') p = `<select data-k="ef.${i}.a">${opts(slots.map(v => [v, v]), e.a)}</select>↔<select data-k="ef.${i}.b">${opts(slots.map(v => [v, v]), e.b)}</select>${num(i, e, L('bond').abs)}`;
-    if (e.type === 'rep') p = `<select data-k="ef.${i}.scale">${opts([['board', 'board'], ['parents', 'parents'], ['squad', 'squad']], e.scale)}</select>${num(i, e, L('rep').abs)}`;
+    if (e.type === 'flag') p = `<input data-k="${ef}.${i}.name" value="${esc(e.name || '')}" placeholder="name" size="16"><select data-k="${ef}.${i}.on">${opts([['true', 'set'], ['false', 'clear']], String(e.on !== false))}</select>`;
+    if (e.type === 'count') p = `<input data-k="${ef}.${i}.name" value="${esc(e.name || '')}" placeholder="name" size="16"> ± <input type="number" data-k="${ef}.${i}.by" value="${e.by ?? 1}" style="width:60px">`;
+    if (e.type === 'morale') p = `<select data-k="${ef}.${i}.who">${opts([...slots.map(v => [v, v]), ['all', 'whole squad']], e.who)}</select>${num(i, e, e.who === 'all' ? L('morale').all : L('morale').kid)}`;
+    if (e.type === 'bond') p = `<select data-k="${ef}.${i}.a">${opts(slots.map(v => [v, v]), e.a)}</select>↔<select data-k="${ef}.${i}.b">${opts(slots.map(v => [v, v]), e.b)}</select>${num(i, e, L('bond').abs)}`;
+    if (e.type === 'rep') p = `<select data-k="${ef}.${i}.scale">${opts([['board', 'board'], ['parents', 'parents'], ['squad', 'squad']], e.scale)}</select>${num(i, e, L('rep').abs)}`;
     if (e.type === 'money') p = `$ ${num(i, e, L('money').abs)}`;
-    if (e.type === 'schedule') p = `<select data-k="ef.${i}.rule">${opts([['', '— rule —'], ...S.rules.filter(x => x.id !== r.id).map(x => [x.id, x.id + (x.trigger?.type === 'rule.scheduled' ? '' : ' (not rule.scheduled!)')])], e.rule)}</select>
-      in <input type="number" min="1" data-k="ef.${i}.days" value="${e.days ?? 1}" style="width:60px" class="${(e.days || 0) < 1 ? 'over' : ''}"> days`;
-    if (e.type === 'gameOver') p = `ending id <input data-k="ef.${i}.ending" value="${esc(e.ending || '')}" size="12" placeholder="fired">${r.insert?.kind !== 'cutscene' ? '<span class="hint over">only after a cutscene</span>' : ''}`;
-    return `<div class="row effect"><b>${esc(e.type)}</b> ${p}<button class="small" data-act="ef.${i}.del">×</button></div>`;
+    if (e.type === 'schedule') p = `<select data-k="${ef}.${i}.rule">${opts([['', '— rule —'], ...S.rules.filter(x => x.id !== r.id).map(x => [x.id, x.id + (x.trigger?.type === 'rule.scheduled' ? '' : ' (not rule.scheduled!)')])], e.rule)}</select>
+      in <input type="number" min="1" data-k="${ef}.${i}.days" value="${e.days ?? 1}" style="width:60px" class="${(e.days || 0) < 1 ? 'over' : ''}"> days`;
+    if (e.type === 'gameOver') p = `ending id <input data-k="${ef}.${i}.ending" value="${esc(e.ending || '')}" size="12" placeholder="fired">${r.insert?.kind !== 'cutscene' || ef !== 'ef' ? '<span class="hint over">only after a cutscene</span>' : ''}`;
+    return `<div class="row effect"><b>${esc(e.type)}</b> ${p}<button class="small" data-act="${ef}.${i}.del">×</button></div>`;
   }).join('');
-  return rows + `<div class="row"><select id="ef-add">${opts(SCH.effects.map(e => [e.id, `${e.id} — ${e.label.en}`]), '')}</select><button class="small" data-act="addEffect">+ effect</button></div>`;
+  const types = SCH.effects.filter(e => ef === 'ef' || e.id !== 'gameOver');
+  return rows + `<div class="row"><select ${ef === 'ef' ? 'id="ef-add"' : ''} data-addsel="${ef}">${opts(types.map(e => [e.id, `${e.id} — ${e.label.en}`]), '')}</select><button class="small" data-act="${ef === 'ef' ? 'addEffect' : ef + '.add'}">+ effect</button></div>`;
 }
 
 /* ---------- preview ---------- */
 const PV = { fi: 0, li: 0, timer: null };
 function sub(s) { return String(s || '').replace(/\{(\w+)\}/g, (m, k) => k in TEST ? TEST[k] : m); }
+/* ---------- v3.33 test situation: the cast, fact values (by hand or from DEBUG → STORY → Export chronicle), which line wins and why, a playthrough ---------- */
+const TS = { pick: {}, facts: {}, ctx: {}, said: {}, node: null, end: null, path: [], info: '', rid: null };
+const KIDS = ['Danny Walker', 'Jamie Ross', 'Kyle Mason', 'Ollie Turner', 'Sam Price', 'Lee Grant'];
+const AUTO = { '$kid': TEST.kid, '$a': TEST.a, '$b': TEST.b, '$motm': TEST.motm, '$prev': TEST.prev, '$scorers[0]': 'Kyle Mason', captain: 'Ollie Turner' };
+/** Who fills each slot here: the selector's test person, or the one picked by hand ('-' = nobody). */
+function tsCast(r) {
+  const lang = $('pv-lang').value, got = {}, rows = [], used = new Set();
+  let dropped = null;
+  for (const [n, d] of Object.entries(r.insert?.cast || {})) {
+    const sp = storySel(d.sel) || { id: d.sel }, pick = TS.pick[n];
+    let who = null, auto = null;
+    if (sp.id === 'npc') { const x = SCH.npcs.find(y => y.id === sp.arg); auto = x ? x.name[lang] || x.name.en : null; }
+    else if (sp.id === 'parent') { const k = got[sp.arg]; auto = k ? (lang === 'ru' ? 'мистер ' : 'Mr ') + k.split(' ').pop() : null; }
+    else if (AUTO[sp.id]) auto = AUTO[sp.id];
+    else auto = KIDS.find(k => !used.has(k) && !Object.values(AUTO).includes(k)) || KIDS.find(k => !used.has(k));
+    who = pick === '-' ? null : pick || auto;
+    if (who && used.has(who)) who = null;   // different slots = different kids
+    let why = '';
+    if (!who && d.onEmpty?.startsWith('fallback:')) { who = got[d.onEmpty.slice(9)] || null; why = 'fallback'; }
+    rows.push({ n, sel: d.sel, who, auto, why, kind: SCH.selectors.find(x => x.id === sp.id)?.kind });
+    if (!who) { dropped = n; break; }
+    got[n] = who; if (rows.at(-1).kind === 'kid') used.add(who);
+  }
+  return { got, rows, dropped };
+}
+/** Every condition leaf the rule reads (its IF + every line's conditions). */
+function tsLeaves(r) {
+  const out = [], walk = n => { if (!n) return; if (Array.isArray(n)) return n.forEach(walk); if (n.all || n.any) return (n.all || n.any).forEach(walk); if (n.not) return walk(n.not); if (n.f) out.push(n); };
+  walk(r.if); for (const nd of r.insert?.nodes || []) for (const v of nd.variants || []) walk(v.if);
+  return out;
+}
+const tsKey = n => n.f + (n.of ? '|' + [].concat(n.of).join(',') : '');
+function tsVal(n, got) {
+  if (n.f[0] === '$') { const x = n.f.slice(1); return x in got ? got[x] : TS.ctx[x] ?? (x in TEST ? TEST[x] : undefined); }
+  if (n.f.startsWith('said.')) return !!TS.said[n.f.slice(5)];
+  const k = tsKey(n); if (k in TS.facts) return TS.facts[k];
+  const d = factDef(n.f); return d?.type === 'bool' ? false : d?.type === 'enum' ? d.options?.[0] : d?.type === 'number' ? (d.min > 0 ? d.min : 0) : undefined;
+}
+function tsLeaf(n, got) {   // the game's StoryRules.leaf, on test values
+  const a = tsVal(n, got), v = n.v, eq = (x, y) => x === y || (x != null && y != null && String(x) === String(y));
+  switch (n.op || 'is') {
+    case '=': case '==': return eq(a, v); case '!=': return !eq(a, v);
+    case '<': return a != null && a < v; case '<=': return a != null && a <= v; case '>': return a != null && a > v; case '>=': return a != null && a >= v;
+    case 'is': case 'exists': return !!a; case 'not': case 'not-exists': return !a;
+    case 'in': return [].concat(v ?? []).some(x => eq(x, a)); default: return false;
+  }
+}
+function tsTest(n, got) { if (!n) return true; if (Array.isArray(n)) return n.every(x => tsTest(x, got)); if (n.all) return n.all.every(x => tsTest(x, got));
+  if (n.any) return !n.any.length || n.any.some(x => tsTest(x, got)); if (n.not) return !tsTest(n.not, got); return n.f ? tsLeaf(n, got) : true; }
+const tsLeaves1 = n => !n ? 0 : Array.isArray(n) ? n.reduce((a, x) => a + tsLeaves1(x), 0) : n.all || n.any ? tsLeaves1(n.all || n.any) : n.not ? tsLeaves1(n.not) : n.f ? 1 : 0;
+/** The game's rule (StoryRules.variant): all conditions hold → most conditions → unsaid first (then seeded in the game). */
+function tsVariant(node, got) {
+  const ok = (node.variants || []).map((v, i) => ({ i, v, n: tsLeaves1(v.if), fit: !v.if || tsTest(v.if, got) }));
+  const fit = ok.filter(x => x.fit); if (!fit.length) return { rows: ok, win: null };
+  const top = Math.max(...fit.map(x => x.n)); let c = fit.filter(x => x.n === top);
+  const tie = c.length > 1; if (tie && c.some(x => !TS.said[x.v.text])) c = c.filter(x => !TS.said[x.v.text]);
+  return { rows: ok, win: c[0], tie };
+}
+function tsCondRows(n, got, depth = 0) {
+  if (!n) return '';
+  if (Array.isArray(n)) n = { all: n };
+  const pad = `style="padding-left:${depth * 12}px"`;
+  if (n.all || n.any) return (n.all || n.any).map(x => tsCondRows(x, got, depth + (depth || (n.all || n.any).length > 1 && n.any ? 1 : 0))).join('');
+  if (n.not) return `<div ${pad}>NOT</div>` + tsCondRows(n.not, got, depth + 1);
+  const ok = tsLeaf(n, got), a = tsVal(n, got);
+  return `<div ${pad}><span class="${ok ? 'ok-y' : 'ok-n'}">${ok ? '✓' : '✗'}</span> ${esc(n.f)}${n.of ? ' of ' + esc([].concat(n.of).join(',')) : ''} ${esc(n.op || 'is')} ${n.v === undefined ? '' : esc(JSON.stringify(n.v))} <span class="hint">(= ${esc(a === undefined ? '—' : JSON.stringify(a))})</span></div>`;
+}
+function tsInput(n) {
+  const d = factDef(n.f), k = tsKey(n), v = tsVal(n, {});
+  if (n.f[0] === '$') return '';
+  if (d?.type === 'bool' || n.f.startsWith('said.')) return `<input type="checkbox" data-ts="f:${esc(k)}" ${v ? 'checked' : ''}>`;
+  if (d?.type === 'enum') return `<select data-ts="f:${esc(k)}">${opts(d.options.map(o => [o, o]), v)}</select>`;
+  return `<input ${d?.type === 'number' ? 'type="number"' : ''} data-ts="f:${esc(k)}" value="${esc(v ?? '')}" style="width:80px">`;
+}
+function renderTest(r) {
+  const box = $('ts-box'), el = $('ts'), dlg = r?.insert?.kind === 'dialogue';
+  if (!r || (!dlg && !r.insert?.cast)) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  if (TS.rid !== r.id) Object.assign(TS, { pick: {}, node: null, end: null, path: [], rid: r.id });
+  const c = tsCast(r), got = c.got, lang = $('pv-lang').value;
+  const people = [...KIDS, ...SCH.npcs.map(x => x.name[lang] || x.name.en)];
+  const castT = c.rows.map(x => `<tr><td><b>${esc(x.n)}</b></td><td><code>${esc(x.sel)}</code></td><td><select data-ts="p:${esc(x.n)}">${opts([['', `auto: ${x.auto || '—'}`], ...people.map(p => [p, p]), ['-', '— nobody —']], TS.pick[x.n] || '')}</select></td>
+    <td>${x.who ? `<span class="ok-y">${esc(x.who)}</span>${x.why ? ' <span class="hint">(fallback)</span>' : ''}` : '<span class="ok-n">empty</span>'}</td></tr>`).join('');
+  const ctxs = [...new Set(tsLeaves(r).filter(n => n.f[0] === '$' && !(n.f.slice(1) in (r.insert.cast || {}))).map(n => n.f.slice(1)))];
+  const leaves = [...new Map(tsLeaves(r).filter(n => n.f[0] !== '$').map(n => [tsKey(n), n])).values()];
+  let html = `<table class="ts"><tr><th>slot</th><th>selector</th><th>test person</th><th>result</th></tr>${castT}</table>`
+    + (c.dropped ? `<p class="ok-n">Slot "${esc(c.dropped)}" is empty → the rule is skipped (drop).</p>` : '')
+    + `<div class="row"><b>Values</b><button class="small" data-ts-act="import">Import chronicle .json…</button><span class="hint">${esc(TS.info || 'DEBUG → STORY → Export chronicle')}</span></div>`
+    + (leaves.length || ctxs.length ? `<table class="ts">${leaves.map(n => `<tr><td>${esc(n.f)}${n.of ? ' <span class="hint">of ' + esc([].concat(n.of).join(',')) + '</span>' : ''}</td><td>${tsInput(n)}</td></tr>`).join('')}
+      ${ctxs.map(x => `<tr><td>$${esc(x)} <span class="hint">(trigger)</span></td><td><input data-ts="c:${esc(x)}" value="${esc(TS.ctx[x] ?? TEST[x] ?? '')}" style="width:80px"></td></tr>`).join('')}</table>` : '<p class="hint">No conditions read any value.</p>')
+    + `<div class="row"><b>IF</b> ${tsTest(r.if, got) ? '<span class="ok-y">✓ holds</span>' : '<span class="ok-n">✗ fails — the rule is not queued</span>'}</div>`;
+  if (dlg && !c.dropped) for (const nd of r.insert.nodes || []) {
+    const w = tsVariant(nd, got);
+    html += `<div class="variant"><b>Node ${esc(nd.id)}</b> → ${w.win ? `line ${w.win.i + 1}${w.tie ? ' <span class="hint">(tie: unsaid first, then seeded in the game)</span>' : ''}` : '<span class="ok-n">no line fits!</span>'}
+      ${w.rows.map(x => `<div class="${x === w.win ? 'win-v' : ''}" style="margin:2px 0"><span class="${x.fit ? 'ok-y' : 'ok-n'}">${x.fit ? '✓' : '✗'}</span> line ${x.i + 1} · ${x.n} cond. <i>${esc(sub2(S.text[lang][x.v.text] || '…', got, x.v.speaker || nd.speaker).slice(0, 70))}</i>
+        <label class="hint"><input type="checkbox" data-ts="s:${esc(x.v.text)}" ${TS.said[x.v.text] ? 'checked' : ''}>said</label>${tsCondRows(x.v.if, got, 1)}</div>`).join('')}</div>`;
+  }
+  el.innerHTML = html;
+}
+/** Text substitutions with the test cast ({kid} → the slot's person, {speaker}). */
+function sub2(t, got, speaker) { const v = { ...TEST, ...got, speaker: got[speaker] || TEST[speaker] || speaker }; return String(t || '').replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m); }
+function renderDialoguePv(r) {
+  const el = $('pv'), lang = $('pv-lang').value, c = tsCast(r), nodes = r.insert.nodes || [];
+  if (c.dropped) { el.innerHTML = `<div class="dlg-pv"><p class="hint">The cast is incomplete ("${esc(c.dropped)}" is empty) — nothing plays.</p></div>`; return; }
+  if (TS.end) { el.innerHTML = `<div class="dlg-pv"><p>— end · <code>$choice = ${esc(TS.end)}</code> · path ${esc(TS.path.join(' → '))} —</p><button data-ts-act="restart">▶ again</button></div>`; return; }
+  const nd = nodes.find(n => n.id === TS.node) || nodes[0];
+  if (!nd) { el.innerHTML = ''; return; }
+  const w = tsVariant(nd, c.got);
+  if (!w.win) { el.innerHTML = `<div class="dlg-pv"><p class="ok-n">Node ${esc(nd.id)}: no line fits.</p></div>`; return; }
+  const sp = w.win.v.speaker || nd.speaker, who = c.got[sp] || sp, kid = c.rows.find(x => x.n === sp)?.kind === 'kid';
+  el.innerHTML = `<div class="dlg-pv"><div class="who"><div class="face">${esc(who.split(' ').map(x => x[0]).join('').slice(0, 2))}</div><div><b>${esc(who)}</b><small>${kid ? (lang === 'ru' ? '№7 · ПЗ · после тренировки' : '#7 · MF · after training') : (lang === 'ru' ? 'Зашёл в кабинет' : 'Came by the office')}</small></div></div>
+    <div class="txt">${esc(sub2(S.text[lang][w.win.v.text] || '…', c.got, sp))}</div>
+    ${(nd.choices || []).map((ch, k) => `<button class="tone-${esc(ch.tone || 'gray')}" data-tsb="${k}">${esc(sub2(S.text[lang][ch.text] || '…', c.got, sp))}<span class="tag">${ch.ap ? `[${ch.ap} AP] ` : ''}${ch.cost ? `−$${ch.cost}` : ''}</span></button>`).join('')}
+    <p class="hint" style="color:#8796a3">node ${esc(nd.id)} · line ${w.win.i + 1}</p></div>`;
+  el.querySelectorAll('[data-tsb]').forEach(b => b.onclick = () => {
+    const k = +b.dataset.tsb, ch = nd.choices[k], cid = ch.id || `${nd.id}.c${k + 1}`;
+    TS.said[w.win.v.text] = true; TS.path.push(cid);
+    if (ch.next && nodes.some(n => n.id === ch.next)) TS.node = ch.next; else TS.end = cid;
+    renderPreview();
+  });
+}
 function renderPreview() {
   const r = rule(), el = $('pv'), lang = $('pv-lang').value;
   clearInterval(PV.timer);
+  renderTest(r);
+  $('pv-play').classList.toggle('hidden', r?.insert?.kind === 'dialogue');
   if (!r) { el.innerHTML = ''; return; }
+  if (r.insert?.kind === 'dialogue') { renderDialoguePv(r); return; }
   if (r.insert?.kind === 'note') {
     const k = r.insert.text || `sr.${r.id}.note`, t = sub(S.text[lang][k] || '…');
     el.innerHTML = `<div class="note-pv">${r.insert.channel === 'brief' ? `<div class="imp">★ ${esc(t)}</div><div class="hint" style="color:#8796a3">(the morning brief, important lines)</div>`
@@ -417,7 +639,7 @@ function getPath(root, path) { return path.split('.').reduce((o, k) => o?.[k], r
 function parentOf(root, path) { const p = path.split('.'); const key = p.pop(); return [getPath(root, p.join('.')), key]; }
 function onCond(r, el) {
   const [path, what] = (() => { const s = el.dataset.c, i = s.lastIndexOf('.'); return [s.slice(0, i), s.slice(i + 1)]; })();
-  const holder = { if: r.if || (r.if = { all: [] }) };
+  const holder = { if: r.if || (r.if = { all: [] }), nd: r.insert?.nodes };   // v3.33: nd.<i>.variants.<j>.if = a line's conditions
   const node = path === 'if' ? holder.if : getPath(holder, path);
   if (!node) return;
   const leaf = node.not && !node.not.all && !node.not.any ? node.not : node;
@@ -443,12 +665,14 @@ function onCond(r, el) {
 }
 function onCondAct(r, act) {
   const i = act.lastIndexOf('.'), path = act.slice(0, i), what = act.slice(i + 1);
-  const holder = { if: r.if || (r.if = { all: [] }) };
+  const holder = { if: r.if || (r.if = { all: [] }), nd: r.insert?.nodes };
   const node = path === 'if' ? holder.if : getPath(holder, path);
   if (what === 'addLeaf') (node.all || node.any).push({ f: 'rep.board', op: '<', v: 20 });
   if (what === 'addGroup') (node.all || node.any).push({ any: [] });
   if (what === 'remove') { const [par, key] = parentOf(holder, path); if (Array.isArray(par)) par.splice(+key, 1); else if (par && key === 'not') { const [pp, kk] = parentOf(holder, path.slice(0, path.lastIndexOf('.'))); pp.splice(+kk, 1); } }
 }
+/** v3.33: 'ef' → the rule's effects, 'ce.<node>.<button>' → that button's effects. */
+function effList(r, pfx) { if (pfx === 'ef') return r.effects || (r.effects = []); const [, i, k] = pfx.split('.'); const c = r.insert.nodes[+i].choices[+k]; return c.effects || (c.effects = []); }
 function onField(el) {
   const r = rule(); if (!r) return;
   const k = el.dataset.k, v = el.type === 'number' ? (el.value === '' ? undefined : Number(el.value)) : el.value;
@@ -463,7 +687,26 @@ function onField(el) {
   else if (k.startsWith('fr.')) { const [, i, f] = k.split('.'); r.insert.frames[+i][f] = v; }
   else if (k === 'note.channel') { r.insert.channel = v; if (v === 'notebook') r.insert.kid = r.insert.kid || slotVars(r)[0] || '$kid'; else delete r.insert.kid; }
   else if (k === 'note.kid') r.insert.kid = v;
-  else if (k.startsWith('ef.')) { const [, i, f] = k.split('.'); r.effects[+i][f] = f === 'on' ? v === 'true' : f === 'days' ? Math.round(v) : v; }
+  else if (k.startsWith('ef.') || k.startsWith('ce.')) {
+    const p = k.split('.'), pfx = k.startsWith('ef.') ? 'ef' : p.slice(0, 3).join('.'), [i, f] = k.startsWith('ef.') ? p.slice(1) : p.slice(3);
+    effList(r, pfx)[+i][f] = f === 'on' ? v === 'true' : f === 'days' ? Math.round(v) : v;
+  }
+  else if (k.startsWith('cs.')) {   // v3.33 cast
+    const [, n, f, x] = k.split('.'), c = r.insert.cast, d = c[n];
+    if (f === 'name') { const nu = slug(v).replace(/^r_/, ''); if (nu && nu !== n && !(nu in c) && /^[a-z][a-z0-9_]*$/.test(nu)) renameSlot(r, n, nu); }
+    else if (f === 'sel') d.sel = selOf(v, selArgDefault(r, v, n));
+    else if (f === 'arg') d.sel = selOf(storySel(d.sel).id, v);
+    else if (f === 'filter') { const set = new Set(d.filter || []); el.checked ? set.add(x) : set.delete(x); d.filter = [...set]; if (!d.filter.length) delete d.filter; }
+    else if (f === 'onEmpty') { if (v === 'drop') delete d.onEmpty; else d.onEmpty = v; }
+  }
+  else if (k.startsWith('nd.')) { const [, i, f] = k.split('.'); r.insert.nodes[+i][f] = v; }
+  else if (k.startsWith('vr.')) { const [, i, j, f] = k.split('.'), x = r.insert.nodes[+i].variants[+j]; if (v) x[f] = v; else delete x[f]; }
+  else if (k.startsWith('ch.')) {
+    const [, i, j, f] = k.split('.'), c = r.insert.nodes[+i].choices[+j];
+    if (f === 'next') { if (v) c.next = v; else delete c.next; }
+    else if (f === 'ap' || f === 'cost') { if (v) c[f] = v; else delete c[f]; }
+    else c[f] = v;
+  }
 }
 function onAct(act) {
   const r = rule();
@@ -471,11 +714,7 @@ function onAct(act) {
   else if (act === 'addFrame') { r.insert.frames.push({ img: artList(r)[0] || 'assets/office.webp', pan: 'in', text: [] }); const k = newKey(r); r.insert.frames.at(-1).text.push(k); setT(k, 'ru', ''); setT(k, 'en', ''); }
   else if (act === 'addEpi') { r.insert.epilogue = `sr.${r.id}.epilogue`; setT(r.insert.epilogue, 'ru', ''); setT(r.insert.epilogue, 'en', ''); }
   else if (act === 'delEpi') { for (const l of ['en', 'ru']) delete S.text[l][r.insert.epilogue]; delete r.insert.epilogue; }
-  else if (act === 'addEffect') { const t = $('ef-add').value, sl = slotVars(r);
-    r.effects = r.effects || [];
-    r.effects.push({ flag: { type: 'flag', name: 'my_flag', on: true }, count: { type: 'count', name: 'my_count', by: 1 }, morale: { type: 'morale', who: sl[0] || 'all', by: 5 },
-      bond: { type: 'bond', a: '$a', b: '$b', by: 5 }, rep: { type: 'rep', scale: 'board', by: -5 }, money: { type: 'money', by: 100 },
-      schedule: { type: 'schedule', rule: '', days: 7 }, gameOver: { type: 'gameOver', ending: 'fired' } }[t]); }
+  else if (act === 'addEffect') { (r.effects ||= []).push(effTemplate(r, $('ef-add').value)); }
   else if (act.startsWith('fr.')) {
     const [, i, what, j] = act.split('.'), f = r.insert.frames[+i];
     if (what === 'addLine') { const k = newKey(r); f.text.push(k); setT(k, 'ru', ''); setT(k, 'en', ''); }
@@ -484,12 +723,47 @@ function onAct(act) {
     if (what === 'up') { const a = r.insert.frames; [a[+i - 1], a[+i]] = [a[+i], a[+i - 1]]; }
   }
   else if (act.startsWith('ef.')) { const [, i] = act.split('.'); r.effects.splice(+i, 1); }
+  // v3.33 cast + dialogue
+  else if (act === 'addSlot') { const c = r.insert.cast ||= {}; const n = ['kid', 'friend', 'other', 'adult'].find(x => !(x in c)) || 'slot' + Object.keys(c).length;
+    const ctx = new Set(ctxVars(r)); c[n] = { sel: n === 'kid' && ctx.has('$kid') ? '$kid' : Object.keys(c).length ? selOf('query:bestFriend', Object.keys(c)[0]) : 'query:witness' }; }
+  else if (act.startsWith('cs.')) { const [, n] = act.split('.'); delete r.insert.cast[n]; if (!Object.keys(r.insert.cast).length) delete r.insert.cast; }
+  else if (act.startsWith('ce.')) { const p = act.split('.'), pfx = p.slice(0, 3).join('.'), list = effList(r, pfx);
+    if (p[3] === 'add') { const t = document.querySelector(`[data-addsel="${pfx}"]`).value; list.push(effTemplate(r, t)); } else list.splice(+p[3], 1); }
+  else if (act === 'addNode') { const ns = r.insert.nodes; let k = ns.length + 1; while (ns.some(n => n.id === 'n' + k)) k++; ns.push(newNode(r, 'n' + k)); }
+  else if (act.startsWith('nd.')) {
+    const [, i, what] = act.split('.'), n = r.insert.nodes[+i];
+    if (what === 'del') { for (const k of [...n.variants.map(v => v.text), ...n.choices.map(c => c.text)]) for (const l of ['en', 'ru']) delete S.text[l][k];
+      r.insert.nodes.splice(+i, 1); for (const x of r.insert.nodes) for (const c of x.choices) if (c.next === n.id) delete c.next; }
+    if (what === 'addVar') n.variants.push({ if: { all: [] }, text: addKey(freshKey(r, n.id + '.v')) });
+    if (what === 'addChoice') n.choices.push({ text: addKey(freshKey(r, n.id + '.c')), tone: 'gray' });
+  }
+  else if (act.startsWith('vr.')) {
+    const [, i, j, what] = act.split('.'), vs = r.insert.nodes[+i].variants, v = vs[+j];
+    if (what === 'addIf') v.if = { all: [] };
+    if (what === 'noIf') delete v.if;
+    if (what === 'del') { for (const l of ['en', 'ru']) delete S.text[l][v.text]; vs.splice(+j, 1); }
+  }
+  else if (act.startsWith('ch.')) { const [, i, j] = act.split('.'), c = r.insert.nodes[+i].choices.splice(+j, 1)[0]; for (const l of ['en', 'ru']) delete S.text[l][c.text]; }
+}
+function effTemplate(r, t) {
+  const sl = slotVars(r);
+  return { flag: { type: 'flag', name: 'my_flag', on: true }, count: { type: 'count', name: 'my_count', by: 1 }, morale: { type: 'morale', who: sl[0] || 'all', by: 5 },
+    bond: { type: 'bond', a: sl[0] || '$a', b: sl[1] || '$b', by: 5 }, rep: { type: 'rep', scale: 'board', by: -5 }, money: { type: 'money', by: 100 },
+    schedule: { type: 'schedule', rule: '', days: 7 }, gameOver: { type: 'gameOver', ending: 'fired' } }[t];
 }
 function setInsert(kind) {
   const r = rule(); if (!r || r.insert?.kind === kind) return;
   dropTexts(r);
+  const cast = r.insert?.cast;   // v3.33: the cast survives a kind switch
   if (kind === 'cutscene') { const k = `sr.${r.id}.1`; r.insert = { kind: 'cutscene', frames: [{ img: artList(r)[0] || 'assets/office.webp', pan: 'in', text: [k] }] }; setT(k, 'ru', ''); setT(k, 'en', ''); }
+  else if (kind === 'dialogue') {
+    r.insert = { kind: 'dialogue', cast: cast || (ctxVars(r).includes('$kid') ? { kid: { sel: '$kid' } } : { kid: { sel: 'query:witness' } }), nodes: [] };
+    r.insert.nodes.push(newNode(r, 'n1'));
+    r.effects = (r.effects || []).filter(e => e.type !== 'gameOver');
+    if (cast) { r.insert.cast = cast; } return;
+  }
   else { const k = `sr.${r.id}.note`; r.insert = { kind: 'note', channel: 'brief', text: k }; setT(k, 'ru', ''); setT(k, 'en', ''); r.effects = (r.effects || []).filter(e => e.type !== 'gameOver'); }
+  if (cast) r.insert.cast = cast;
 }
 
 /* ---------- events ---------- */
@@ -504,7 +778,7 @@ $('b-dup').onclick = () => { const r = rule(); if (!r) return; const id = unique
 function renameRuleCopy(c, old, id) {   // the copy's texts are copies (the original keeps its keys)
   const map = k => k.replace(`sr.${old}.`, `sr.${id}.`);
   for (const k of keysOf(c)) for (const l of ['en', 'ru']) S.text[l][map(k)] = S.text[l][k] ?? '';
-  if (c.insert?.kind === 'cutscene') { for (const f of c.insert.frames) f.text = f.text.map(map); if (c.insert.epilogue) c.insert.epilogue = map(c.insert.epilogue); } else if (c.insert?.text) c.insert.text = map(c.insert.text);
+  mapKeys(c, map);
   c.id = id; c.name = (c.name || '') + ' (copy)';
 }
 $('b-del').onclick = () => { const r = rule(); if (!r || !confirm(`Delete rule "${r.id}"?`)) return; dropTexts(r); S.rules = S.rules.filter(x => x !== r); S.sel = S.rules[0]?.id || null; touch(); renderForm(); };
@@ -516,14 +790,15 @@ const F = $('form');
 F.addEventListener('input', e => {   // text typed: no re-render (keeps the caret)
   const el = e.target;
   if (el.dataset.tx) { setT(el.dataset.tx, el.dataset.l, el.value); touch(); return; }
-  if (el.dataset.k && (el.tagName === 'INPUT' && el.type !== 'number' && el.dataset.k !== 'id')) { onField(el); touch(); }
+  const once = k => k === 'id' || /^cs\.\w+\.name$/.test(k);   // renames apply on change (re-render), not per keystroke
+  if (el.dataset.k && (el.tagName === 'INPUT' && el.type !== 'number' && el.type !== 'checkbox' && !once(el.dataset.k))) { onField(el); touch(); }
 });
 F.addEventListener('change', e => {
   const el = e.target, r = rule(); if (!r) return;
   const typed = el.tagName === 'INPUT' && el.type !== 'number' && el.type !== 'checkbox' && el.type !== 'radio';
   if (el.name === 'ik') { setInsert(el.value); }
   else if (el.dataset.c) { onCond(r, el); if (typed) { touch(); return; } }
-  else if (el.dataset.k) { onField(el); if (typed && el.dataset.k !== 'id') { touch(); return; } }   // typed text: already applied on input — no re-render (it would eat the next click)
+  else if (el.dataset.k) { onField(el); if (typed && el.dataset.k !== 'id' && !/^cs\.\w+\.name$/.test(el.dataset.k)) { touch(); return; } }   // typed text: already applied on input — no re-render (it would eat the next click)
   else return;
   touch(); renderForm();
 });
@@ -532,10 +807,41 @@ F.addEventListener('click', e => {
   if (b.dataset.cAct) { onCondAct(r, b.dataset.cAct); touch(); renderForm(); return; }
   if (b.dataset.act) { onAct(b.dataset.act); touch(); renderForm(); }
 });
+$('ts').addEventListener('change', e => {
+  const t = e.target.dataset.ts; if (!t) return;
+  const [kind, ...rest] = t.split(':'), k = rest.join(':');
+  if (kind === 'p') TS.pick[k] = e.target.value;
+  if (kind === 'f') { const d = factDef(k.split('|')[0]); TS.facts[k] = e.target.type === 'checkbox' ? e.target.checked : d?.type === 'number' ? Number(e.target.value) : e.target.value; }
+  if (kind === 'c') TS.ctx[k] = isNaN(+e.target.value) || e.target.value === '' ? e.target.value : Number(e.target.value);
+  if (kind === 's') { if (e.target.checked) TS.said[k] = true; else delete TS.said[k]; }
+  TS.node = null; TS.end = null; TS.path = [];
+  renderPreview();
+});
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-ts-act]')?.dataset.tsAct; if (!a) return;
+  if (a === 'restart') { TS.node = null; TS.end = null; TS.path = []; renderPreview(); }
+  if (a === 'import') $('ts-file').click();
+});
+/** DEBUG → STORY → Export chronicle: game facts, flags / counters, said lines; kid.injuriesSeason of $kid counted from the chronicle (the newest kid of this rule's trigger); other kid facts stay manual. */
+function tsImport(j) {
+  if (!j || typeof j !== 'object' || !j.facts) return false;
+  for (const [k, v] of Object.entries(j.facts)) TS.facts[k] = v;
+  for (const [k, v] of Object.entries(j.story?.flags || {})) TS.facts['flag.' + k] = !!v;
+  for (const [k, v] of Object.entries(j.story?.counts || {})) TS.facts['count.' + k] = v;
+  TS.said = Object.fromEntries(Object.keys(j.story?.said || {}).map(k => [k, true]));
+  const r = rule(), ch = Array.isArray(j.chron) ? j.chron : [], last = [...ch].reverse().find(e => e.t === r?.trigger?.type && e.kid);
+  if (last) {   // the chronicle's own kid facts for $kid
+    TS.facts['kid.injuriesSeason|$kid'] = ch.filter(e => e.t === 'kid.injury' && e.kid === last.kid).length;
+  }
+  TS.info = `imported ${j.date || ''} · ${ch.length} entries${last ? ' · $kid = ' + last.kid : ''}`;
+  return true;
+}
+$('ts-file').onchange = async e => { const f = e.target.files[0]; if (!f) return; let j = null; try { j = JSON.parse(await f.text()); } catch (x) {}
+  status(tsImport(j) ? `Test situation: ${TS.info}` : 'Import: not a chronicle export (DEBUG → STORY → Export chronicle).'); e.target.value = ''; renderPreview(); };
 window.addEventListener('beforeunload', e => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- start: the rules the game ships (05e via <script>); [Open FM folder] to save in place ---------- */
-window.StoryEditor = { S, load, save, validate, render, file: () => StoryFormat.file(S.rules, S.text), onField, onCond, onAct, setInsert, uniqueId };
+window.StoryEditor = { S, TS, load, save, validate, render, file: () => StoryFormat.file(S.rules, S.text), onField, onCond, onAct, setInsert, uniqueId, tsCast, tsVariant, tsImport };
 if (typeof STORY_SCHEMA === 'undefined' || typeof StoryValidate === 'undefined') document.body.innerHTML = '<p style="color:#fff;padding:20px">Open this file from the repo: FM/tools/story-editor.html (it loads ../src/js/05d, 05g, 05e).</p>';
 else load(typeof STORY_DATA !== 'undefined' ? STORY_DATA : null, window.showDirectoryPicker ? 'Read-only copy of src/js/05e — [Open FM folder…] to save in place.' : 'No folder access in this browser: edit, then [Download] and put the file into src/js/.');
 </script>
