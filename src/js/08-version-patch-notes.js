@@ -2,8 +2,21 @@
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.33';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.33.1';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.33.1', name: { en: 'Desktop', ru: 'Рабочий стол' },
+    en: [
+      'New taskbar button next to Start: "Show Desktop" minimizes every window, so you can look at the empty desktop. Press it again to bring the last window back.',
+      'The "_" button now minimizes a window to the desktop. "×" still takes you back to the Dashboard (on the Dashboard itself it shows the desktop).',
+      'Windows come back through the desktop icons or the taskbar; nothing in the game is lost.',
+      'Windows that wait for your decision (an event choice, REVIEW.EXE, the match summary, story screens) stay on screen until you decide.',
+    ],
+    ru: [
+      'Новая кнопка в таскбаре рядом с «Пуском»: «Свернуть все окна» прячет все окна, и виден пустой рабочий стол. Повторное нажатие возвращает последнее окно.',
+      'Кнопка «_» теперь сворачивает окно на рабочий стол. «×» по-прежнему возвращает в Штаб (а на самом Штабе показывает рабочий стол).',
+      'Окна возвращаются через иконки на рабочем столе или таскбар; в игре ничего не теряется.',
+      'Окна, которые ждут твоего решения (выбор в событии, REVIEW.EXE, итоги матча, сюжетные экраны), остаются на экране, пока ты не решишь.',
+    ] },
   { v: '3.33', name: { en: 'Scriptwriter', ru: 'Сценарист' },
     en: [
       'When a kid gets injured, he may come to talk — or his best friend comes for him. A second injury this season sounds different.',

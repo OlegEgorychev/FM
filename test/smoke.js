@@ -5691,6 +5691,37 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       check('v3.31.2 SFX: AudioContext only after the first gesture; first click sounds; disabled → error; a click that opens a window → open only; Esc → close; automatic windows silent; one sound per gesture; 40 ms throttle; mute is instant, mute + volume persist; {} → defaults; no Math.random; I18N EN + RU',
         Object.values(r).every(Boolean), JSON.stringify(r));
     }
+    /* v3.33.1 SHOW DESKTOP: the taskbar button minimizes every main window (office wallpaper, nothing in the state changes),
+       a second press brings the last window back; "_" → desktop, "×" on Team → Dashboard, "×" on the Dashboard → desktop;
+       icons / taskbar reopen; read-only cards close; a decision window (REVIEW.EXE here) blocks it. */
+    {
+      const dp = await browser.newPage({ viewport: { width: 1440, height: 860 } });
+      dp.on('pageerror', e => errors.push('desk: ' + e.message));
+      await dp.goto(FILE); await dp.waitForTimeout(400);
+      await dp.evaluate(() => { YAM.ui.modal.close(); document.getElementById('arrival-view').hidden = true; YAM.ui.show('team'); });
+      const st = () => dp.evaluate(() => ({ view: YAM.ui.view, open: [...document.querySelectorAll('#desktop > .win.open')].map(w => w.id).join(),
+        scene: document.querySelector('.scene.active')?.id, pressed: document.getElementById('btn-desk').getAttribute('aria-pressed'),
+        save: localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('yam_save')) || 'x') }));
+      const r = {}, s0 = await st();
+      await dp.click('#btn-desk'); const s1 = await st();
+      r.hide = s1.view === 'desktop' && s1.open === '' && s1.scene === 'scene-office' && s1.pressed === 'true' && s1.save === s0.save;
+      await dp.click('#btn-desk'); const s2 = await st();
+      r.back = s2.view === 'team' && s2.open === 'win-team' && s2.pressed === 'false';
+      await dp.click('#win-team [data-desk]'); r.min = (await st()).open === '';
+      await dp.click('#desktop .icons .icon[data-view="readme"]'); r.icon = (await st()).open === 'win-readme';
+      await dp.click('#win-readme [data-close]:last-child'); r.closeToDash = (await st()).open === 'win-dash';
+      await dp.click('#win-dash [data-desk]:last-child'); r.dashX = (await st()).view === 'desktop';
+      await dp.click('.tk[data-view="dash"]'); r.taskbar = (await st()).open === 'win-dash';
+      r.cardOpen = await dp.evaluate(() => { YAM.ui.teamCard.open(1); return YAM.ui.teamCard.isOpen; });
+      await dp.evaluate(() => document.getElementById('btn-desk').click());
+      r.cardCloses = await dp.evaluate(() => YAM.ui.view === 'desktop' && !YAM.ui.teamCard.isOpen);
+      await dp.evaluate(() => { YAM.ui.show('dash'); document.getElementById('review-view').hidden = false; document.getElementById('btn-desk').click(); });
+      r.blocked = await dp.evaluate(() => YAM.ui.view === 'dash' && document.getElementById('win-dash').classList.contains('open'));
+      r.i18n = await dp.evaluate(() => !!(I18N.en['ui.showDesktop'] && I18N.ru['ui.showDesktop']));
+      await dp.close();
+      check('v3.33.1 Show Desktop: taskbar button hides every main window (office wallpaper, pressed, save untouched), again → the last window; "_" → desktop; icon / taskbar reopen; "×" → Dashboard ("×" on the Dashboard → desktop); a team card closes; REVIEW.EXE open → blocked; I18N EN + RU',
+        Object.values(r).every(Boolean), JSON.stringify(r));
+    }
   } catch (e) {
     check('no exception during run', false, e.message.split('\n').slice(0, 3).join(' / '));
   }

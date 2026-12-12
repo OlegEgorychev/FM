@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Youth Academy Manager v3.33</title>
+<title>Youth Academy Manager v3.33.1</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=PT+Sans:ital,wght@0,400;0,700;1,400&family=PT+Mono&display=swap" rel="stylesheet">
 <style>
@@ -2291,6 +2291,15 @@ body.camp-open .dash-right .groupbox:has(.mini-table){ display: none; }
 body.modal-lock .snd-pop{ display: none; }
 .dbg-snd .dbg-logbtns{ flex-wrap: wrap; gap: 3px; } .dbg-snd .dbg-logbtns .btn{ flex: 0 0 auto; }
 /* =========================================================
+   v3.33.1 SHOW DESKTOP — the Win98 quick-launch button next to Start: a tiny monitor with a teal screen.
+   Pressed (inset) while every main window is minimized.
+   ========================================================= */
+.tk.desk{ padding: 0 6px; }
+.desk-ico{ position: relative; width: 16px; height: 13px; display: block; box-sizing: border-box;
+  border: 1px solid #000; border-bottom-width: 3px; background: linear-gradient(#008080, #00a0a0); }
+.desk-ico::before{ content: ''; position: absolute; left: 2px; top: 2px; width: 4px; height: 3px; background: #fff; box-shadow: 0 4px 0 #ffe066; }
+.desk-ico::after{ content: ''; position: absolute; left: 4px; right: 4px; bottom: -6px; height: 2px; background: #000; }
+/* =========================================================
    RESPONSIVE
    ========================================================= */
 /* v3.26: removed @media (max-width: 820px) — never true on the ≥1440×900 canvas */
@@ -2341,7 +2350,7 @@ body.modal-lock .snd-pop{ display: none; }
     <!-- DASHBOARD (home screen) -->
     <section class="win" id="win-dash">
       <div class="titlebar"><span class="t-ico">&#8962;</span><span class="t-txt" data-i18n="dash.title"></span>
-        <button class="tb-btn tb-help" type="button" id="help-dashboard" data-help="dashboard">?</button><button class="tb-btn" data-i18n-aria="ui.min">_</button><button class="tb-btn" data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn tb-help" type="button" id="help-dashboard" data-help="dashboard">?</button><button class="tb-btn" data-sfx="close" data-desk data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-desk data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body">
         <div class="dash3">
           <!-- LEFT: next event, main button, legend, club -->
@@ -2393,7 +2402,7 @@ body.modal-lock .snd-pop{ display: none; }
     <!-- TEAM MANAGEMENT (roster + tactics board) -->
     <section class="win" id="win-team">
       <div class="titlebar"><span class="t-ico">&#9783;</span><span class="t-txt" data-i18n="team.title"></span>
-        <button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn" data-sfx="close" data-desk data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body team-body">
         <div class="team-grid">
           <!-- LEFT: roster -->
@@ -2426,7 +2435,7 @@ body.modal-lock .snd-pop{ display: none; }
     <!-- MATCH -->
     <section class="win" id="win-match">
       <div class="titlebar"><span class="t-ico">&#9673;</span><span class="t-txt" id="match-title">MATCHDAY.EXE</span>
-        <button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn" data-sfx="close" data-desk data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body match-body">
 
         <!-- LEFT: live roster & substitutions -->
@@ -2506,7 +2515,7 @@ body.modal-lock .snd-pop{ display: none; }
     <!-- STANDINGS -->
     <section class="win" id="win-table">
       <div class="titlebar"><span class="t-ico">&#9776;</span><span class="t-txt" data-i18n="table.title"></span>
-        <button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn" data-sfx="close" data-desk data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body">
         <div class="table-grid">
           <div class="tbl-left">
@@ -2547,7 +2556,7 @@ body.modal-lock .snd-pop{ display: none; }
     <!-- README.TXT (patch notes, Notepad style) -->
     <section class="win" id="win-readme">
       <div class="titlebar"><span class="t-ico">&#9636;</span><span class="t-txt" data-i18n="readme.title"></span>
-        <button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn" data-sfx="close" data-desk data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
       <div class="np-menu" aria-hidden="true"><span data-i18n="np.file"></span><span data-i18n="np.edit"></span><span data-i18n="np.format"></span><span data-i18n="np.help"></span></div>
       <div class="win-body np-body" id="readme-body"></div>
       <div class="statusbar"><span id="readme-status"></span><span>Ln 1, Col 1</span></div>
@@ -2556,7 +2565,7 @@ body.modal-lock .snd-pop{ display: none; }
     <!-- NOTEBOOK -->
     <section class="win" id="win-notes">
       <div class="titlebar"><span class="t-ico">&#9998;</span><span class="t-txt" data-i18n="notes.title"></span>
-        <button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn" data-sfx="close" data-desk data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body" id="notes-body"></div>
       <div class="statusbar"><span id="notes-status"></span><span data-i18n="notes.saveHint"></span></div>
     </section>
@@ -2838,6 +2847,7 @@ body.modal-lock .snd-pop{ display: none; }
 
   <footer id="taskbar">
     <button class="tk start" id="btn-startmenu" aria-haspopup="menu"><span class="logo">&#9673;</span><span data-i18n="ui.start">Start</span></button>
+    <button class="tk desk" id="btn-desk" type="button" aria-pressed="false" data-i18n-aria="ui.showDesktop"><span class="desk-ico" aria-hidden="true"></span></button>
     <span class="app-title" id="app-title" title="Youth Academy Manager"></span>
     <span class="budget" id="hdr-budget" role="status" aria-live="polite"></span>
     <span class="ap-chip" id="hdr-ap" role="status"></span>
@@ -3793,7 +3803,7 @@ const I18N = {
     'doc.title': 'Youth Academy Manager',
     'nav.office': 'Office', 'nav.squad': 'Squad', 'nav.tactics': 'Tactics', 'nav.match': 'Match', 'nav.matchday': 'Match Day',
     'nav.notebook': 'Notebook', 'nav.notebookLocked': 'Notebook (locked)',
-    'ui.start': 'Start', 'ui.ok': 'OK', 'ui.close': 'Close', 'ui.min': 'Minimize',
+    'ui.start': 'Start', 'ui.ok': 'OK', 'ui.close': 'Close', 'ui.min': 'Minimize', 'ui.showDesktop': 'Show Desktop',
     'ui.newAcademy': 'New Academy (wipe save)', 'ui.fxOn': 'Screen effects: ON', 'ui.fxOff': 'Screen effects: OFF',
     'ui.switchLang': 'Язык: Русский', 'ui.lang': 'Switch to Russian',
     'office.title': 'COACH.EXE — Office', 'office.sub': 'Youth Academy · Sunday League, Division 3',
@@ -3856,7 +3866,7 @@ const I18N = {
     'doc.title': 'Youth Academy Manager',
     'nav.office': 'Кабинет', 'nav.squad': 'Состав', 'nav.tactics': 'Тактика', 'nav.match': 'Матч', 'nav.matchday': 'День матча',
     'nav.notebook': 'Блокнот', 'nav.notebookLocked': 'Блокнот (закрыт)',
-    'ui.start': 'Пуск', 'ui.ok': 'ОК', 'ui.close': 'Закрыть', 'ui.min': 'Свернуть',
+    'ui.start': 'Пуск', 'ui.ok': 'ОК', 'ui.close': 'Закрыть', 'ui.min': 'Свернуть', 'ui.showDesktop': 'Свернуть все окна',
     'ui.newAcademy': 'Новая академия (сброс)', 'ui.fxOn': 'Эффекты экрана: ВКЛ', 'ui.fxOff': 'Эффекты экрана: ВЫКЛ',
     'ui.switchLang': 'Language: English', 'ui.lang': 'Переключить на английский',
     'office.title': 'COACH.EXE — Кабинет', 'office.sub': 'Детская академия · Воскресная лига, 3-й дивизион',
@@ -12764,8 +12774,21 @@ class RadarView {
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.33';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.33.1';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.33.1', name: { en: 'Desktop', ru: 'Рабочий стол' },
+    en: [
+      'New taskbar button next to Start: "Show Desktop" minimizes every window, so you can look at the empty desktop. Press it again to bring the last window back.',
+      'The "_" button now minimizes a window to the desktop. "×" still takes you back to the Dashboard (on the Dashboard itself it shows the desktop).',
+      'Windows come back through the desktop icons or the taskbar; nothing in the game is lost.',
+      'Windows that wait for your decision (an event choice, REVIEW.EXE, the match summary, story screens) stay on screen until you decide.',
+    ],
+    ru: [
+      'Новая кнопка в таскбаре рядом с «Пуском»: «Свернуть все окна» прячет все окна, и виден пустой рабочий стол. Повторное нажатие возвращает последнее окно.',
+      'Кнопка «_» теперь сворачивает окно на рабочий стол. «×» по-прежнему возвращает в Штаб (а на самом Штабе показывает рабочий стол).',
+      'Окна возвращаются через иконки на рабочем столе или таскбар; в игре ничего не теряется.',
+      'Окна, которые ждут твоего решения (выбор в событии, REVIEW.EXE, итоги матча, сюжетные экраны), остаются на экране, пока ты не решишь.',
+    ] },
   { v: '3.33', name: { en: 'Scriptwriter', ru: 'Сценарист' },
     en: [
       'When a kid gets injured, he may come to talk — or his best friend comes for him. A second injury this season sounds different.',
@@ -18699,6 +18722,8 @@ class UIController {
     document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => this.show(b.dataset.view)));
     document.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => { this.toggleStart(false); this.show(b.dataset.goto); }));
     document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => this.show('dash')));
+    document.querySelectorAll('[data-desk]').forEach(b => b.addEventListener('click', () => this.show('desktop')));   // v3.33.1: _ (and × on the Dashboard)
+    this.$('btn-desk').addEventListener('click', () => { this.toggleStart(false); this.toggleDesktop(); });
     this.$('btn-start').addEventListener('click', () => this.onStartButton());
     this.$('btn-instant').addEventListener('click', () => this.onInstantSim());   // v2.0
     this.$('btn-ver').addEventListener('click', () => this.show('readme'));
@@ -19079,16 +19104,39 @@ class UIController {
     if (view === 'notes' && !this.notesOpen) this.nbTab = 'locker';   // v3.25: between matches the Notebook opens on "Locker room"
     if (view === 'match' && !this.matchOpen) { this.alert(L.t('dlg.noMatch'), L.t('nav.match'), 'warn'); return; }
     if (view === 'table' && this.state.camp?.open) view = 'dash';   // v3.31: the League opens with the season registration
+    if (view === 'desktop' && !this.canShowDesktop()) return;   // v3.33.1
+    if (view === 'desktop' && this.view !== 'desktop') this.lastView = this.view;
     this.view = view;
     const scenes = { dash: 'scene-office', team: 'scene-squad', match: 'scene-match', table: 'scene-table', notes: 'scene-notes', readme: 'scene-office' };
+    const scene = view === 'desktop' ? 'scene-office' : scenes[view];   // v3.33.1: the empty desktop = the office wallpaper
     // several views can share one backdrop (readme uses the office): compare by scene id, not by view name
-    for (const id of new Set(Object.values(scenes))) this.$(id).classList.toggle('active', id === scenes[view]);
+    for (const id of new Set(Object.values(scenes))) this.$(id).classList.toggle('active', id === scene);
     for (const v of Object.keys(scenes)) this.$('win-' + v).classList.toggle('open', v === view);
     document.querySelectorAll('.tk[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+    const desk = this.$('btn-desk');
+    desk.classList.toggle('active', view === 'desktop'); desk.setAttribute('aria-pressed', String(view === 'desktop'));
     if (view === 'notes' && this.notesOpen) { this.$('tk-notes').classList.remove('alert'); this.markNotebookSeen(); this.autoOpenPost(); }   // v3.18; v3.23
     if (view === 'match') this.$('tk-match').classList.remove('alert');
     if (view === 'table') this.renderTable();
     if (view === 'dash') this.renderDash();
+  }
+
+  /** v3.33.1: "Show Desktop" (Win98) — every main window is minimized, the game state is untouched; windows come back through
+      the desktop icons, the taskbar, or a second press (→ the window that was open). Read-only cards (player / team) close;
+      any other dialog on top (an event choice, REVIEW / AFTER_GAME, the Match Summary, a story screen, the planner…) blocks it. */
+  toggleDesktop() {
+    if (this.view !== 'desktop') { this.show('desktop'); return; }
+    const v = this.lastView;   // the window may have closed meanwhile (a match ended, the Notebook locked)
+    const ok = v && v !== 'desktop' && !(v === 'match' && !this.matchOpen) && !(v === 'notes' && !this.notesAvail);
+    this.show(ok ? v : 'dash');
+  }
+  canShowDesktop() {
+    if (this.modalLock) return false;
+    const LAYERS = '.modal-layer, .pinfo-layer, .talk-layer, .draft-layer, .arrival-layer, .creg-layer, .story-view, .briefing-layer, .planner-layer, .review-layer, .locker-layer';
+    const open = [...document.querySelectorAll(LAYERS)].filter(el => !el.hidden && el.id !== 'pinfo-layer' && el.id !== 'troster-layer');
+    if (open.length) return false;
+    this.profile.close(); this.teamCard.close();
+    return true;
   }
 
   /** v3.23: the post-match window (AFTER_GAME after a draw / loss, REVIEW after a win) opens by itself, once per match, when the

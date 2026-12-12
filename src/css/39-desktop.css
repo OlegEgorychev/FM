@@ -1,0 +1,9 @@
+/* =========================================================
+   v3.33.1 SHOW DESKTOP — the Win98 quick-launch button next to Start: a tiny monitor with a teal screen.
+   Pressed (inset) while every main window is minimized.
+   ========================================================= */
+.tk.desk{ padding: 0 6px; }
+.desk-ico{ position: relative; width: 16px; height: 13px; display: block; box-sizing: border-box;
+  border: 1px solid #000; border-bottom-width: 3px; background: linear-gradient(#008080, #00a0a0); }
+.desk-ico::before{ content: ''; position: absolute; left: 2px; top: 2px; width: 4px; height: 3px; background: #fff; box-shadow: 0 4px 0 #ffe066; }
+.desk-ico::after{ content: ''; position: absolute; left: 4px; right: 4px; bottom: -6px; height: 2px; background: #000; }

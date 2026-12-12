@@ -49,7 +49,7 @@
     <!-- DASHBOARD (home screen) -->
     <section class="win" id="win-dash">
       <div class="titlebar"><span class="t-ico">&#8962;</span><span class="t-txt" data-i18n="dash.title"></span>
-        <button class="tb-btn tb-help" type="button" id="help-dashboard" data-help="dashboard">?</button><button class="tb-btn" data-i18n-aria="ui.min">_</button><button class="tb-btn" data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn tb-help" type="button" id="help-dashboard" data-help="dashboard">?</button><button class="tb-btn" data-sfx="close" data-desk data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-desk data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body">
         <div class="dash3">
           <!-- LEFT: next event, main button, legend, club -->
@@ -101,7 +101,7 @@
     <!-- TEAM MANAGEMENT (roster + tactics board) -->
     <section class="win" id="win-team">
       <div class="titlebar"><span class="t-ico">&#9783;</span><span class="t-txt" data-i18n="team.title"></span>
-        <button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn" data-sfx="close" data-desk data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body team-body">
         <div class="team-grid">
           <!-- LEFT: roster -->
@@ -134,7 +134,7 @@
     <!-- MATCH -->
     <section class="win" id="win-match">
       <div class="titlebar"><span class="t-ico">&#9673;</span><span class="t-txt" id="match-title">MATCHDAY.EXE</span>
-        <button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn" data-sfx="close" data-desk data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body match-body">
 
         <!-- LEFT: live roster & substitutions -->
@@ -214,7 +214,7 @@
     <!-- STANDINGS -->
     <section class="win" id="win-table">
       <div class="titlebar"><span class="t-ico">&#9776;</span><span class="t-txt" data-i18n="table.title"></span>
-        <button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn" data-sfx="close" data-desk data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body">
         <div class="table-grid">
           <div class="tbl-left">
@@ -255,7 +255,7 @@
     <!-- README.TXT (patch notes, Notepad style) -->
     <section class="win" id="win-readme">
       <div class="titlebar"><span class="t-ico">&#9636;</span><span class="t-txt" data-i18n="readme.title"></span>
-        <button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn" data-sfx="close" data-desk data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
       <div class="np-menu" aria-hidden="true"><span data-i18n="np.file"></span><span data-i18n="np.edit"></span><span data-i18n="np.format"></span><span data-i18n="np.help"></span></div>
       <div class="win-body np-body" id="readme-body"></div>
       <div class="statusbar"><span id="readme-status"></span><span>Ln 1, Col 1</span></div>
@@ -264,7 +264,7 @@
     <!-- NOTEBOOK -->
     <section class="win" id="win-notes">
       <div class="titlebar"><span class="t-ico">&#9998;</span><span class="t-txt" data-i18n="notes.title"></span>
-        <button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
+        <button class="tb-btn" data-sfx="close" data-desk data-i18n-aria="ui.min">_</button><button class="tb-btn" data-sfx="close" data-close data-i18n-aria="ui.close">&times;</button></div>
       <div class="win-body" id="notes-body"></div>
       <div class="statusbar"><span id="notes-status"></span><span data-i18n="notes.saveHint"></span></div>
     </section>
@@ -546,6 +546,7 @@
 
   <footer id="taskbar">
     <button class="tk start" id="btn-startmenu" aria-haspopup="menu"><span class="logo">&#9673;</span><span data-i18n="ui.start">Start</span></button>
+    <button class="tk desk" id="btn-desk" type="button" aria-pressed="false" data-i18n-aria="ui.showDesktop"><span class="desk-ico" aria-hidden="true"></span></button>
     <span class="app-title" id="app-title" title="Youth Academy Manager"></span>
     <span class="budget" id="hdr-budget" role="status" aria-live="polite"></span>
     <span class="ap-chip" id="hdr-ap" role="status"></span>

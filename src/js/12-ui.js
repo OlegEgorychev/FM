@@ -253,6 +253,8 @@ class UIController {
     document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => this.show(b.dataset.view)));
     document.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => { this.toggleStart(false); this.show(b.dataset.goto); }));
     document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => this.show('dash')));
+    document.querySelectorAll('[data-desk]').forEach(b => b.addEventListener('click', () => this.show('desktop')));   // v3.33.1: _ (and × on the Dashboard)
+    this.$('btn-desk').addEventListener('click', () => { this.toggleStart(false); this.toggleDesktop(); });
     this.$('btn-start').addEventListener('click', () => this.onStartButton());
     this.$('btn-instant').addEventListener('click', () => this.onInstantSim());   // v2.0
     this.$('btn-ver').addEventListener('click', () => this.show('readme'));
@@ -633,16 +635,39 @@ class UIController {
     if (view === 'notes' && !this.notesOpen) this.nbTab = 'locker';   // v3.25: between matches the Notebook opens on "Locker room"
     if (view === 'match' && !this.matchOpen) { this.alert(L.t('dlg.noMatch'), L.t('nav.match'), 'warn'); return; }
     if (view === 'table' && this.state.camp?.open) view = 'dash';   // v3.31: the League opens with the season registration
+    if (view === 'desktop' && !this.canShowDesktop()) return;   // v3.33.1
+    if (view === 'desktop' && this.view !== 'desktop') this.lastView = this.view;
     this.view = view;
     const scenes = { dash: 'scene-office', team: 'scene-squad', match: 'scene-match', table: 'scene-table', notes: 'scene-notes', readme: 'scene-office' };
+    const scene = view === 'desktop' ? 'scene-office' : scenes[view];   // v3.33.1: the empty desktop = the office wallpaper
     // several views can share one backdrop (readme uses the office): compare by scene id, not by view name
-    for (const id of new Set(Object.values(scenes))) this.$(id).classList.toggle('active', id === scenes[view]);
+    for (const id of new Set(Object.values(scenes))) this.$(id).classList.toggle('active', id === scene);
     for (const v of Object.keys(scenes)) this.$('win-' + v).classList.toggle('open', v === view);
     document.querySelectorAll('.tk[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+    const desk = this.$('btn-desk');
+    desk.classList.toggle('active', view === 'desktop'); desk.setAttribute('aria-pressed', String(view === 'desktop'));
     if (view === 'notes' && this.notesOpen) { this.$('tk-notes').classList.remove('alert'); this.markNotebookSeen(); this.autoOpenPost(); }   // v3.18; v3.23
     if (view === 'match') this.$('tk-match').classList.remove('alert');
     if (view === 'table') this.renderTable();
     if (view === 'dash') this.renderDash();
+  }
+
+  /** v3.33.1: "Show Desktop" (Win98) — every main window is minimized, the game state is untouched; windows come back through
+      the desktop icons, the taskbar, or a second press (→ the window that was open). Read-only cards (player / team) close;
+      any other dialog on top (an event choice, REVIEW / AFTER_GAME, the Match Summary, a story screen, the planner…) blocks it. */
+  toggleDesktop() {
+    if (this.view !== 'desktop') { this.show('desktop'); return; }
+    const v = this.lastView;   // the window may have closed meanwhile (a match ended, the Notebook locked)
+    const ok = v && v !== 'desktop' && !(v === 'match' && !this.matchOpen) && !(v === 'notes' && !this.notesAvail);
+    this.show(ok ? v : 'dash');
+  }
+  canShowDesktop() {
+    if (this.modalLock) return false;
+    const LAYERS = '.modal-layer, .pinfo-layer, .talk-layer, .draft-layer, .arrival-layer, .creg-layer, .story-view, .briefing-layer, .planner-layer, .review-layer, .locker-layer';
+    const open = [...document.querySelectorAll(LAYERS)].filter(el => !el.hidden && el.id !== 'pinfo-layer' && el.id !== 'troster-layer');
+    if (open.length) return false;
+    this.profile.close(); this.teamCard.close();
+    return true;
   }
 
   /** v3.23: the post-match window (AFTER_GAME after a draw / loss, REVIEW after a win) opens by itself, once per match, when the
