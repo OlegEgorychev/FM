@@ -275,8 +275,17 @@ const EXCUSE = { BASE: 0.04, PER_DISC: 0.006,   // per present kid: 4% + (20 −
   // v3.24: 8 kinds × PHRASES phrasings (ex.<kind>.0–1). Seeded pick (date#excuse#id) among the kinds this kid hasn't used for KID_CD days
   // and the team hasn't heard for TEAM_CD days; the team never hears the same phrasing twice in a row. state.excuseLog keeps LOG_DAYS.
   KINDS: ['test', 'ankle', 'birthday', 'dentist', 'garage', 'wedding', 'play', 'brother'], PHRASES: 2, KID_CD: 28, TEAM_CD: 7 };
-const WEATHER = ['heavyRain', 'rain', 'drizzle', 'overcast', 'fog', 'wind', 'clearCold'];
-const WEATHER_W = [4, 4, 3, 4, 2, 2, 1];
+/* v3.34: weather follows the season. Weights per month (index 1–12) over WEATHER; autumn keeps the old row
+   (same seed, same order → every autumn morning looks exactly as before). The match engine does not read weather. */
+const WEATHER = ['heavyRain', 'rain', 'drizzle', 'overcast', 'fog', 'wind', 'clearCold', 'snow', 'sun'];
+const WEATHER_W_SEASON = {
+  //        heavyRain rain drizzle overcast fog wind clearCold snow sun
+  summer: [0, 1, 2, 3, 0, 1, 0, 0, 6],
+  autumn: [4, 4, 3, 4, 2, 2, 1, 0, 0],
+  winter: [0, 1, 0, 3, 2, 2, 4, 4, 0],
+  spring: [0, 3, 3, 3, 1, 2, 0, 0, 2] };
+const SEASON_OF_MONTH = [null, 'winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'];
+const WEATHER_W_BY_MONTH = SEASON_OF_MONTH.map(k => k && WEATHER_W_SEASON[k]);
 const LOCKER = { MIN_COND: 25, DISC_GRACE: 8, FINE: 10, FINE_DISC: 2 };
 /* v3.6 POSITION DISCOVERY — Practice Match observations + the escalating "out of position" locker request.
    OBSERVE_MAX: kids the coach may mark "Under Observation" (0 AP); unmarked → 1–2 random present kids.

@@ -22,6 +22,9 @@
 .wx-ico.wx-heavyRain::after, .wx-ico.wx-rain::after, .wx-ico.wx-drizzle::after{ content: ''; position: absolute; left: 3px; top: 15px; width: 14px; height: 6px;
   background: repeating-linear-gradient(100deg, transparent 0 3px, #8fb7d9 3px 4px); }
 .wx-ico.wx-clearCold{ background: #d9c56a; border-radius: 50%; width: 14px; height: 14px; box-shadow: 0 0 8px #d9c56a; }
+.wx-ico.wx-sun{ background: #f2c94c; border-radius: 50%; width: 14px; height: 14px; box-shadow: 0 0 0 3px rgba(242,201,76,.35), 0 0 10px #f2c94c; }
+.wx-ico.wx-snow::after{ content: ''; position: absolute; left: 3px; top: 15px; width: 14px; height: 6px;
+  background: radial-gradient(circle, #eef4f8 1px, transparent 1.5px) 0 0 / 4px 3px; }
 .wx-ico.wx-fog{ background: repeating-linear-gradient(#808c95 0 2px, transparent 2px 4px); border-radius: 0; box-shadow: none; }
 .wx-ico.wx-wind{ background: none; border-top: 2px solid #9fb2bf; border-bottom: 2px solid #9fb2bf; border-radius: 0 8px 8px 0; box-shadow: none; height: 8px; }
 .mb-cupbox{ position: relative; width: 84px; height: 84px; flex: none; }

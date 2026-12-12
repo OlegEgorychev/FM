@@ -1530,6 +1530,9 @@ body.modal-lock #startmenu{ display: none; }
 .wx-ico.wx-heavyRain::after, .wx-ico.wx-rain::after, .wx-ico.wx-drizzle::after{ content: ''; position: absolute; left: 3px; top: 15px; width: 14px; height: 6px;
   background: repeating-linear-gradient(100deg, transparent 0 3px, #8fb7d9 3px 4px); }
 .wx-ico.wx-clearCold{ background: #d9c56a; border-radius: 50%; width: 14px; height: 14px; box-shadow: 0 0 8px #d9c56a; }
+.wx-ico.wx-sun{ background: #f2c94c; border-radius: 50%; width: 14px; height: 14px; box-shadow: 0 0 0 3px rgba(242,201,76,.35), 0 0 10px #f2c94c; }
+.wx-ico.wx-snow::after{ content: ''; position: absolute; left: 3px; top: 15px; width: 14px; height: 6px;
+  background: radial-gradient(circle, #eef4f8 1px, transparent 1.5px) 0 0 / 4px 3px; }
 .wx-ico.wx-fog{ background: repeating-linear-gradient(#808c95 0 2px, transparent 2px 4px); border-radius: 0; box-shadow: none; }
 .wx-ico.wx-wind{ background: none; border-top: 2px solid #9fb2bf; border-bottom: 2px solid #9fb2bf; border-radius: 0 8px 8px 0; box-shadow: none; height: 8px; }
 .mb-cupbox{ position: relative; width: 84px; height: 84px; flex: none; }
@@ -3181,8 +3184,17 @@ const EXCUSE = { BASE: 0.04, PER_DISC: 0.006,   // per present kid: 4% + (20 −
   // v3.24: 8 kinds × PHRASES phrasings (ex.<kind>.0–1). Seeded pick (date#excuse#id) among the kinds this kid hasn't used for KID_CD days
   // and the team hasn't heard for TEAM_CD days; the team never hears the same phrasing twice in a row. state.excuseLog keeps LOG_DAYS.
   KINDS: ['test', 'ankle', 'birthday', 'dentist', 'garage', 'wedding', 'play', 'brother'], PHRASES: 2, KID_CD: 28, TEAM_CD: 7 };
-const WEATHER = ['heavyRain', 'rain', 'drizzle', 'overcast', 'fog', 'wind', 'clearCold'];
-const WEATHER_W = [4, 4, 3, 4, 2, 2, 1];
+/* v3.34: weather follows the season. Weights per month (index 1–12) over WEATHER; autumn keeps the old row
+   (same seed, same order → every autumn morning looks exactly as before). The match engine does not read weather. */
+const WEATHER = ['heavyRain', 'rain', 'drizzle', 'overcast', 'fog', 'wind', 'clearCold', 'snow', 'sun'];
+const WEATHER_W_SEASON = {
+  //        heavyRain rain drizzle overcast fog wind clearCold snow sun
+  summer: [0, 1, 2, 3, 0, 1, 0, 0, 6],
+  autumn: [4, 4, 3, 4, 2, 2, 1, 0, 0],
+  winter: [0, 1, 0, 3, 2, 2, 4, 4, 0],
+  spring: [0, 3, 3, 3, 1, 2, 0, 0, 2] };
+const SEASON_OF_MONTH = [null, 'winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'];
+const WEATHER_W_BY_MONTH = SEASON_OF_MONTH.map(k => k && WEATHER_W_SEASON[k]);
 const LOCKER = { MIN_COND: 25, DISC_GRACE: 8, FINE: 10, FINE_DISC: 2 };
 /* v3.6 POSITION DISCOVERY — Practice Match observations + the escalating "out of position" locker request.
    OBSERVE_MAX: kids the coach may mark "Under Observation" (0 AP); unmarked → 1–2 random present kids.
@@ -4704,7 +4716,7 @@ Object.assign(I18N.en, {
   'mb.go': '[ HEAD TO THE CLUB ]', 'mb.goQuiet': '[ HEAD TO THE CLUB ] · quiet day',
   'mb.oppForm': 'Word is their starters average {a}% energy ({t} running on fumes).', 'mb.agenda.training': 'Today: training. Let\'s see who turns up.', 'mb.agenda.match': 'Today: MATCH DAY vs {o}.',
   'mb.agenda.rest': 'Today: rest day. The kids recover; the office is yours.', 'mb.agenda.off': 'No football today.',
-  'wx.heavyRain': 'Heavy rain', 'wx.rain': 'Rain', 'wx.drizzle': 'Drizzle', 'wx.overcast': 'Overcast', 'wx.fog': 'Fog', 'wx.wind': 'Strong wind', 'wx.clearCold': 'Clear and cold',
+  'wx.heavyRain': 'Heavy rain', 'wx.rain': 'Rain', 'wx.drizzle': 'Drizzle', 'wx.overcast': 'Overcast', 'wx.fog': 'Fog', 'wx.wind': 'Strong wind', 'wx.clearCold': 'Clear and cold', 'wx.snow': 'Snow', 'wx.sun': 'Sunny',
   'rep.board': 'Board', 'rep.parents': 'Parents', 'rep.squad': 'Squad',
   'rep.board.d': 'Academy directors & sponsors: the monthly grant (1st of the month).', 'rep.parents.d': 'Small donations on Sundays — or kids kept at home.',
   'rep.squad.d': 'The dressing room\'s mood: a small bonus or penalty in every match.',
@@ -4735,7 +4747,7 @@ Object.assign(I18N.ru, {
   'mb.go': '[ ПОЕХАТЬ В КЛУБ ]', 'mb.goQuiet': '[ ПОЕХАТЬ В КЛУБ ] · спокойный день',
   'mb.oppForm': 'Говорят, у их основы в среднем {a}% энергии (выжатых: {t}).', 'mb.agenda.training': 'Сегодня тренировка. Посмотрим, кто придёт.', 'mb.agenda.match': 'Сегодня ДЕНЬ МАТЧА: {o}.',
   'mb.agenda.rest': 'Сегодня день отдыха. Ребята восстанавливаются, кабинет в твоём распоряжении.', 'mb.agenda.off': 'Сегодня без футбола.',
-  'wx.heavyRain': 'Сильный дождь', 'wx.rain': 'Дождь', 'wx.drizzle': 'Морось', 'wx.overcast': 'Пасмурно', 'wx.fog': 'Туман', 'wx.wind': 'Сильный ветер', 'wx.clearCold': 'Ясно и холодно',
+  'wx.heavyRain': 'Сильный дождь', 'wx.rain': 'Дождь', 'wx.drizzle': 'Морось', 'wx.overcast': 'Пасмурно', 'wx.fog': 'Туман', 'wx.wind': 'Сильный ветер', 'wx.clearCold': 'Ясно и холодно', 'wx.snow': 'Снег', 'wx.sun': 'Солнечно',
   'rep.board': 'Правление', 'rep.parents': 'Родители', 'rep.squad': 'Команда',
   'rep.board.d': 'Директора академии и спонсоры: ежемесячный грант (1-го числа).', 'rep.parents.d': 'Небольшие пожертвования по воскресеньям — или детей не пускают на тренировки.',
   'rep.squad.d': 'Настроение в раздевалке: небольшой бонус или штраф в каждом матче.',
@@ -16456,11 +16468,12 @@ class MorningBriefing {
   get isOpen() { return !this.layer.hidden; }
   get state() { return this.ui.state; }
 
-  /** Seeded weather for a date (autumn in a rainy town). */
+  /** Seeded weather for a date, weighted by its month (v3.34: snow in winter, sun in summer; autumn as before). */
   static weather(date) {
-    const r = seeded('wx' + date)(), tot = WEATHER_W.reduce((a, b) => a + b, 0);
+    const w = WEATHER_W_BY_MONTH[Number(String(date).slice(5, 7))] || WEATHER_W_SEASON.autumn;
+    const r = seeded('wx' + date)(), tot = w.reduce((a, b) => a + b, 0);
     let x = r * tot;
-    for (let i = 0; i < WEATHER.length; i++) { if ((x -= WEATHER_W[i]) < 0) return WEATHER[i]; }
+    for (let i = 0; i < WEATHER.length; i++) { if ((x -= w[i]) < 0) return WEATHER[i]; }
     return WEATHER[0];
   }
   /** 1–2 seeded flavour headlines, filled with names from the league. */

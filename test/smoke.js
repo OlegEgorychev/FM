@@ -5754,6 +5754,26 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       });
       check('v3.33.3 Have a word: only for a kid at the club (office rule) — absent today → greyed, no AP spent; turned up → open; no locker = Monday only', r.skip || Object.values(r).every(Boolean), JSON.stringify(r));
     }
+    {   // v3.34 part 1: weather by season
+      const wx = await page.evaluate(() => {
+        const days = (y, m) => Array.from({ length: 28 }, (_, i) => `${y}-${String(m).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`);
+        const count = ds => ds.reduce((o, d) => { const w = MorningBriefing.weather(d); o[w] = (o[w] || 0) + 1; return o; }, {});
+        const old = ['heavyRain', 'rain', 'drizzle', 'overcast', 'fog', 'wind', 'clearCold'], ow = [4, 4, 3, 4, 2, 2, 1];
+        const oldWx = d => { let x = seeded('wx' + d)() * 20; for (let i = 0; i < old.length; i++) if ((x -= ow[i]) < 0) return old[i]; return old[0]; };
+        const autumn = [9, 10, 11].flatMap(m => days(2026, m));
+        const winter = [12, 1, 2].flatMap(m => days(m === 12 ? 2026 : 2027, m)), summer = [6, 7, 8].flatMap(m => days(2027, m));
+        const cw = count(winter), cs = count(summer), ca = count(autumn);
+        return { autumnSame: autumn.every(d => MorningBriefing.weather(d) === oldWx(d)), autumnNoSnowSun: !ca.snow && !ca.sun,
+          winterSnow: (cw.snow || 0) >= 10 && !cw.sun && !cw.heavyRain, summerSun: (cs.sun || 0) >= 25 && !cs.snow && !cs.clearCold,
+          weightsLen: WEATHER_W_BY_MONTH.slice(1).every(w => w.length === WEATHER.length),
+          i18n: ['snow', 'sun'].every(k => I18N.en['wx.' + k] && I18N.ru['wx.' + k]),
+          css: ['snow', 'sun'].every(k => [...document.styleSheets].some(ss => { try { return [...ss.cssRules].some(r => (r.selectorText || '').includes('.wx-' + k)); } catch (e) { return false; } })),
+          cw, cs };
+      });
+      const { cw, cs, ...flags } = wx;
+      check('v3.34 weather by season: autumn days identical to v3.33 (same seed and weights, no snow / sun); winter has snow, no sun; summer mostly sun, no snow / frost; 12 monthly rows; wx.snow / wx.sun EN + RU + icons',
+        Object.values(flags).every(Boolean), JSON.stringify(wx));
+    }
   } catch (e) {
     check('no exception during run', false, e.message.split('\n').slice(0, 3).join(' / '));
   }
