@@ -73,6 +73,7 @@ const StoryRules = {
     }
     if (t.type === 'rep.change' && t.scale && t.scale !== ctx.scale) return { ok: false };
     if (t.type === 'event.choice' && t.event && t.event !== ctx.event) return { ok: false };   // v3.33
+    if (t.type === 'story.found' && t.story && t.story !== ctx.story) return { ok: false };   // v3.34
     if (t.type === 'rule.done' && (ctx.rule === r.id || (t.rule && t.rule !== ctx.rule))) return { ok: false };
     return { ok: t.type === type };
   },

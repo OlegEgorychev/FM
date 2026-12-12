@@ -8,6 +8,7 @@
      [Open FM folder] (File System Access API) re-reads the files and saves src/js/05e-story-rules.js in place; without the API: Import / Download. -->
 <script src="../src/js/05d-story-schema.js"></script>
 <script src="../src/js/05g-story-validate.js"></script>
+<script src="../src/js/05h-sift.js"></script>
 <script src="../src/js/05e-story-rules.js"></script>
 <style>
 :root{
@@ -137,7 +138,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const SCH = STORY_SCHEMA;
 const TEST = { kid: 'Danny Walker', a: 'Jamie Ross', b: 'Kyle Mason', opp: 'Ironworks', score: '2:1', coach: 'Hart', days: 3, motm: 'Danny Walker', prev: 'Ollie Turner',
   gf: 2, ga: 1, res: 'W', margin: 1, md: 7, venue: 'home', streak: 3, daysOut: 5, why: 'expelled', band: 'war', cause: 'position', scale: 'board', from: 22, to: 18,
-  balance: 1250, level: 'normal', rule: 'board_warning', week: '2004-10-04', month: 10, daysLeft: 2 };
+  balance: 1250, level: 'normal', rule: 'board_warning', story: 'benchToHero', week: '2004-10-04', month: 10, daysLeft: 2 };
 const PANS = ['in', 'out', 'left', 'right', 'none'];
 const CHANNELS = { diary: 'Diary (routine line)', brief: 'Morning brief (important line)', notebook: 'Notebook (a kid\'s note)' };
 const REPEATS = { once: 'once per game', season: 'once per season', days: 'not more often than every N days', always: 'every time' };
@@ -287,6 +288,7 @@ function renderForm() {
   if (t.type === 'time.window') params = `<label>from <input data-k="t.from" value="${esc(t.from || '')}" placeholder="12-20" size="11"></label><label>to <input data-k="t.to" value="${esc(t.to || '')}" placeholder="01-10" size="11"></label><span class="hint">last day = fallback (fires without conditions)</span>`;
   if (t.type === 'rep.change') params = `<label>scale <select data-k="t.scale">${opts([['', 'any'], ['board', 'board'], ['parents', 'parents'], ['squad', 'squad']], t.scale)}</select></label>`;
   if (t.type === 'rule.done') params = `<label>after rule <select data-k="t.rule">${opts([['', 'any rule'], ...S.rules.filter(x => x.id !== r.id).map(x => [x.id, x.id])], t.rule)}</select></label>`;
+  if (t.type === 'story.found') params = `<label>story <select data-k="t.story">${opts([['', 'any story'], ...(SCH.sift || []).map(x => [x.id, `${x.id} — ${x.label.en}`])], t.story)}</select></label>` + siftHTML(t.story);   // v3.34
   if (t.type === 'rule.scheduled') params = `<span class="hint">runs only when another rule's "schedule" effect points here: ${esc(S.rules.filter(x => (x.effects || []).some(e => e.type === 'schedule' && e.rule === r.id)).map(x => x.id).join(', ') || 'none yet')}</span>`;
   F.innerHTML = `
   <fieldset><legend>Rule</legend>
@@ -824,6 +826,19 @@ document.addEventListener('click', e => {
   if (a === 'restart') { TS.node = null; TS.end = null; TS.path = []; renderPreview(); }
   if (a === 'import') $('ts-file').click();
 });
+/** v3.34 SIFT: the patterns (read-only) and, with an imported chronicle, what they find there / where they stop ("why not"). */
+function siftHTML(only) {
+  const pats = (SCH.sift || []).filter(p => !only || p.id === only);
+  const res = TS.chron && typeof StorySift !== 'undefined' ? Object.fromEntries(StorySift.explain(TS.chron, pats).map(x => [x.id, x])) : null;
+  const step = st => [[].concat(st.t).join('|'), st.bind && 'bind ' + Object.keys(st.bind).join(','), st.pair && 'pair', st.eq && JSON.stringify(st.eq), st.in && JSON.stringify(st.in),
+    st.gte && '≥ ' + JSON.stringify(st.gte), st.has && 'has ' + JSON.stringify(st.has), st.not && 'skip ' + JSON.stringify(st.not), st.run && '×' + st.run, st.first && 'next one', st.within != null && '≤ ' + st.within + ' d'].filter(Boolean).join(' ');
+  const out = p => { const x = res?.[p.id]; if (!x) return '<span class="hint">import a chronicle to test</span>';
+    return x.found ? `<span class="ok-y">✓ ${x.found}</span> <span class="hint">${esc(x.matches.map(m => (m.who.join(' + ') || 'team') + ' ' + m.d).join('; '))}</span>`
+      : `<span class="ok-n">✗ stops at step ${x.best + 1}</span> <span class="hint">${esc(step(x.stuck || {}))}</span>`; };
+  return `<table class="ts"><tr><th>story</th><th>steps</th><th>in the chronicle</th></tr>${pats.map(p => `<tr><td><b>${esc(p.id)}</b></td><td>${p.steps.map(st => esc(step(st))).join(' → ')}</td><td>${out(p)}</td></tr>`).join('')}</table>
+    <div class="row"><button class="small" data-ts-act="import">Import chronicle .json…</button><span class="hint">${esc(TS.info || 'DEBUG → STORY → Export chronicle')}</span></div>
+    <span class="hint">Patterns live in STORY_SCHEMA.sift (05d), read-only here. The game looks every Monday and after the last league match; one diary line a week at most.</span>`;
+}
 /** DEBUG → STORY → Export chronicle: game facts, flags / counters, said lines; kid.injuriesSeason of $kid counted from the chronicle (the newest kid of this rule's trigger); other kid facts stay manual. */
 function tsImport(j) {
   if (!j || typeof j !== 'object' || !j.facts) return false;
@@ -835,11 +850,12 @@ function tsImport(j) {
   if (last) {   // the chronicle's own kid facts for $kid
     TS.facts['kid.injuriesSeason|$kid'] = ch.filter(e => e.t === 'kid.injury' && e.kid === last.kid).length;
   }
+  TS.chron = ch;   // v3.34 SIFT
   TS.info = `imported ${j.date || ''} · ${ch.length} entries${last ? ' · $kid = ' + last.kid : ''}`;
   return true;
 }
 $('ts-file').onchange = async e => { const f = e.target.files[0]; if (!f) return; let j = null; try { j = JSON.parse(await f.text()); } catch (x) {}
-  status(tsImport(j) ? `Test situation: ${TS.info}` : 'Import: not a chronicle export (DEBUG → STORY → Export chronicle).'); e.target.value = ''; renderPreview(); };
+  status(tsImport(j) ? `Test situation: ${TS.info}` : 'Import: not a chronicle export (DEBUG → STORY → Export chronicle).'); e.target.value = ''; renderForm(); renderPreview(); };
 window.addEventListener('beforeunload', e => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- start: the rules the game ships (05e via <script>); [Open FM folder] to save in place ---------- */

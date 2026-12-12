@@ -36,6 +36,9 @@ const STORY_SCHEMA = {
     { id: 'event.choice', group: 'story', label: { en: 'The coach answered an event', ru: 'Тренер ответил на событие' },
       params: [{ id: 'event', type: 'string' }], ctx: ['$event', '$choice', '$kid'] },   // v3.33: any event (old ones and sr:<rule> dialogues)
     { id: 'rule.done', group: 'story', label: { en: 'Another rule played', ru: 'Сыграло другое правило' }, params: [{ id: 'rule', type: 'rule' }], ctx: ['$rule', '$choice'] },
+    { id: 'story.found', group: 'story', label: { en: 'A story was found in the chronicle', ru: 'В хронике найдена история' },
+      params: [{ id: 'story', type: 'enum', options: ['benchToHero', 'comeback', 'slumpBreak', 'enemiesToFriends', 'newKidScores', 'captainFirstWin'] }],
+      ctx: ['$story', '$kid', '$b'] },   // v3.34 SIFT (Monday + after the last league match)
     { id: 'rule.scheduled', group: 'story', label: { en: 'Scheduled run (effect "in N days")', ru: 'Отложенный запуск (эффект «через N дней»)' }, params: [], ctx: ['(source rule context)'] },
   ],
   facts: [
@@ -75,6 +78,12 @@ const STORY_SCHEMA = {
     { id: 'kid.wealth', group: 'kid', scope: 'kid', type: 'enum', options: ['rich', 'middle', 'poor'], label: { en: 'Family wealth (band)', ru: 'Достаток семьи (полоса)' } },
     { id: 'kid.isCaptain', group: 'kid', scope: 'kid', type: 'bool', label: { en: 'Captain', ru: 'Капитан' } },
     { id: 'kid.injuriesSeason', group: 'kid', scope: 'kid', type: 'number', min: 0, max: 20, label: { en: 'Injuries this season', ru: 'Травм за сезон' } },   // v3.33
+    // v3.34 SIFT: this season's stories the kid is in (one fact per kid pattern of STORY_SCHEMA.sift)
+    { id: 'kid.story.benchToHero', group: 'kid', scope: 'kid', type: 'bool', label: { en: 'Story: from the bench to a goal', ru: 'История: со скамейки — в голы' } },
+    { id: 'kid.story.comeback', group: 'kid', scope: 'kid', type: 'bool', label: { en: 'Story: back from injury and scored', ru: 'История: вернулся после травмы и забил' } },
+    { id: 'kid.story.enemiesToFriends', group: 'kid', scope: 'kid', type: 'bool', label: { en: 'Story: enemies became friends', ru: 'История: из врагов в друзья' } },
+    { id: 'kid.story.newKidScores', group: 'kid', scope: 'kid', type: 'bool', label: { en: 'Story: the new kid scored', ru: 'История: новичок забил' } },
+    { id: 'kid.story.captainFirstWin', group: 'kid', scope: 'kid', type: 'bool', label: { en: "Story: the captain's first win", ru: 'История: первая победа капитана' } },
     // a pair (via $a / $b)
     { id: 'pair.band', group: 'pair', scope: 'pair', type: 'enum', options: ['best', 'mates', 'neutral', 'cold', 'war'], label: { en: 'Bond band', ru: 'Полоса связи' } },
     { id: 'pair.cause', group: 'pair', scope: 'pair', type: 'enum', options: ['none', 'position', 'grudge', 'blame', 'envy', 'temper', 'unfair'], label: { en: 'Cause of the conflict', ru: 'Причина конфликта' } },
@@ -126,6 +135,33 @@ const STORY_SCHEMA = {
   slotFilters: [
     { id: 'present', label: { en: 'here today', ru: 'сегодня на месте' } },
     { id: 'fit', label: { en: 'not injured', ru: 'не травмирован' } },
+  ],
+  /* v3.34 SIFT — story patterns over the chronicle (data, matched by StorySift in 05h-sift.js). A pattern = ordered steps; a step matches
+     one chronicle entry: t (type or list), bind { var: field } (first time: binds; later: the entry must belong to that kid / pair),
+     pair [varA, varB] (the entry's a / b = that pair, any order), eq { field: value }, in { field: [values] }, gte { field: n },
+     has { arrayField: var } (e.g. the kid is among $scorers), not { field: value } (skipped entirely, e.g. friendlies),
+     within N (days after the previous step), first (only the next such entry counts), run N (N such entries in a row).
+     who = the vars that name the kids of the story ([] = the team). */
+  sift: [
+    { id: 'benchToHero', label: { en: 'Bench → goal', ru: 'Скамейка → гол' }, who: ['k'], steps: [
+      { t: 'kid.bench', bind: { k: 'kid' } },
+      { t: 'match.end', has: { scorers: 'k' }, within: 14 }] },
+    { id: 'comeback', label: { en: 'Injury → back → goal', ru: 'Травма → возвращение → гол' }, who: ['k'], steps: [
+      { t: 'kid.injury', bind: { k: 'kid' }, gte: { days: 14 } },
+      { t: 'kid.return', bind: { k: 'kid' }, first: true },
+      { t: 'match.end', has: { scorers: 'k' }, within: 21 }] },
+    { id: 'slumpBreak', label: { en: '3 losses in a row → a win', ru: '3 поражения подряд → победа' }, who: [], steps: [
+      { t: 'match.end', not: { friendly: true }, eq: { res: 'L' }, run: 3 },
+      { t: 'match.end', not: { friendly: true }, eq: { res: 'W' }, first: true }] },
+    { id: 'enemiesToFriends', label: { en: 'Clash → mates', ru: 'Стычка → приятели' }, who: ['a', 'b'], steps: [
+      { t: ['pair.clash', 'pair.fight'], bind: { a: 'a', b: 'b' } },
+      { t: 'pair.band', pair: ['a', 'b'], in: { band: ['mates', 'best'] }, within: 45 }] },
+    { id: 'newKidScores', label: { en: 'Newcomer → goal', ru: 'Новичок → гол' }, who: ['k'], steps: [
+      { t: 'kid.join', bind: { k: 'kid' }, not: { back: true } },
+      { t: 'match.end', has: { scorers: 'k' }, within: 30 }] },
+    { id: 'captainFirstWin', label: { en: 'New captain → win next match', ru: 'Новый капитан → победа в следующем матче' }, who: ['k'], steps: [
+      { t: 'captain.change', bind: { k: 'kid' } },
+      { t: 'match.end', eq: { res: 'W' }, first: true }] },
   ],
   npcs: [
     { id: 'bailey', name: { en: 'Mr Bailey', ru: 'мистер Бейли' } },

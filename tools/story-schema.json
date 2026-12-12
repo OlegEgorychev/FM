@@ -277,6 +277,33 @@
       ]
     },
     {
+      "id": "story.found",
+      "group": "story",
+      "label": {
+        "en": "A story was found in the chronicle",
+        "ru": "В хронике найдена история"
+      },
+      "params": [
+        {
+          "id": "story",
+          "type": "enum",
+          "options": [
+            "benchToHero",
+            "comeback",
+            "slumpBreak",
+            "enemiesToFriends",
+            "newKidScores",
+            "captainFirstWin"
+          ]
+        }
+      ],
+      "ctx": [
+        "$story",
+        "$kid",
+        "$b"
+      ]
+    },
+    {
       "id": "rule.scheduled",
       "group": "story",
       "label": {
@@ -665,6 +692,56 @@
       "label": {
         "en": "Injuries this season",
         "ru": "Травм за сезон"
+      }
+    },
+    {
+      "id": "kid.story.benchToHero",
+      "group": "kid",
+      "scope": "kid",
+      "type": "bool",
+      "label": {
+        "en": "Story: from the bench to a goal",
+        "ru": "История: со скамейки — в голы"
+      }
+    },
+    {
+      "id": "kid.story.comeback",
+      "group": "kid",
+      "scope": "kid",
+      "type": "bool",
+      "label": {
+        "en": "Story: back from injury and scored",
+        "ru": "История: вернулся после травмы и забил"
+      }
+    },
+    {
+      "id": "kid.story.enemiesToFriends",
+      "group": "kid",
+      "scope": "kid",
+      "type": "bool",
+      "label": {
+        "en": "Story: enemies became friends",
+        "ru": "История: из врагов в друзья"
+      }
+    },
+    {
+      "id": "kid.story.newKidScores",
+      "group": "kid",
+      "scope": "kid",
+      "type": "bool",
+      "label": {
+        "en": "Story: the new kid scored",
+        "ru": "История: новичок забил"
+      }
+    },
+    {
+      "id": "kid.story.captainFirstWin",
+      "group": "kid",
+      "scope": "kid",
+      "type": "bool",
+      "label": {
+        "en": "Story: the captain's first win",
+        "ru": "История: первая победа капитана"
       }
     },
     {
@@ -1143,6 +1220,188 @@
         "en": "Mrs Duffy",
         "ru": "миссис Даффи"
       }
+    }
+  ],
+  "sift": [
+    {
+      "id": "benchToHero",
+      "label": {
+        "en": "Bench → goal",
+        "ru": "Скамейка → гол"
+      },
+      "who": [
+        "k"
+      ],
+      "steps": [
+        {
+          "t": "kid.bench",
+          "bind": {
+            "k": "kid"
+          }
+        },
+        {
+          "t": "match.end",
+          "has": {
+            "scorers": "k"
+          },
+          "within": 14
+        }
+      ]
+    },
+    {
+      "id": "comeback",
+      "label": {
+        "en": "Injury → back → goal",
+        "ru": "Травма → возвращение → гол"
+      },
+      "who": [
+        "k"
+      ],
+      "steps": [
+        {
+          "t": "kid.injury",
+          "bind": {
+            "k": "kid"
+          },
+          "gte": {
+            "days": 14
+          }
+        },
+        {
+          "t": "kid.return",
+          "bind": {
+            "k": "kid"
+          },
+          "first": true
+        },
+        {
+          "t": "match.end",
+          "has": {
+            "scorers": "k"
+          },
+          "within": 21
+        }
+      ]
+    },
+    {
+      "id": "slumpBreak",
+      "label": {
+        "en": "3 losses in a row → a win",
+        "ru": "3 поражения подряд → победа"
+      },
+      "who": [],
+      "steps": [
+        {
+          "t": "match.end",
+          "not": {
+            "friendly": true
+          },
+          "eq": {
+            "res": "L"
+          },
+          "run": 3
+        },
+        {
+          "t": "match.end",
+          "not": {
+            "friendly": true
+          },
+          "eq": {
+            "res": "W"
+          },
+          "first": true
+        }
+      ]
+    },
+    {
+      "id": "enemiesToFriends",
+      "label": {
+        "en": "Clash → mates",
+        "ru": "Стычка → приятели"
+      },
+      "who": [
+        "a",
+        "b"
+      ],
+      "steps": [
+        {
+          "t": [
+            "pair.clash",
+            "pair.fight"
+          ],
+          "bind": {
+            "a": "a",
+            "b": "b"
+          }
+        },
+        {
+          "t": "pair.band",
+          "pair": [
+            "a",
+            "b"
+          ],
+          "in": {
+            "band": [
+              "mates",
+              "best"
+            ]
+          },
+          "within": 45
+        }
+      ]
+    },
+    {
+      "id": "newKidScores",
+      "label": {
+        "en": "Newcomer → goal",
+        "ru": "Новичок → гол"
+      },
+      "who": [
+        "k"
+      ],
+      "steps": [
+        {
+          "t": "kid.join",
+          "bind": {
+            "k": "kid"
+          },
+          "not": {
+            "back": true
+          }
+        },
+        {
+          "t": "match.end",
+          "has": {
+            "scorers": "k"
+          },
+          "within": 30
+        }
+      ]
+    },
+    {
+      "id": "captainFirstWin",
+      "label": {
+        "en": "New captain → win next match",
+        "ru": "Новый капитан → победа в следующем матче"
+      },
+      "who": [
+        "k"
+      ],
+      "steps": [
+        {
+          "t": "captain.change",
+          "bind": {
+            "k": "kid"
+          }
+        },
+        {
+          "t": "match.end",
+          "eq": {
+            "res": "W"
+          },
+          "first": true
+        }
+      ]
     }
   ],
   "assets": [

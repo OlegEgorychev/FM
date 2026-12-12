@@ -4949,7 +4949,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         out.rt = STORY_RT.MAX_SCENES_DAY === 1 && STORY_RT.MAX_NOTES_DAY === 2 && STORY_RT.QUEUE_DAYS === 3 && STORY_RT.BENCH_STREAK === 3
           && STORY_RT.CHRON_MAX === 1500 && STORY_RT.SAVE_SLOT === 'story-before-end';
         const trig = ['time.date', 'time.window', 'time.week', 'time.month', 'match.end', 'kid.injury', 'kid.return', 'kid.bench', 'kid.leave', 'kid.join',
-          'pair.clash', 'pair.fight', 'pair.band', 'captain.change', 'rep.change', 'money.kassa', 'event.choice', 'rule.done', 'rule.scheduled'];   // v3.33: + event.choice
+          'pair.clash', 'pair.fight', 'pair.band', 'captain.change', 'rep.change', 'money.kassa', 'event.choice', 'rule.done', 'story.found', 'rule.scheduled'];   // v3.33: + event.choice; v3.34: + story.found
         out.triggers = JSON.stringify(S.triggers.map(t => t.id)) === JSON.stringify(trig) && S.triggers.every(t => t.label.en && t.label.ru && Array.isArray(t.ctx) && Array.isArray(t.params));
         out.factLabels = S.facts.every(f => f.label.en && f.label.ru && S.ops[f.type] && (f.type !== 'enum' || f.options.length) && (f.type !== 'number' || f.min < f.max));
         out.uniq = new Set(S.facts.map(f => f.id)).size === S.facts.length;
@@ -5623,7 +5623,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         const { buildJson, OUT } = require(path.join(__dirname, '..', 'tools', 'schema.js'));
         const fresh = buildJson(), disk = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
         const o = JSON.parse(fresh);
-        up = fresh === disk && fresh === buildJson() && JSON.stringify(Object.keys(o)) === JSON.stringify(['version', 'triggers', 'facts', 'families', 'ops', 'effects', 'selectors', 'slotFilters', 'npcs', 'assets'])
+        up = fresh === disk && fresh === buildJson() && JSON.stringify(Object.keys(o)) === JSON.stringify(['version', 'triggers', 'facts', 'families', 'ops', 'effects', 'selectors', 'slotFilters', 'npcs', 'sift', 'assets'])
           && o.assets.length > 0 && o.assets.every(a => /^assets\/.+\.webp$/.test(a) && fs.existsSync(path.join(__dirname, '..', a)));
         info = up ? '' : fresh !== disk ? 'out of date — run `node tools/schema.js`' : 'bad shape';
       } catch (e) { info = e.message; }
@@ -5773,6 +5773,47 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       const { cw, cs, ...flags } = wx;
       check('v3.34 weather by season: autumn days identical to v3.33 (same seed and weights, no snow / sun); winter has snow, no sun; summer mostly sun, no snow / frost; 12 monthly rows; wx.snow / wx.sun EN + RU + icons',
         Object.values(flags).every(Boolean), JSON.stringify(wx));
+    }
+    {   // v3.34 part 4: SIFT — the six patterns on a synthetic chronicle (positives + window / friendly / 'back' / next-match negatives), the runtime
+      const sf = await page.evaluate(() => {
+        const s = YAM.ui.state, st = s.story, out = {};
+        const bak = JSON.stringify({ chron: s.chronicle, story: s.story, diary: s.diary, away: s.away || null });
+        const [k1, k2, k3, k4] = s.squad.map(p => p.id);
+        const M = (d, res, scorers = [], fr = false) => ({ d, t: 'match.end', res, scorers, friendly: fr, gf: 1, ga: 0 });
+        const ch = [
+          { d: '2026-09-01', t: 'kid.bench', kid: k1, streak: 3 }, { d: '2026-09-01', t: 'kid.bench', kid: k2, streak: 3 },
+          { d: '2026-09-01', t: 'kid.join', kid: k4, back: true }, { d: '2026-09-02', t: 'kid.injury', kid: k3, days: 20 },
+          { d: '2026-09-03', t: 'pair.clash', a: k1, b: k4, cause: 'position' },
+          M('2026-09-10', 'W', [k1, k4]), { d: '2026-09-15', t: 'kid.join', kid: k2 }, M('2026-09-20', 'D', [k2]),
+          { d: '2026-09-25', t: 'kid.return', kid: k3, daysOut: 23 }, { d: '2026-10-01', t: 'pair.band', a: k4, b: k1, band: 'mates' },
+          M('2026-10-05', 'L', [k3]), { d: '2026-10-06', t: 'captain.change', kid: k3, prev: null }, M('2026-10-12', 'L'), M('2026-10-19', 'L'),
+          M('2026-10-22', 'W', [], true), M('2026-10-26', 'L'), { d: '2026-10-27', t: 'captain.change', kid: k1, prev: k3 }, M('2026-11-02', 'W')];
+        const keys = STORY_SCHEMA.sift.flatMap(p => StorySift.match(ch, p).map(m => m.key)).sort();
+        const want = ['benchToHero:' + k1, 'captainFirstWin:' + k1, 'comeback:' + k3, 'enemiesToFriends:' + [k1, k4].sort().join(','), 'newKidScores:' + k2, 'slumpBreak:2026-11-02'].sort();
+        out.patterns = JSON.stringify(keys) === JSON.stringify(want);
+        out.explain = StorySift.explain(ch.slice(0, 3), STORY_SCHEMA.sift).find(x => x.id === 'benchToHero').best === 1;
+        out.schema = JSON.stringify(STORY_SCHEMA.triggers.find(t => t.id === 'story.found').params[0].options) === JSON.stringify(STORY_SCHEMA.sift.map(p => p.id))
+          && STORY_SCHEMA.sift.filter(p => p.who.length).every(p => STORY_SCHEMA.facts.some(f => f.id === 'kid.story.' + p.id));
+        out.i18n = STORY_SCHEMA.sift.every(p => [1, 2].every(v => ['en', 'ru'].every(l => { const t = I18N[l][`sf.${p.id}.${v}`];
+          return t && (p.who.length < 1 || t.includes('{k}')) && (p.who.length < 2 || t.includes('{b}')); })));
+        out.validator = StoryValidate([{ id: 'x_sf', trigger: { type: 'story.found', story: 'nope' }, insert: { kind: 'note', channel: 'diary', text: 'sr.x' } }], { en: { 'sr.x': 'a' }, ru: { 'sr.x': 'b' } })
+          .errors.some(e => /unknown story/.test(e.msg));
+        // runtime
+        s.chronicle = ch; st.found = []; st.siftNote = null;
+        const d0 = s.diary.length, n1 = s.siftScan().length, d1 = s.diary.length, n2 = s.siftScan().length;
+        out.run = n1 === 6 && d1 === Math.min(80, d0 + 1) && /^sf\.\w+\.[12]$/.test(s.diary[s.diary.length - 1].key) && n2 === 0 && s.diary.length === d1
+          && st.found.every(f => f.s === s.season) && st.found.filter(f => f.noted).length === 1 && st.siftNote === s.calendar.date
+          && s.chronicle.filter(e => e.t === 'story.found').length === 6;
+        out.facts = s.fact('kid.story.benchToHero', k1) === true && s.fact('kid.story.benchToHero', k2) === false && s.fact('kid.story.newKidScores', k2) === true
+          && s.fact('kid.story.enemiesToFriends', k4) === true;
+        out.migrate = (v => Array.isArray(v.found) && v.siftNote === null)(GameState.validStory({ fired: {} }));
+        const b = JSON.parse(bak); s.chronicle = b.chron; s.story = GameState.validStory(b.story); s.diary = b.diary; s.away = b.away;
+        out.keys = keys;
+        return out;
+      });
+      const { keys, ...flags } = sf;
+      check('v3.34 SIFT: 6 patterns found on a synthetic chronicle, no false finds (window 14 d, friendly skipped, returning kid, next match lost); trigger story.found + kid.story.* facts; sf.* EN + RU with {k} / {b}; validator; siftScan: 6 finds, 1 diary line, no repeats, story.found signals; old saves migrate',
+        Object.values(flags).every(Boolean), JSON.stringify(sf));
     }
   } catch (e) {
     check('no exception during run', false, e.message.split('\n').slice(0, 3).join(' / '));

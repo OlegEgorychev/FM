@@ -224,6 +224,8 @@ class DebugConsole {
         <span>${esc(L.t('dbg.st.gotoD'))}</span></div>
       <div class="dbg-scroll"><table class="dbg-pairs" id="dbg-st-rules"><thead><tr><th>id</th><th>name</th><th>trigger</th><th>insert</th><th>fired</th><th>n</th><th>dates</th><th>queue</th></tr></thead><tbody>${rows}</tbody></table></div>
       ${why}
+      <p class="dbg-st-kv" id="dbg-st-sift"><b>SIFT</b> ${esc((st.found || []).filter(f => f.s === s.season).map(f => `${f.id}${f.noted ? '✎' : ''} ${f.who.map(id => s.player(id) ? squadName(s.player(id), s.squad) : id).join('+') || 'team'} ${f.d}`).join(' · ') || '—')}
+        <button class="btn" type="button" data-cheat="st:sift">SIFT now</button></p>
       <p class="dbg-st-kv" id="dbg-st-kv"><b>flags</b> ${kv(st.flags)}<br><b>counters</b> ${kv(st.counts)}<br><b>queue</b> ${esc(q)}<br><b>scheduled</b> ${esc(sc)}</p></div>`;
   }
   /** v3.32: Go to date — Quick Sim fast-forward (the `reference` script answers windows); stops at the date, a story cutscene, the end or the season end. */
@@ -311,6 +313,7 @@ class DebugConsole {
       const R = StoryRules, a = id.slice(3);
       if (a.startsWith('sel:')) { this.stRule = a.slice(4); this.render(); return; }
       if (a === 'reset') { const st = R.st(s); st.fired = {}; st.queue = []; st.today = null; this.msg = L.t('dbg.st.resetDone'); }
+      else if (a === 'sift') { const n = s.siftScan().length; s.save(); this.msg = `SIFT: +${n}`; }   // v3.34
       else if (a === 'export') { this.exportChronicle(); this.msg = L.t('dbg.st.exported', { n: s.chronicle.length }); this.render(); return; }
       else if (a === 'goto') {
         if (eng || ui.events.active || ui.cal.running || s.phase !== 'calendar') { this.msg = L.t('dbg.busy'); this.render(); return; }

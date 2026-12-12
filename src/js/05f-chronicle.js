@@ -15,14 +15,16 @@
    ========================================================= */
 GameState.onSignal = null;   // (state, type, ctx) — the rules runtime plugs in here
 GameState.TIME_SIGNALS = ['time.date', 'time.window', 'time.week', 'time.month'];
-GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {}, hurt: {}, day: null, monthPending: null, today: null });
+GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {}, hurt: {}, day: null, monthPending: null, today: null, found: [], siftNote: null });
 /** Lazy migration: anything missing or broken → empty. */
 GameState.validStory = s => {
   const o = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, a = v => Array.isArray(v) ? v : [];
   if (!s || typeof s !== 'object') return GameState.freshStory();
   return { fired: o(s.fired), flags: o(s.flags), counts: o(s.counts), queue: a(s.queue), sched: a(s.sched), said: o(s.said),
     hurt: o(s.hurt), day: typeof s.day === 'string' ? s.day : null, monthPending: typeof s.monthPending === 'string' ? s.monthPending : null,
-    today: s.today && typeof s.today.d === 'string' ? { d: s.today.d, scenes: +s.today.scenes || 0, notes: +s.today.notes || 0 } : null };
+    today: s.today && typeof s.today.d === 'string' ? { d: s.today.d, scenes: +s.today.scenes || 0, notes: +s.today.notes || 0 } : null,
+    found: a(s.found).filter(f => f && typeof f.id === 'string' && typeof f.key === 'string' && Array.isArray(f.who)),   // v3.34 SIFT
+    siftNote: typeof s.siftNote === 'string' ? s.siftNote : null };
 };
 GameState.validChron = c => Array.isArray(c) ? c.filter(e => e && typeof e === 'object' && typeof e.t === 'string' && typeof e.d === 'string') : [];
 /** The fact getters by id (scope 'game'). Every STORY_SCHEMA.facts game id must have one (smoke check). */
@@ -96,6 +98,7 @@ const ChronicleMixin = {
       }
       const e = type.startsWith('time.') ? null : this.chron(type, data);
       GameState.onSignal?.(this, type, data);
+      if (type === 'match.end' && !data.friendly && this.leagueForm().leagueDone) this.siftScan?.();   // v3.34: the season's last look
       return e;
     } catch (err) { console.warn('story signal', type, err); return null; }
   },
@@ -108,7 +111,7 @@ const ChronicleMixin = {
     for (; d && d <= date; d = isoAdd(d, 1)) {
       st.day = d;
       this.signal('time.date', { date: d });
-      if (weekKey(d) === 'mon') this.signal('time.week', { week: weekStartOf(d) });
+      if (weekKey(d) === 'mon') { this.signal('time.week', { week: weekStartOf(d) }); this.siftScan?.(); }   // v3.34 SIFT
       if (d.slice(8) === '01') {
         if (d === date && this.squad.length && this.fees?.month !== this.monthOf(d) && !this.moneyOff(d)) st.monthPending = d;   // after KASSA (confirmKassa fires it)
         else this.signal('time.month', { month: Number(d.slice(5, 7)) });

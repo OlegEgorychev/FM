@@ -34,6 +34,7 @@ const StoryValidate = (rules, text, { schema = STORY_SCHEMA, assets = null } = {
     if (t.type === 'time.date' && !isDate(t.date)) err(id, 'time.date needs a date (MM-DD or YYYY-MM-DD)');
     if (t.type === 'time.window' && (!isDate(t.from) || !isDate(t.to) || t.from.length !== t.to.length)) err(id, 'time.window needs from / to in the same format');
     if (t.type === 'rep.change' && t.scale && !['board', 'parents', 'squad'].includes(t.scale)) err(id, `unknown scale "${t.scale}"`);
+    if (t.type === 'story.found' && t.story && !(schema.sift || []).some(p => p.id === t.story)) err(id, `unknown story "${t.story}"`);   // v3.34
     const ctxVars = new Set(trig.ctx.filter(c => c.startsWith('$')).map(c => c.slice(1)));
     // v3.33: the cast — slots become context vars ($friend) and substitutions ({friend})
     const slots = r.insert?.cast || {}, slotNames = Object.keys(slots), seen = [];

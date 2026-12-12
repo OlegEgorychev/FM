@@ -6257,6 +6257,19 @@ Object.assign(I18N.en, {
   'camp.cutd.person': 'Told {k} to his face: he needn\'t come any more.', 'camp.cutd.phone': 'Phoned {k}\'s home: he needn\'t come any more.', 'camp.cutd.twin': '{k} left the camp with his brother.',
   'camp.news': '{a} was quiet all day: {b} won\'t be coming any more.',
   'camp.back': '{k} is back in the camp.',
+  // v3.34 SIFT: stories the coach notices in his own season (one line a week at most)
+  'sf.benchToHero.1': '{k} sat out three games, came on and scored. Noted.',
+  'sf.benchToHero.2': 'Goal from {k}. A fortnight ago he was warming the bench.',
+  'sf.comeback.1': '{k} is barely back from the injury and already on the scoresheet.',
+  'sf.comeback.2': 'Weeks out injured, and {k} scores like he never left.',
+  'sf.slumpBreak.1': 'Three defeats, and finally a win. The changing room was loud today.',
+  'sf.slumpBreak.2': 'We won. After that run I\'d almost forgotten what that\'s like.',
+  'sf.enemiesToFriends.1': 'A few weeks ago {k} and {b} were at each other\'s throats. Today they walked home together.',
+  'sf.enemiesToFriends.2': 'Not long ago {k} and {b} weren\'t speaking. Now you can\'t split them up.',
+  'sf.newKidScores.1': '{k} has been here five minutes and he\'s already scored.',
+  'sf.newKidScores.2': 'First goal in our colours for {k}. The new boy\'s settling in.',
+  'sf.captainFirstWin.1': 'First match with {k} as captain, first win.',
+  'sf.captainFirstWin.2': '{k} led them out and we won. The armband suits him.',
   'camp.g.btn': '[ SEASON REGISTRATION ] · {n} in camp', 'camp.g.btnTip': 'Register {a}–{b} kids for the season (final)',
   'camp.g.title': 'Season registration', 'camp.g.confirm': 'This is final. The others will leave.', 'camp.g.yes': '[ SUBMIT ]',
   'camp.g.n': 'Gm', 'camp.g.avg': 'Avg', 'camp.g.nTip': 'Internal matches played', 'camp.g.avgTip': 'Average rating in the camp', 'camp.g.clTip': 'Pencil clues',
@@ -6330,6 +6343,18 @@ Object.assign(I18N.ru, {
   'camp.cutd.person': '{k}: сказал лично, что больше можно не приходить.', 'camp.cutd.phone': '{k}: позвонил домой — больше можно не приходить.', 'camp.cutd.twin': 'Ушёл из лагеря вместе с братом: {k}.',
   'camp.news': '{a} весь день молчал: {b} больше не придёт.',
   'camp.back': 'Вернулся в лагерь: {k}.',
+  'sf.benchToHero.1': '{k} три тура просидел на скамейке — и забил. Запомню.',
+  'sf.benchToHero.2': 'Забил {k}. А ведь две недели назад грел лавку.',
+  'sf.comeback.1': '{k} только вернулся после травмы, а уже забил.',
+  'sf.comeback.2': 'Столько недель лечился, а {k} забил, будто и не пропадал.',
+  'sf.slumpBreak.1': 'Три поражения подряд, и наконец победа. В раздевалке сегодня шумно.',
+  'sf.slumpBreak.2': 'Выиграли. После той серии я уже и забыл, как это бывает.',
+  'sf.enemiesToFriends.1': 'Пару недель назад {k} и {b} чуть не подрались. Сегодня ушли домой вместе.',
+  'sf.enemiesToFriends.2': 'Недавно {k} и {b} не разговаривали. Теперь водой не разольёшь.',
+  'sf.newKidScores.1': '{k} у нас без году неделя, а уже забил.',
+  'sf.newKidScores.2': '{k} забил первый гол за нас. Новенький обживается.',
+  'sf.captainFirstWin.1': 'Первый матч, где капитан — {k}, и первая победа.',
+  'sf.captainFirstWin.2': '{k} вывел команду с повязкой, и мы выиграли. Повязка ему идёт.',
   'camp.g.btn': '[ ЗАЯВКА НА СЕЗОН ] · в лагере {n}', 'camp.g.btnTip': 'Заявить {a}–{b} детей на сезон (окончательно)',
   'camp.g.title': 'Заявка на сезон', 'camp.g.confirm': 'Это окончательно. Остальные уйдут.', 'camp.g.yes': '[ ПОДАТЬ ]',
   'camp.g.n': 'Игр', 'camp.g.avg': 'Ср.', 'camp.g.nTip': 'Сыграно внутренних матчей', 'camp.g.avgTip': 'Средняя оценка в лагере', 'camp.g.clTip': 'Зацепки карандаша',
@@ -10607,6 +10632,9 @@ const STORY_SCHEMA = {
     { id: 'event.choice', group: 'story', label: { en: 'The coach answered an event', ru: 'Тренер ответил на событие' },
       params: [{ id: 'event', type: 'string' }], ctx: ['$event', '$choice', '$kid'] },   // v3.33: any event (old ones and sr:<rule> dialogues)
     { id: 'rule.done', group: 'story', label: { en: 'Another rule played', ru: 'Сыграло другое правило' }, params: [{ id: 'rule', type: 'rule' }], ctx: ['$rule', '$choice'] },
+    { id: 'story.found', group: 'story', label: { en: 'A story was found in the chronicle', ru: 'В хронике найдена история' },
+      params: [{ id: 'story', type: 'enum', options: ['benchToHero', 'comeback', 'slumpBreak', 'enemiesToFriends', 'newKidScores', 'captainFirstWin'] }],
+      ctx: ['$story', '$kid', '$b'] },   // v3.34 SIFT (Monday + after the last league match)
     { id: 'rule.scheduled', group: 'story', label: { en: 'Scheduled run (effect "in N days")', ru: 'Отложенный запуск (эффект «через N дней»)' }, params: [], ctx: ['(source rule context)'] },
   ],
   facts: [
@@ -10646,6 +10674,12 @@ const STORY_SCHEMA = {
     { id: 'kid.wealth', group: 'kid', scope: 'kid', type: 'enum', options: ['rich', 'middle', 'poor'], label: { en: 'Family wealth (band)', ru: 'Достаток семьи (полоса)' } },
     { id: 'kid.isCaptain', group: 'kid', scope: 'kid', type: 'bool', label: { en: 'Captain', ru: 'Капитан' } },
     { id: 'kid.injuriesSeason', group: 'kid', scope: 'kid', type: 'number', min: 0, max: 20, label: { en: 'Injuries this season', ru: 'Травм за сезон' } },   // v3.33
+    // v3.34 SIFT: this season's stories the kid is in (one fact per kid pattern of STORY_SCHEMA.sift)
+    { id: 'kid.story.benchToHero', group: 'kid', scope: 'kid', type: 'bool', label: { en: 'Story: from the bench to a goal', ru: 'История: со скамейки — в голы' } },
+    { id: 'kid.story.comeback', group: 'kid', scope: 'kid', type: 'bool', label: { en: 'Story: back from injury and scored', ru: 'История: вернулся после травмы и забил' } },
+    { id: 'kid.story.enemiesToFriends', group: 'kid', scope: 'kid', type: 'bool', label: { en: 'Story: enemies became friends', ru: 'История: из врагов в друзья' } },
+    { id: 'kid.story.newKidScores', group: 'kid', scope: 'kid', type: 'bool', label: { en: 'Story: the new kid scored', ru: 'История: новичок забил' } },
+    { id: 'kid.story.captainFirstWin', group: 'kid', scope: 'kid', type: 'bool', label: { en: "Story: the captain's first win", ru: 'История: первая победа капитана' } },
     // a pair (via $a / $b)
     { id: 'pair.band', group: 'pair', scope: 'pair', type: 'enum', options: ['best', 'mates', 'neutral', 'cold', 'war'], label: { en: 'Bond band', ru: 'Полоса связи' } },
     { id: 'pair.cause', group: 'pair', scope: 'pair', type: 'enum', options: ['none', 'position', 'grudge', 'blame', 'envy', 'temper', 'unfair'], label: { en: 'Cause of the conflict', ru: 'Причина конфликта' } },
@@ -10697,6 +10731,33 @@ const STORY_SCHEMA = {
   slotFilters: [
     { id: 'present', label: { en: 'here today', ru: 'сегодня на месте' } },
     { id: 'fit', label: { en: 'not injured', ru: 'не травмирован' } },
+  ],
+  /* v3.34 SIFT — story patterns over the chronicle (data, matched by StorySift in 05h-sift.js). A pattern = ordered steps; a step matches
+     one chronicle entry: t (type or list), bind { var: field } (first time: binds; later: the entry must belong to that kid / pair),
+     pair [varA, varB] (the entry's a / b = that pair, any order), eq { field: value }, in { field: [values] }, gte { field: n },
+     has { arrayField: var } (e.g. the kid is among $scorers), not { field: value } (skipped entirely, e.g. friendlies),
+     within N (days after the previous step), first (only the next such entry counts), run N (N such entries in a row).
+     who = the vars that name the kids of the story ([] = the team). */
+  sift: [
+    { id: 'benchToHero', label: { en: 'Bench → goal', ru: 'Скамейка → гол' }, who: ['k'], steps: [
+      { t: 'kid.bench', bind: { k: 'kid' } },
+      { t: 'match.end', has: { scorers: 'k' }, within: 14 }] },
+    { id: 'comeback', label: { en: 'Injury → back → goal', ru: 'Травма → возвращение → гол' }, who: ['k'], steps: [
+      { t: 'kid.injury', bind: { k: 'kid' }, gte: { days: 14 } },
+      { t: 'kid.return', bind: { k: 'kid' }, first: true },
+      { t: 'match.end', has: { scorers: 'k' }, within: 21 }] },
+    { id: 'slumpBreak', label: { en: '3 losses in a row → a win', ru: '3 поражения подряд → победа' }, who: [], steps: [
+      { t: 'match.end', not: { friendly: true }, eq: { res: 'L' }, run: 3 },
+      { t: 'match.end', not: { friendly: true }, eq: { res: 'W' }, first: true }] },
+    { id: 'enemiesToFriends', label: { en: 'Clash → mates', ru: 'Стычка → приятели' }, who: ['a', 'b'], steps: [
+      { t: ['pair.clash', 'pair.fight'], bind: { a: 'a', b: 'b' } },
+      { t: 'pair.band', pair: ['a', 'b'], in: { band: ['mates', 'best'] }, within: 45 }] },
+    { id: 'newKidScores', label: { en: 'Newcomer → goal', ru: 'Новичок → гол' }, who: ['k'], steps: [
+      { t: 'kid.join', bind: { k: 'kid' }, not: { back: true } },
+      { t: 'match.end', has: { scorers: 'k' }, within: 30 }] },
+    { id: 'captainFirstWin', label: { en: 'New captain → win next match', ru: 'Новый капитан → победа в следующем матче' }, who: ['k'], steps: [
+      { t: 'captain.change', bind: { k: 'kid' } },
+      { t: 'match.end', eq: { res: 'W' }, first: true }] },
   ],
   npcs: [
     { id: 'bailey', name: { en: 'Mr Bailey', ru: 'мистер Бейли' } },
@@ -11536,14 +11597,16 @@ const STORY_TEXT = STORY_DATA.text;
    ========================================================= */
 GameState.onSignal = null;   // (state, type, ctx) — the rules runtime plugs in here
 GameState.TIME_SIGNALS = ['time.date', 'time.window', 'time.week', 'time.month'];
-GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {}, hurt: {}, day: null, monthPending: null, today: null });
+GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {}, hurt: {}, day: null, monthPending: null, today: null, found: [], siftNote: null });
 /** Lazy migration: anything missing or broken → empty. */
 GameState.validStory = s => {
   const o = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, a = v => Array.isArray(v) ? v : [];
   if (!s || typeof s !== 'object') return GameState.freshStory();
   return { fired: o(s.fired), flags: o(s.flags), counts: o(s.counts), queue: a(s.queue), sched: a(s.sched), said: o(s.said),
     hurt: o(s.hurt), day: typeof s.day === 'string' ? s.day : null, monthPending: typeof s.monthPending === 'string' ? s.monthPending : null,
-    today: s.today && typeof s.today.d === 'string' ? { d: s.today.d, scenes: +s.today.scenes || 0, notes: +s.today.notes || 0 } : null };
+    today: s.today && typeof s.today.d === 'string' ? { d: s.today.d, scenes: +s.today.scenes || 0, notes: +s.today.notes || 0 } : null,
+    found: a(s.found).filter(f => f && typeof f.id === 'string' && typeof f.key === 'string' && Array.isArray(f.who)),   // v3.34 SIFT
+    siftNote: typeof s.siftNote === 'string' ? s.siftNote : null };
 };
 GameState.validChron = c => Array.isArray(c) ? c.filter(e => e && typeof e === 'object' && typeof e.t === 'string' && typeof e.d === 'string') : [];
 /** The fact getters by id (scope 'game'). Every STORY_SCHEMA.facts game id must have one (smoke check). */
@@ -11617,6 +11680,7 @@ const ChronicleMixin = {
       }
       const e = type.startsWith('time.') ? null : this.chron(type, data);
       GameState.onSignal?.(this, type, data);
+      if (type === 'match.end' && !data.friendly && this.leagueForm().leagueDone) this.siftScan?.();   // v3.34: the season's last look
       return e;
     } catch (err) { console.warn('story signal', type, err); return null; }
   },
@@ -11629,7 +11693,7 @@ const ChronicleMixin = {
     for (; d && d <= date; d = isoAdd(d, 1)) {
       st.day = d;
       this.signal('time.date', { date: d });
-      if (weekKey(d) === 'mon') this.signal('time.week', { week: weekStartOf(d) });
+      if (weekKey(d) === 'mon') { this.signal('time.week', { week: weekStartOf(d) }); this.siftScan?.(); }   // v3.34 SIFT
       if (d.slice(8) === '01') {
         if (d === date && this.squad.length && this.fees?.month !== this.monthOf(d) && !this.moneyOff(d)) st.monthPending = d;   // after KASSA (confirmKassa fires it)
         else this.signal('time.month', { month: Number(d.slice(5, 7)) });
@@ -11743,6 +11807,7 @@ const StoryValidate = (rules, text, { schema = STORY_SCHEMA, assets = null } = {
     if (t.type === 'time.date' && !isDate(t.date)) err(id, 'time.date needs a date (MM-DD or YYYY-MM-DD)');
     if (t.type === 'time.window' && (!isDate(t.from) || !isDate(t.to) || t.from.length !== t.to.length)) err(id, 'time.window needs from / to in the same format');
     if (t.type === 'rep.change' && t.scale && !['board', 'parents', 'squad'].includes(t.scale)) err(id, `unknown scale "${t.scale}"`);
+    if (t.type === 'story.found' && t.story && !(schema.sift || []).some(p => p.id === t.story)) err(id, `unknown story "${t.story}"`);   // v3.34
     const ctxVars = new Set(trig.ctx.filter(c => c.startsWith('$')).map(c => c.slice(1)));
     // v3.33: the cast — slots become context vars ($friend) and substitutions ({friend})
     const slots = r.insert?.cast || {}, slotNames = Object.keys(slots), seen = [];
@@ -11928,6 +11993,122 @@ const StoryFormat = {
     try { return m ? JSON.parse(m[1]) : null; } catch (e) { return null; }
   },
 };
+/* =========================================================
+   v3.34 "Rehearsal" — SIFT: small stories found in the chronicle (spec claude/spec-v3.34-repeticiya.md §2 part 4).
+   StorySift is pure (chronicle + pattern in, matches out): the game, tools/story-editor.html (it loads this file) and Node share it.
+   The patterns are data: STORY_SCHEMA.sift (05d). The step language is described there.
+   Runtime (GameState mixin, below): siftScan() runs every Monday (time.week) and after the last league match.
+     A new find → state.story.found[] = { id, who, d, from, s: season, key }, signal 'story.found' ($story, $kid, $b),
+     fact kid.story.<id>; at most one diary line about finds per SIFT.NOTE_DAYS; one pattern per kid (or pair) per season.
+   ========================================================= */
+const SIFT = { NOTE_DAYS: 7, FOUND_MAX: 200 };
+
+const StorySift = {
+  /** Days from ISO date a to ISO date b (no dependency on 00-utils: the editor loads this file alone). */
+  days: (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5),
+  types: st => [].concat(st.t),
+  /** Is the entry in this step's stream: its type, not skipped by `not`, and of the already bound kid / pair? */
+  inStream(st, e, v) {
+    if (!StorySift.types(st).includes(e.t)) return false;
+    for (const [f, x] of Object.entries(st.not || {})) if (e[f] === x) return false;
+    for (const [k, f] of Object.entries(st.bind || {})) if (k in v && e[f] !== v[k]) return false;
+    if (st.pair) {
+      const a = v[st.pair[0]], b = v[st.pair[1]];
+      if (a !== undefined && b !== undefined && !(e.a === a && e.b === b || e.a === b && e.b === a)) return false;
+    }
+    return true;
+  },
+  /** The step's conditions on one entry; returns the new bindings or null. */
+  test(st, e, v) {
+    for (const [f, x] of Object.entries(st.eq || {})) if (e[f] !== x) return null;
+    for (const [f, xs] of Object.entries(st.in || {})) if (!xs.includes(e[f])) return null;
+    for (const [f, n] of Object.entries(st.gte || {})) if (!(Number(e[f]) >= n)) return null;
+    for (const [f, k] of Object.entries(st.has || {})) if (!(k in v) || !Array.isArray(e[f]) || !e[f].includes(v[k])) return null;
+    const nv = { ...v };
+    for (const [k, f] of Object.entries(st.bind || {})) { if (e[f] === undefined || e[f] === null) return null; nv[k] = e[f]; }
+    return nv;
+  },
+  /** All matches of one pattern in a chronicle: [{ id, who, d, from, key }], one per key (the earliest). depth → info.best. */
+  match(chron, pat, info = {}) {
+    const list = Array.isArray(chron) ? chron : [], steps = pat?.steps || [], out = [], keys = new Set();
+    info.best = 0;
+    const done = (v, from, d) => {
+      const who = (pat.who || []).map(k => v[k]).filter(x => x !== undefined);
+      const key = pat.id + ':' + (who.length ? [...who].sort().join(',') : d);
+      if (!keys.has(key)) { keys.add(key); out.push({ id: pat.id, who, d, from, key }); }
+    };
+    // dfs: step i, search after index `after`, previous date, bindings, the first entry's date
+    const dfs = (i, after, prevD, v, from) => {
+      info.best = Math.max(info.best, i);
+      if (i >= steps.length) { done(v, from, prevD); return; }
+      const st = steps[i], run = Math.max(1, st.run || 1), stream = [];
+      for (let j = after + 1; j < list.length; j++) if (StorySift.inStream(st, list[j], v)) stream.push(j);
+      const starts = st.first ? stream.slice(0, 1) : stream;
+      for (let n = 0; n < starts.length; n++) {
+        const p = stream.indexOf(starts[n]);
+        if (p + run > stream.length) break;
+        const e0 = list[stream[p]];
+        if (i && st.within != null && StorySift.days(prevD, e0.d) > st.within) break;   // dates only grow
+        let nv = v, ok = true;
+        for (let r = 0; r < run && ok; r++) { nv = StorySift.test(st, list[stream[p + r]], nv); ok = !!nv; }
+        if (!ok) continue;
+        const last = list[stream[p + run - 1]];
+        dfs(i + 1, stream[p + run - 1], last.d, nv, i ? from : e0.d);
+      }
+    };
+    dfs(0, -1, null, {}, null);
+    return out;
+  },
+  /** "Why not" for the editor: per pattern — how many finds, how far the best attempt got, the first step never reached. */
+  explain(chron, patterns) {
+    return (patterns || []).map(p => {
+      const info = {}, found = StorySift.match(chron, p, info), n = (p.steps || []).length;
+      return { id: p.id, found: found.length, matches: found, best: Math.min(info.best, n), steps: n,
+        stuck: found.length ? null : (p.steps[Math.min(info.best, n - 1)] || null) };
+    });
+  },
+};
+
+if (typeof GameState !== 'undefined') {
+  const SiftMixin = {
+    /** v3.34: find new stories in this season's chronicle. Returns the new finds. Never throws into gameplay; no RNG draws. */
+    siftScan() {
+      try {
+        const st = this.story || (this.story = GameState.freshStory()), date = this.calendar?.date || '';
+        if (!date || this.noSquad) return [];
+        st.found ||= [];
+        const season = this.season, have = new Set(st.found.filter(f => f.s === season).map(f => f.key));
+        const inSquad = new Set(this.squad.map(p => p.id)), fresh = [];
+        for (const pat of STORY_SCHEMA.sift || []) {
+          for (const m of StorySift.match(this.chronicle, pat)) {
+            if (have.has(m.key) || !m.who.every(id => inSquad.has(id))) continue;
+            have.add(m.key);
+            const f = { ...m, s: season };
+            st.found.push(f); fresh.push(f);
+          }
+        }
+        if (st.found.length > SIFT.FOUND_MAX) st.found.splice(0, st.found.length - SIFT.FOUND_MAX);
+        if (!fresh.length) return fresh;
+        // one diary line per NOTE_DAYS: the newest find (ties → schema order); the others are facts + signals only
+        if (!st.siftNote || StorySift.days(st.siftNote, date) >= SIFT.NOTE_DAYS) {
+          const pick = fresh.reduce((a, b) => b.d > a.d ? b : a);
+          const v = seeded('sf#' + pick.key + '#' + season)() < 0.5 ? 1 : 2;
+          const vars = {};
+          if (pick.who[0]) vars.k = { pid: pick.who[0] };
+          if (pick.who[1]) vars.b = { pid: pick.who[1] };
+          this.addDiary({ date, key: `sf.${pick.id}.${v}`, vars, cls: 'ev' });
+          pick.noted = true; st.siftNote = date;
+        }
+        for (const f of fresh) this.signal('story.found', { story: f.id, kid: f.who[0] || null, b: f.who[1] || null });
+        return fresh;
+      } catch (err) { console.warn('sift', err); return []; }
+    },
+    /** v3.34: is this kid in a story of this kind this season? (fact kid.story.<id>) */
+    inStory(kidId, id) { return (this.story?.found || []).some(f => f.id === id && f.s === this.season && f.who.includes(kidId)); },
+  };
+  for (const k of Object.keys(SiftMixin)) GameState.prototype[k] = SiftMixin[k];
+  for (const p of STORY_SCHEMA.sift || []) if (p.who.length) GameState.KID_FACT_GET['kid.story.' + p.id] = (s, k) => s.inStory(k.id, p.id);
+}
 /* =========================================================
    MATCH ENGINE
    Zones are relative to the team in possession:
@@ -15004,6 +15185,8 @@ class DebugConsole {
         <span>${esc(L.t('dbg.st.gotoD'))}</span></div>
       <div class="dbg-scroll"><table class="dbg-pairs" id="dbg-st-rules"><thead><tr><th>id</th><th>name</th><th>trigger</th><th>insert</th><th>fired</th><th>n</th><th>dates</th><th>queue</th></tr></thead><tbody>${rows}</tbody></table></div>
       ${why}
+      <p class="dbg-st-kv" id="dbg-st-sift"><b>SIFT</b> ${esc((st.found || []).filter(f => f.s === s.season).map(f => `${f.id}${f.noted ? '✎' : ''} ${f.who.map(id => s.player(id) ? squadName(s.player(id), s.squad) : id).join('+') || 'team'} ${f.d}`).join(' · ') || '—')}
+        <button class="btn" type="button" data-cheat="st:sift">SIFT now</button></p>
       <p class="dbg-st-kv" id="dbg-st-kv"><b>flags</b> ${kv(st.flags)}<br><b>counters</b> ${kv(st.counts)}<br><b>queue</b> ${esc(q)}<br><b>scheduled</b> ${esc(sc)}</p></div>`;
   }
   /** v3.32: Go to date — Quick Sim fast-forward (the `reference` script answers windows); stops at the date, a story cutscene, the end or the season end. */
@@ -15091,6 +15274,7 @@ class DebugConsole {
       const R = StoryRules, a = id.slice(3);
       if (a.startsWith('sel:')) { this.stRule = a.slice(4); this.render(); return; }
       if (a === 'reset') { const st = R.st(s); st.fired = {}; st.queue = []; st.today = null; this.msg = L.t('dbg.st.resetDone'); }
+      else if (a === 'sift') { const n = s.siftScan().length; s.save(); this.msg = `SIFT: +${n}`; }   // v3.34
       else if (a === 'export') { this.exportChronicle(); this.msg = L.t('dbg.st.exported', { n: s.chronicle.length }); this.render(); return; }
       else if (a === 'goto') {
         if (eng || ui.events.active || ui.cal.running || s.phase !== 'calendar') { this.msg = L.t('dbg.busy'); this.render(); return; }
@@ -18161,6 +18345,7 @@ const StoryRules = {
     }
     if (t.type === 'rep.change' && t.scale && t.scale !== ctx.scale) return { ok: false };
     if (t.type === 'event.choice' && t.event && t.event !== ctx.event) return { ok: false };   // v3.33
+    if (t.type === 'story.found' && t.story && t.story !== ctx.story) return { ok: false };   // v3.34
     if (t.type === 'rule.done' && (ctx.rule === r.id || (t.rule && t.rule !== ctx.rule))) return { ok: false };
     return { ok: t.type === type };
   },
