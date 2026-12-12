@@ -2,8 +2,21 @@
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.33.1';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.33.2';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.33.2', name: { en: 'Power On', ru: 'Включение' },
+    en: [
+      'New start-up screen: the game now boots like a 1998 PC — a BIOS check on a black screen, then a Win98-style splash with clouds and a moving stripe.',
+      'The BIOS shows who made the game, with a clickable LinkedIn link (it opens in a new tab and does not skip the boot).',
+      'The loading bar is now a classic bevelled Win98 bar with blue blocks.',
+      'A click or any key still skips the boot.',
+    ],
+    ru: [
+      'Новая заставка: игра теперь загружается как ПК 1998 года — проверка BIOS на чёрном экране, затем экран в стиле Win98 с облаками и бегущей полосой.',
+      'В строках BIOS указано, кто сделал игру, и есть кликабельная ссылка на LinkedIn (открывается в новой вкладке и не пропускает загрузку).',
+      'Полоса загрузки — классическая объёмная полоса Win98 с синими блоками.',
+      'Щелчок или любая клавиша по-прежнему пропускают заставку.',
+    ] },
   { v: '3.33.1', name: { en: 'Desktop', ru: 'Рабочий стол' },
     en: [
       'New taskbar button next to Start: "Show Desktop" minimizes every window, so you can look at the empty desktop. Press it again to bring the last window back.',

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Youth Academy Manager v3.33.1</title>
+<title>Youth Academy Manager v3.33.2</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=PT+Sans:ital,wght@0,400;0,700;1,400&family=PT+Mono&display=swap" rel="stylesheet">
 <style>
@@ -1309,74 +1309,75 @@ body.fx .crt-scan{ opacity: .9; }
 .talk-text:focus{ outline: none; }
 /* =========================================================
    v2.1 — BOOT SCREEN (#loading-overlay) + MATCH SUMMARY
-   Boot look follows the credits art: deep-space nebula, chrome/blood-red metal type, sparks, VHS glitches.
+   v3.33.2: the boot is now a PC start-up — scene A: BIOS POST (black screen, grey text, copyright + LinkedIn link),
+   scene B (.scene-b): Win98-style splash — sky with clouds, pixel logo, moving colour stripe, bevelled progress bar.
    ========================================================= */
-#loading-overlay{ position: fixed; inset: 0; z-index: var(--z-boot); overflow: hidden; cursor: progress; color: #d9dce3;
-  background: #07060b; font-family: var(--mono, monospace); transition: opacity .8s ease, filter .8s ease; }
-#loading-overlay.fade{ opacity: 0; filter: brightness(2.2) blur(2px); pointer-events: none; }
-.boot-nebula{ position: absolute; inset: -10%;
-  background: radial-gradient(ellipse 40% 30% at 30% 30%, rgba(160,30,70,.35), transparent 70%),
-              radial-gradient(ellipse 45% 35% at 70% 40%, rgba(70,40,150,.35), transparent 70%),
-              radial-gradient(ellipse 50% 40% at 50% 75%, rgba(40,20,70,.5), transparent 70%),
-              radial-gradient(1px 1px at 12% 20%, #fff, transparent), radial-gradient(1px 1px at 82% 14%, #fff, transparent),
-              radial-gradient(1px 1px at 64% 82%, #cfd, transparent), radial-gradient(1px 1px at 33% 67%, #fff, transparent),
-              #07060b;
-  animation: bootDrift 14s ease-in-out infinite alternate; }
-@keyframes bootDrift{ to{ transform: translate(-2%, 1%) scale(1.04); } }
+#loading-overlay{ position: fixed; inset: 0; z-index: var(--z-boot); overflow: hidden; cursor: progress; color: #c0c0c0;
+  background: #000; font-family: var(--mono, monospace); transition: opacity .8s ease; }
+#loading-overlay.fade{ opacity: 0; pointer-events: none; }
 
-/* scene A: credits art (fallback = CSS chrome text) */
-.boot-art{ position: absolute; inset: 0; background: url("assets/boot-credits.webp") center / cover no-repeat; opacity: 0;
-  transition: opacity 1s ease, transform 7s ease-out; transform: scale(1.06); }
-#loading-overlay.has-art .boot-art{ opacity: 1; transform: scale(1); }
-#loading-overlay.has-art .boot-credits{ display: none; }
-.boot-credits{ position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh;
-  transition: opacity .9s ease; text-align: center; }
-.bc-by{ font: bold clamp(18px, 4vw, 52px)/1 var(--mono, monospace); letter-spacing: .3em; color: #b9b2b4; text-shadow: 3px 3px 0 #120d10; }
-.bc-name{ font: 900 clamp(40px, 10vw, 150px)/.95 Impact, 'Arial Black', var(--ui, sans-serif); letter-spacing: .02em;
-  background: linear-gradient(#f5f7fb 0%, #9ea7b4 44%, #eef1f5 50%, #b5232a 53%, #4a0a0f 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
-  -webkit-text-stroke: 2px #2a2228; filter: drop-shadow(4px 5px 0 #0b0a0d) drop-shadow(0 0 24px rgba(255,90,40,.25)); }
-#loading-overlay.scene-b .boot-credits{ opacity: 0; }
-#loading-overlay.has-art.scene-b .boot-art{ opacity: .14; filter: blur(7px) saturate(1.3); transform: scale(1.12); transition: opacity 1s ease, filter 1s ease, transform 6s ease-out; }
-
-/* scene B: pixel game logo */
-.boot-title{ position: absolute; left: 50%; top: 44%; width: min(900px, 88vw); transform: translate(-50%, -50%) scale(.94);
-  display: flex; flex-direction: column; align-items: center; gap: 1.6vh; opacity: 0; transition: opacity .9s ease .2s, transform 1.4s ease .2s; }
-#loading-overlay.scene-b .boot-title{ opacity: 1; transform: translate(-50%, -50%) scale(1); }
-.boot-logo{ width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2.2vh; }
-.pixel-text{ display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 0 18px rgba(200,40,40,.28)); }
-.pixel-text.l2{ width: 62%; }
-.boot-ver{ font-size: clamp(11px, 1.4vw, 16px); letter-spacing: .35em; color: #8f8796; text-shadow: 0 0 6px rgba(160,40,60,.6); }
-.boot-sparks{ position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1s ease .4s; }
-#loading-overlay.scene-b .boot-sparks{ opacity: 1; }
-.boot-sparks i{ position: absolute; width: 2px; height: 2px; background: #ffb347; box-shadow: 0 0 6px 1px #ff6a1a; border-radius: 1px;
-  animation: spark linear infinite; }
-@keyframes spark{ 0%{ transform: translate(0, 0); opacity: 0; } 10%{ opacity: 1; } 100%{ transform: translate(var(--dx), var(--dy)); opacity: 0; } }
-
-/* progress bar (Win98 installer blocks, in chrome-red) */
-.boot-bottom{ position: absolute; left: 50%; bottom: 9vh; width: min(560px, 84vw); transform: translateX(-50%);
-  display: flex; flex-direction: column; gap: 8px; }
-.boot-bar{ height: 22px; padding: 3px; background: #0b0a0e; border: 2px solid; border-color: #2c2830 #8a8290 #8a8290 #2c2830; box-shadow: 0 0 0 1px #000; }
-.boot-fill{ display: block; height: 100%; width: 0;
-  background: repeating-linear-gradient(90deg, transparent 0 1px, #000 1px 3px, transparent 3px 13px),
-              linear-gradient(#f2f4f8 0%, #a7aeba 45%, #c12a2f 55%, #5a0c12 100%); }
-.boot-ascii{ margin: 0; font: 13px/1 var(--mono, monospace); color: #ffb347; text-align: center; letter-spacing: 1px; white-space: pre; text-shadow: 0 0 6px rgba(255,140,40,.5); }
-.boot-phase{ min-height: 1.2em; font-size: 13px; color: #c9cfd8; text-align: center; letter-spacing: .5px; }
-.boot-phase::after{ content: '_'; animation: bootBlink 1s steps(1) infinite; }
+/* ---- scene A: BIOS POST (v3.33.2: VGA text mode — grey #AAA on black, chunky mono, colon columns, Press ENTER) ---- */
+.boot-bios{ position: absolute; inset: 0; padding: 3.2vh 2.6vw; color: #aaa; -webkit-font-smoothing: none; font-smooth: never;
+  font: clamp(20px, 2.05vw, 36px)/1.12 VT323, "Perfect DOS VGA 437", Consolas, "Lucida Console", "Courier New", monospace; letter-spacing: .04em;
+  text-shadow: .045em 0 0 currentColor; }   /* faux-bold: VGA glyphs are 2 px wide */
+#loading-overlay.scene-b .boot-bios{ opacity: 0; pointer-events: none; }
+#loading-overlay:not(.scene-b) .boot-skip{ display: none; }   /* the BIOS footer already says how to go on */
+.boot-bios b{ color: #fff; font-weight: normal; }
+.bios-top{ display: flex; align-items: flex-start; gap: 1em; margin-bottom: 1.6em; }
+.bios-ico{ width: 2.1em; height: auto; flex: none; margin-top: .1em; image-rendering: pixelated; }
+.bios-link{ color: #aaa; text-decoration: underline; text-underline-offset: .12em; cursor: pointer; pointer-events: auto; }
+.bios-link:hover, .bios-link:focus-visible{ color: #000; background: #aaa; text-shadow: none; text-decoration: none; outline: none; }
+.bios-badge{ position: absolute; top: 2.6vh; right: 2.6vw; width: min(22vw, 320px); height: auto; text-shadow: none; }
+.bios-lines{ display: grid; grid-template-columns: max-content max-content; column-gap: 1.4em; align-content: start; max-width: 70vw; }
+.bios-lines .k, .bios-lines .v{ white-space: pre; min-height: 1.12em; }
+.bios-lines .v::before{ content: ': '; }
+.bios-lines .gap{ grid-column: 1 / -1; height: 1.12em; }
+.bios-lines .v.ok{ color: #fff; }
+.bios-lines > :last-child::after{ content: '_'; animation: bootBlink .5s steps(1) infinite; }
+.bios-foot{ position: absolute; left: 2.6vw; right: 2.6vw; bottom: 3.2vh; }
 @keyframes bootBlink{ 50%{ opacity: 0; } }
-.boot-skip{ position: absolute; right: 16px; bottom: 12px; font-size: 11px; color: #5d5866; letter-spacing: 1px; }
 
-/* CRT + VHS */
+/* ---- scene B: Win98-style splash ---- */
+.boot-splash{ position: absolute; inset: 0; opacity: 0; transition: opacity .5s ease; }
+#loading-overlay.scene-b .boot-splash{ opacity: 1; }
+.boot-sky{ position: absolute; inset: 0;
+  background: radial-gradient(ellipse 22% 9% at 18% 22%, rgba(255,255,255,.85), transparent 70%),
+              radial-gradient(ellipse 30% 11% at 30% 26%, rgba(255,255,255,.6), transparent 72%),
+              radial-gradient(ellipse 26% 10% at 78% 16%, rgba(255,255,255,.8), transparent 70%),
+              radial-gradient(ellipse 34% 12% at 66% 70%, rgba(255,255,255,.55), transparent 72%),
+              radial-gradient(ellipse 24% 9% at 14% 78%, rgba(255,255,255,.6), transparent 70%),
+              radial-gradient(ellipse 20% 8% at 88% 84%, rgba(255,255,255,.5), transparent 70%),
+              linear-gradient(#2a5aa8 0%, #4f86cf 45%, #9cc3ee 100%);
+  animation: bootClouds 18s ease-in-out infinite alternate; }
+@keyframes bootClouds{ to{ background-position: 3vw 0, 2vw 0, -2vw 0, -3vw 0, 2vw 0, -1vw 0, 0 0; } }
+.boot-title{ position: absolute; left: 50%; top: 42%; width: min(860px, 84vw); transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 2.4vh; }
+.boot-logo{ width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2vh; filter: drop-shadow(3px 4px 0 rgba(0,0,40,.35)); }
+.boot-logo .pixel-text.l1{ width: 92%; }
+.boot-logo .pixel-text.l2{ width: 56%; }
+.boot-ver{ font: italic bold clamp(16px, 2.2vw, 30px)/1 "PT Sans", Tahoma, Arial, sans-serif; color: #fff; letter-spacing: .08em;
+  text-shadow: 2px 2px 0 #10306a; }
+.boot-ver small{ font: clamp(11px, 1vw, 14px)/1 var(--mono, monospace); font-style: normal; letter-spacing: .1em; color: #dfe9f8; margin-left: .8em; }
+.boot-bottom{ position: absolute; left: 50%; bottom: 10vh; width: min(460px, 80vw); transform: translateX(-50%);
+  display: flex; flex-direction: column; gap: 8px; }
+.boot-bar{ height: 22px; padding: 2px; background: #fff; border: 2px solid; border-color: #808080 #fff #fff #808080;
+  box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #dfdfdf; }
+.boot-fill{ display: block; height: 100%; width: 0;
+  background: repeating-linear-gradient(90deg, #000080 0 10px, transparent 10px 12px); }
+.boot-phase{ min-height: 1.2em; font: 13px/1.2 Tahoma, "PT Sans", Arial, sans-serif; color: #fff; text-align: center; text-shadow: 1px 1px 0 #10306a; }
+.boot-stripe{ position: absolute; left: 0; right: 0; bottom: 0; height: 10px;
+  background: linear-gradient(90deg, #000080, #1084d0, #3fc0f0, #f0f0f0, #3fc0f0, #1084d0, #000080) 0 0 / 50% 100% repeat-x;
+  animation: bootStripe 1.6s linear infinite; }
+@keyframes bootStripe{ to{ background-position: 50vw 0; } }
+.boot-skip{ position: absolute; right: 16px; bottom: 18px; font-size: 12px; color: #6d6d6d; letter-spacing: 1px; }
+#loading-overlay.scene-b .boot-skip{ color: #dfe9f8; }
+
+/* CRT */
 .boot-scan{ position: absolute; inset: 0; pointer-events: none;
-  background: repeating-linear-gradient(to bottom, rgba(0,0,0,.32) 0 2px, transparent 2px 4px),
-              radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.75) 100%); }
-.boot-vhs i{ position: absolute; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent, rgba(200,220,255,.35) 20%, transparent 40%, rgba(255,255,255,.25) 70%, transparent);
-  animation: vhs 4.5s linear infinite; opacity: .6; }
-.boot-vhs i:nth-child(2){ animation-duration: 6.3s; animation-delay: -2s; height: 1px; }
-.boot-vhs i:nth-child(3){ animation-duration: 3.1s; animation-delay: -1s; }
-@keyframes vhs{ 0%{ top: 102%; } 100%{ top: -3%; } }
+  background: repeating-linear-gradient(to bottom, rgba(0,0,0,.22) 0 2px, transparent 2px 4px),
+              radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,.6) 100%); }
 @media (prefers-reduced-motion: reduce){
-  .boot-nebula, .boot-vhs i, .boot-sparks i, .boot-phase::after{ animation: none; }
-  .boot-sparks{ display: none; }
+  .boot-sky, .boot-stripe, .bios-lines > :last-child::after{ animation: none; }
 }
 
 /* =========================================================
@@ -2311,20 +2312,41 @@ body.modal-lock .snd-pop{ display: none; }
 </style>
 </head>
 <body>
-<!-- v2.1: boot / loading screen — static markup so it shows before any script runs -->
+<!-- v2.1: boot / loading screen — static markup so it shows before any script runs (v3.33.2: BIOS POST → Win98-style splash) -->
 <div id="loading-overlay" role="progressbar" aria-label="Loading">
-  <div class="boot-nebula"></div>
-  <div class="boot-art" aria-hidden="true"></div>
-  <div class="boot-credits" aria-hidden="true"><span class="bc-by">CREATED BY</span><span class="bc-name">EGORYCHEV<br>OLEG</span></div>
-  <div class="boot-title"><div class="boot-logo"></div><div class="boot-ver"></div></div>
-  <div class="boot-sparks" aria-hidden="true"></div>
-  <div class="boot-bottom">
-    <div class="boot-bar"><i class="boot-fill"></i></div>
-    <pre class="boot-ascii">[                        ]   0%</pre>
-    <div class="boot-phase">&gt; BOOTING...</div>
+  <div class="boot-bios">
+    <div class="bios-top">
+      <svg class="bios-ico" viewBox="0 0 12 14" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0000ff" d="M5 0h3v1h1v2h-1v1h-3v-1h-1v-2h1zM4 5h4v1h1v1h1v1h-2v-1h-1v3h1v1h1v2h-2v-2h-1v-1h-1v1h-1v1h-1v1h-2v-1h1v-1h1v-2h1v-2h-1v1h-1v1h-1v-1h1v-1h1v-1h1z"/><path fill="#5555ff" d="M10 11h2v2h-2z"/></svg>
+      <div class="bios-head">
+        <div><a class="bios-link" href="https://www.linkedin.com/in/egorychevoleg/" target="_blank" rel="noopener noreferrer">https://www.linkedin.com/in/egorychevoleg/</a></div>
+        <div>Copyright (C) 1998-2026, made by <b>Egorychev Oleg</b></div>
+      </div>
+    </div>
+    <svg class="bios-badge" viewBox="0 0 240 140" aria-hidden="true">
+      <path d="M14 98 C 8 34, 70 8, 124 10 C 150 11, 168 18, 180 26" fill="none" stroke="#ffff55" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="200" cy="64" r="24" fill="none" stroke="#ffff55" stroke-width="5"/>
+      <path d="M200 53 l10 7 -4 12 h-12 l-4 -12 z" fill="#ffff55"/>
+      <path d="M200 53 v-11 M210 60 l10 -4 M206 72 l7 9 M194 72 l-7 9 M190 60 l-10 -4" stroke="#ffff55" stroke-width="4"/>
+      <text x="24" y="92" fill="#ffff55" font-size="38" font-style="italic" font-family="'Brush Script MT', 'Segoe Script', cursive">academy</text>
+      <rect x="10" y="108" width="222" height="3" fill="#55ff55"/>
+      <text x="121" y="132" fill="#55ff55" font-size="20" text-anchor="middle" textLength="218" lengthAdjust="spacingAndGlyphs" font-family="VT323, Consolas, 'Lucida Console', monospace">UNDERDOG POWER SAVER</text>
+    </svg>
+    <div class="bios-lines"></div>
+    <div class="bios-foot">
+      <div>Press <b>ENTER</b> to startup ACADEMY 98.</div>
+      <div>Press <b>DEL</b> to enter SETUP.</div>
+    </div>
+  </div>
+  <div class="boot-splash">
+    <div class="boot-sky" aria-hidden="true"></div>
+    <div class="boot-title"><div class="boot-logo"></div><div class="boot-ver"></div></div>
+    <div class="boot-bottom">
+      <div class="boot-bar"><i class="boot-fill"></i></div>
+      <div class="boot-phase">BOOTING...</div>
+    </div>
+    <div class="boot-stripe" aria-hidden="true"></div>
   </div>
   <div class="boot-skip"></div>
-  <div class="boot-vhs" aria-hidden="true"><i></i><i></i><i></i></div>
   <div class="boot-scan" aria-hidden="true"></div>
 </div>
 <div id="screen">
@@ -4326,6 +4348,12 @@ Object.assign(I18N.ru, {
 /* ---- v2.1: boot screen + match summary + knocks ---- */
 Object.assign(I18N.en, {
   'boot.skip': 'click or press any key to skip', 'boot.ready': 'READY. Good luck, coach.',
+  // v3.33.2: BIOS POST lines, 'Label : value' ('' = empty line). Fake hardware — English in every language, like a real 1998 BIOS.
+  // {mem} = memory counter, {now} = the real date and time.
+  'boot.bios': ['Main Processor : Pentium-MMX 233MHz', 'Memory Test : {mem}', '',
+    'Primary Master : YAM-HDD 2.1GB', 'Primary Slave : None', 'Secondary Master : CD-ROM 24X', 'Floppy Drive A : 1.44M, 3.5 in.', '',
+    'Squad Roster : 15 kids', 'Kit Status : Muddy', 'Coach : Ready', '',
+    'Current Date Time : {now}'],
   'boot.phases': ['Loading database...', 'Generating procedural faces...', 'Bribing referees...', 'Initializing Match Engine...', 'Painting club crests...',
     'Drying muddy kits...', 'Hiding attributes from the coach...', 'Counting the club budget ($)...', 'Calibrating CRT scanlines...', 'Inflating match balls...',
     'Teaching kids the offside rule...', 'Brewing the coach\'s tea...'],
@@ -6398,9 +6426,11 @@ function squadName(p, squad = []) {
 /* =========================================================
    v2.1 — BOOT / LOADING SCREEN (atmospheric startup)
    Static markup (#loading-overlay) is the FIRST thing in <body>, so it is visible before any script runs.
-   Two scenes over one progress bar: credits art (assets/boot-credits.webp, CSS chrome text as fallback)
-   → pixel game logo with sparks. The bar fills in 5–8 s (random), a fake loading phase changes every second,
-   then the overlay fades out. Click / any key skips it; `?noboot` in the URL disables it (tests).
+   v3.33.2: a PC start-up in two scenes. A: BIOS POST — copyright + clickable LinkedIn link are static markup
+   (visible at once), then the POST lines are typed in (`boot.bios`, memory counter). B (t > BIOS_PART): a Win98-style
+   splash — pixel logo on a sky, moving stripe, bevelled bar. The whole boot takes 5–8 s (random), a fake loading
+   phase changes every second, then the overlay fades out. Click / any key skips it (a click on the link does not);
+   `?noboot` in the URL disables it (tests).
    ========================================================= */
 const PixelFont = (() => {
   // 5x7 bitmap glyphs, one string per row ('#' = pixel)
@@ -6427,17 +6457,21 @@ const PixelFont = (() => {
     ' ': ['.....', '.....', '.....', '.....', '.....', '.....', '.....'],
   };
   let uid = 0;
-  /** Chrome-and-blood pixel text (silver top → red bottom, dark 3D extrude), as one SVG. */
+  const PAL = {   // gradient stops + two extrude shades
+    chrome: { stops: [['0', '#f4f6fa'], ['.42', '#9aa3b0'], ['.5', '#e9edf2'], ['.56', '#b8242a'], ['1', '#4e0b10']], ex: ['#08090c', '#2a1a20'] },
+    w98: { stops: [['0', '#ffffff'], ['.45', '#e4ecf7'], ['.55', '#ffd84a'], ['1', '#e07a10']], ex: ['#0a1a4a', '#1c3f8f'] },   // v3.33.2 splash
+  };
+  /** Pixel text with a vertical gradient and a dark 3D extrude, as one SVG (palette: chrome | w98). */
   return {
-    svg(text, { cls = '' } = {}) {
+    svg(text, { cls = '', palette = 'chrome' } = {}) {
+      const P = PAL[palette] || PAL.chrome;
       const chars = [...text.toUpperCase()].map(c => G[c] || G[' ']);
       const w = chars.length * 6 - 1, id = 'pf' + (++uid);
       let d = '';
       chars.forEach((g, i) => g.forEach((row, y) => [...row].forEach((c, x) => { if (c === '#') d += `M${i * 6 + x} ${y}h1v1h-1z`; })));
       return `<svg class="pixel-text ${cls}" viewBox="-0.5 -0.5 ${w + 1.6} 8.6" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" aria-label="${esc(text)}" role="img">`
-        + `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f6fa"/><stop offset=".42" stop-color="#9aa3b0"/>`
-        + `<stop offset=".5" stop-color="#e9edf2"/><stop offset=".56" stop-color="#b8242a"/><stop offset="1" stop-color="#4e0b10"/></linearGradient></defs>`
-        + `<path d="${d}" fill="#08090c" transform="translate(.9 .9)"/><path d="${d}" fill="#2a1a20" transform="translate(.45 .45)"/>`
+        + `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${P.stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient></defs>`
+        + `<path d="${d}" fill="${P.ex[0]}" transform="translate(.9 .9)"/><path d="${d}" fill="${P.ex[1]}" transform="translate(.45 .45)"/>`
         + `<path d="${d}" fill="url(#${id})"/></svg>`;
     },
   };
@@ -6445,6 +6479,8 @@ const PixelFont = (() => {
 
 const BootScreen = {
   MIN_MS: 5000, MAX_MS: 8000, PHASE_MS: 1000,
+  BIOS_PART: 0.45,   // share of the boot spent on the BIOS POST screen
+  MEM_KB: 65536,
   el: null, done: false,
   start() {
     this.el = document.getElementById('loading-overlay');
@@ -6453,44 +6489,54 @@ const BootScreen = {
     this.duration = rnd(this.MIN_MS, this.MAX_MS);
     this.t0 = performance.now();
     this.$ = s => this.el.querySelector(s);
-    this.$('.boot-logo').innerHTML = PixelFont.svg('Youth Academy', { cls: 'l1' }) + PixelFont.svg('Manager', { cls: 'l2' });
-    this.$('.boot-ver').textContent = `v${APP_VERSION}  ·  ACADEMY 98`;
+    this.$('.boot-logo').innerHTML = PixelFont.svg('Youth Academy', { cls: 'l1', palette: 'w98' }) + PixelFont.svg('Manager', { cls: 'l2', palette: 'w98' });
+    this.$('.boot-ver').innerHTML = `Academy 98<small>v${esc(APP_VERSION)}</small>`;
     this.$('.boot-skip').textContent = L.t('boot.skip');
-    const art = new Image();   // credits art: if the asset is missing, the CSS chrome fallback stays visible
-    art.onload = () => this.el.classList.add('has-art');
-    art.src = 'assets/boot-credits.webp';
-    this.sparks();
+    this.bios = I18N[L.code]['boot.bios'] || I18N.en['boot.bios'];
+    this.biosShown = -1;
     this.phases = shuffle(I18N[L.code]['boot.phases'] || I18N.en['boot.phases']);
     this.phase(0);
-    this.skip = () => this.finish();
+    this.skip = e => { if (e && e.target && e.target.closest && e.target.closest('.bios-link')) return; this.finish(); };   // the LinkedIn link opens, the boot goes on
     addEventListener('keydown', this.skip, true);
     this.el.addEventListener('click', this.skip);
     this.raf = requestAnimationFrame(() => this.frame());
   },
   phase(i) {
     const list = [...this.phases.slice(0, Math.ceil(this.duration / this.PHASE_MS) - 1), L.t('boot.ready')];
-    this.$('.boot-phase').textContent = '> ' + list[Math.min(i, list.length - 1)];
+    this.$('.boot-phase').textContent = list[Math.min(i, list.length - 1)];
     this.phaseIdx = i;
+  },
+  /** BIOS POST lines ('Label : value' → two grid columns): line i appears at bios-time i / (n + 1);
+   *  `{mem}` counts up in 1 MB steps until its line is done, `{now}` = the real clock (dd/mm/yyyy, hh:mm:ss). */
+  biosFrame(bt) {
+    const n = this.bios.length, show = Math.min(n - 1, Math.floor(bt * (n + 1)) - 1);
+    const memLine = this.bios.findIndex(l => l.includes('{mem}'));
+    const memK = memLine < 0 || show > memLine ? this.MEM_KB
+      : Math.min(this.MEM_KB, Math.floor(Math.max(0, bt * (n + 1) - memLine - 1) * this.MEM_KB / 1024) * 1024);
+    const d = new Date(), p2 = x => String(x).padStart(2, '0');
+    const now = `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()}, ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+    const key = show + ':' + memK + ':' + now;
+    if (key === this.biosKey) return;
+    this.biosKey = key;
+    this.$('.bios-lines').innerHTML = this.bios.slice(0, show + 1).map((l, i) => {
+      if (!l) return '<div class="gap"></div>';
+      const [k, v = ''] = l.split(' : ');
+      const memDone = i === memLine && memK === this.MEM_KB;
+      const val = esc(v).replace('{mem}', memK + 'K' + (memDone ? ' OK' : '')).replace('{now}', now);
+      return `<div class="k">${esc(k)}</div><div class="v${memDone ? ' ok' : ''}">${val}</div>`;
+    }).join('');
   },
   frame() {
     if (this.done) return;
     const t = Math.min(1, (performance.now() - this.t0) / this.duration);
     const k = t < 1 ? Math.floor(t * 40) / 40 : 1;   // the bar moves in chunky steps, like an old installer
     this.$('.boot-fill').style.width = (k * 100) + '%';
-    const cells = 24, on = Math.round(k * cells);
-    this.$('.boot-ascii').textContent = `[${'|'.repeat(on)}${' '.repeat(cells - on)}] ${String(Math.round(k * 100)).padStart(3)}%`;
+    this.biosFrame(Math.min(1, t / this.BIOS_PART));
     const p = Math.floor((performance.now() - this.t0) / this.PHASE_MS);
     if (p !== this.phaseIdx) this.phase(p);
-    this.el.classList.toggle('scene-b', t > 0.42);   // credits → game logo
+    this.el.classList.toggle('scene-b', t > this.BIOS_PART);   // BIOS → Win98 splash
     if (t >= 1) { this.phase(99); setTimeout(() => this.finish(), 350); return; }
     this.raf = requestAnimationFrame(() => this.frame());
-  },
-  sparks() {
-    const box = this.$('.boot-sparks');
-    box.innerHTML = Array.from({ length: 26 }, () => {
-      const x = rnd(8, 92), y = rnd(30, 70), dx = rnd(-60, 60), dy = rnd(-90, -20), d = (Math.random() * 2.2 + 1.2).toFixed(2), dl = (Math.random() * 3).toFixed(2);
-      return `<i style="left:${x}%;top:${y}%;--dx:${dx}px;--dy:${dy}px;animation-duration:${d}s;animation-delay:-${dl}s"></i>`;
-    }).join('');
   },
   finish() {
     if (this.done) return;
@@ -12774,8 +12820,21 @@ class RadarView {
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.33.1';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.33.2';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.33.2', name: { en: 'Power On', ru: 'Включение' },
+    en: [
+      'New start-up screen: the game now boots like a 1998 PC — a BIOS check on a black screen, then a Win98-style splash with clouds and a moving stripe.',
+      'The BIOS shows who made the game, with a clickable LinkedIn link (it opens in a new tab and does not skip the boot).',
+      'The loading bar is now a classic bevelled Win98 bar with blue blocks.',
+      'A click or any key still skips the boot.',
+    ],
+    ru: [
+      'Новая заставка: игра теперь загружается как ПК 1998 года — проверка BIOS на чёрном экране, затем экран в стиле Win98 с облаками и бегущей полосой.',
+      'В строках BIOS указано, кто сделал игру, и есть кликабельная ссылка на LinkedIn (открывается в новой вкладке и не пропускает загрузку).',
+      'Полоса загрузки — классическая объёмная полоса Win98 с синими блоками.',
+      'Щелчок или любая клавиша по-прежнему пропускают заставку.',
+    ] },
   { v: '3.33.1', name: { en: 'Desktop', ru: 'Рабочий стол' },
     en: [
       'New taskbar button next to Start: "Show Desktop" minimizes every window, so you can look at the empty desktop. Press it again to bring the last window back.',

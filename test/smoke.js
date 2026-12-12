@@ -114,8 +114,13 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     await bp.goto(BASE);
     const b1 = await bp.evaluate(() => ({ vis: !!document.getElementById('loading-overlay'), z: getComputedStyle(document.getElementById('loading-overlay')).zIndex,
       dur: BootScreen.duration, phase: document.querySelector('.boot-phase').textContent, logo: !!document.querySelector('.boot-logo svg') }));
+    // v3.33.2: BIOS scene — copyright + LinkedIn link at once; a click on the link does not skip the boot
+    const bl = await bp.evaluate(() => { const a = document.querySelector('.bios-link'); a.addEventListener('click', e => e.preventDefault()); a.click();
+      return { href: a.href, blank: a.target === '_blank', copy: /Egorychev Oleg/.test(document.querySelector('.bios-head').textContent), alive: !BootScreen.done,
+        biosB: !document.getElementById('loading-overlay').classList.contains('scene-b') }; });
     await bp.waitForTimeout(1600);
-    const b2 = await bp.evaluate(() => ({ phase: document.querySelector('.boot-phase').textContent, w: parseFloat(document.querySelector('.boot-fill').style.width) }));
+    const b2 = await bp.evaluate(() => ({ phase: document.querySelector('.boot-phase').textContent, w: parseFloat(document.querySelector('.boot-fill').style.width),
+      lines: document.querySelectorAll('.bios-lines .k').length }));
     if (SHOTS) { fs.mkdirSync(path.join(__dirname, 'shots'), { recursive: true }); await bp.screenshot({ path: path.join(__dirname, 'shots', '0-boot-a.png') }); }
     await bp.waitForTimeout(Math.max(0, b1.dur * 0.55 - 1600));
     if (SHOTS) await bp.screenshot({ path: path.join(__dirname, 'shots', '0-boot-b.png') });
@@ -124,6 +129,8 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     await bp.close();
     check('boot screen: z 9999, logo, phases cycle, 5–8 s bar, then removed', b1.vis && b1.z === '9999' && b1.logo && b1.dur >= 5000 && b1.dur <= 8000
       && b2.phase !== b1.phase && b2.w > 0 && b2.w < 100 && b3.el >= 5000 && b3.el < 8600 && b3.ui, JSON.stringify({ b1, b2, b3 }));
+    check('v3.33.2 boot = BIOS POST → Win98 splash: copyright "Egorychev Oleg" + LinkedIn link (new tab) visible at once, clicking it does not skip; POST lines typed in',
+      bl.href === 'https://www.linkedin.com/in/egorychevoleg/' && bl.blank && bl.copy && bl.alive && bl.biosB && b2.lines > 0, JSON.stringify({ bl, b2 }));
 
     /* ---------- v3.30 INHERITANCE: NEW_COACH.EXE → intro → father's notebook → district map → wait → trial-day draft; margin notes ---------- */
     {

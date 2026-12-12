@@ -550,6 +550,12 @@ Object.assign(I18N.ru, {
 /* ---- v2.1: boot screen + match summary + knocks ---- */
 Object.assign(I18N.en, {
   'boot.skip': 'click or press any key to skip', 'boot.ready': 'READY. Good luck, coach.',
+  // v3.33.2: BIOS POST lines, 'Label : value' ('' = empty line). Fake hardware — English in every language, like a real 1998 BIOS.
+  // {mem} = memory counter, {now} = the real date and time.
+  'boot.bios': ['Main Processor : Pentium-MMX 233MHz', 'Memory Test : {mem}', '',
+    'Primary Master : YAM-HDD 2.1GB', 'Primary Slave : None', 'Secondary Master : CD-ROM 24X', 'Floppy Drive A : 1.44M, 3.5 in.', '',
+    'Squad Roster : 15 kids', 'Kit Status : Muddy', 'Coach : Ready', '',
+    'Current Date Time : {now}'],
   'boot.phases': ['Loading database...', 'Generating procedural faces...', 'Bribing referees...', 'Initializing Match Engine...', 'Painting club crests...',
     'Drying muddy kits...', 'Hiding attributes from the coach...', 'Counting the club budget ($)...', 'Calibrating CRT scanlines...', 'Inflating match balls...',
     'Teaching kids the offside rule...', 'Brewing the coach\'s tea...'],
