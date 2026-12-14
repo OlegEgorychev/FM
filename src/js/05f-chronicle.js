@@ -15,7 +15,9 @@
    ========================================================= */
 GameState.onSignal = null;   // (state, type, ctx) — the rules runtime plugs in here
 GameState.TIME_SIGNALS = ['time.date', 'time.window', 'time.week', 'time.month'];
-GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {}, hurt: {}, day: null, monthPending: null, today: null, found: [], siftNote: null, roles: {}, rolesSeason: null });
+/** v3.34 part 6: weekly fact snapshots (story.snaps) for StorySim (05j): the last MAX Mondays (~a season). */
+const StorySnap = { MAX: 60, kidKeys: () => STORY_SCHEMA.facts.filter(f => f.scope === 'kid' && !f.id.startsWith('kid.story.') && f.id !== 'kid.injuriesSeason' && f.id !== 'kid.role').map(f => f.id) };
+GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {}, hurt: {}, day: null, monthPending: null, today: null, found: [], siftNote: null, roles: {}, rolesSeason: null, snaps: [] });
 /** Lazy migration: anything missing or broken → empty. */
 GameState.validStory = s => {
   const o = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, a = v => Array.isArray(v) ? v : [];
@@ -26,7 +28,8 @@ GameState.validStory = s => {
     found: a(s.found).filter(f => f && typeof f.id === 'string' && typeof f.key === 'string' && Array.isArray(f.who)),   // v3.34 SIFT
     siftNote: typeof s.siftNote === 'string' ? s.siftNote : null,
     roles: Object.fromEntries(Object.entries(o(s.roles)).filter(([, v]) => v === null || typeof v === 'string')),   // v3.34 CASTING
-    rolesSeason: Number.isFinite(s.rolesSeason) ? s.rolesSeason : null };
+    rolesSeason: Number.isFinite(s.rolesSeason) ? s.rolesSeason : null,
+    snaps: a(s.snaps).filter(x => x && typeof x.d === 'string' && x.f && typeof x.f === 'object').slice(-StorySnap.MAX) };   // v3.34 part 6
 };
 GameState.validChron = c => Array.isArray(c) ? c.filter(e => e && typeof e === 'object' && typeof e.t === 'string' && typeof e.d === 'string') : [];
 /** The fact getters by id (scope 'game'). Every STORY_SCHEMA.facts game id must have one (smoke check). */
@@ -114,7 +117,10 @@ const ChronicleMixin = {
       st.day = d;
       this.castRolesDue?.();   // v3.34 CASTING: the season's roles before the first time.date rule reads them
       this.signal('time.date', { date: d });
-      if (weekKey(d) === 'mon') { this.signal('time.week', { week: weekStartOf(d) }); this.siftScan?.(); }   // v3.34 SIFT
+      if (weekKey(d) === 'mon') {
+        this.signal('time.week', { week: weekStartOf(d) }); this.siftScan?.();   // v3.34 SIFT
+        if (d === date) { st.snaps.push(this.snapFacts()); if (st.snaps.length > StorySnap.MAX) st.snaps.splice(0, st.snaps.length - StorySnap.MAX); }   // v3.34: for the editor's simulation
+      }
       if (d.slice(8) === '01') {
         if (d === date && this.squad.length && this.fees?.month !== this.monthOf(d) && !this.moneyOff(d)) st.monthPending = d;   // after KASSA (confirmKassa fires it)
         else this.signal('time.month', { month: Number(d.slice(5, 7)) });
@@ -158,6 +164,13 @@ const ChronicleMixin = {
     for (const def of STORY_SCHEMA.facts) if (def.scope === 'game') f[def.id] = GameState.FACT_GET[def.id](this, x);
     this._facts = { date, f };
     return f;
+  },
+  /** v3.34 part 6: the facts now, compact — { d, f: game facts, kk: kid fact ids, k: { kidId: [values in kk order] } }. Kid facts the
+      simulation can rebuild (kid.story.*, kid.injuriesSeason, kid.role) are left out. */
+  snapFacts() {
+    const kk = StorySnap.kidKeys(), k = {};
+    for (const p of this.squad) k[p.id] = kk.map(key => { const v = this.factOf(p.id, key); return typeof v === 'boolean' ? (v ? 1 : 0) : v; });
+    return { d: this.calendar?.date || '', f: { ...this.facts(true) }, kk, k };
   },
   /** One kid fact (key 'kid.*'); null for an unknown kid or key. */
   factOf(kidId, key) {

@@ -5611,6 +5611,16 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       await xp.fill('[data-k="cs.friend.name"]', 'pal'); await xp.dispatchEvent('[data-k="cs.friend.name"]', 'change');
       xe.dlgRename = await xp.evaluate(() => { const r = StoryEditor.S.rules.find(x => x.id === 'hurt_twice'), j = JSON.stringify(r);
         return !j.includes('friend') && r.insert.nodes[1].speaker === 'pal' && r.insert.nodes[0].variants[2].speaker === 'pal' && j.includes('"$pal"'); });
+      // v3.34 part 6: Simulate season — the editor runs the game's runtime (11q) on an export, the window lists every rule
+      xe.sim = await xp.evaluate(() => {
+        const E = StoryEditor, f = { 'rep.board': 50 }, kk = ['kid.morale'], k = { g1: [50] };
+        E.SIM.exp = { v: 2, date: '2002-10-20', season: 2002, facts: f, now: { d: '2002-10-20', f, kk, k }, story: { snaps: [], found: [] },
+          chron: [{ d: '2002-10-05', t: 'match.end', res: 'L', gf: 0, ga: 1, md: 1, friendly: false, opp: 2, scorers: [] }] };
+        E.SIM.name = 'test.json'; document.getElementById('sim').classList.remove('hidden'); E.simRun();
+        const rows = document.querySelectorAll('#sim-body tr').length - 1, ok = rows === E.S.rules.length && !!E.SIM.res && !E.SIM.res.error && E.SIM.res.days === 16;
+        document.querySelector('#sim-body [data-sim^="go:"]').click();
+        return ok && document.getElementById('sim').classList.contains('hidden') && typeof esc === 'function' && esc(null) === '';
+      });
       xe.noErrors = !xerr.length;
       await xp.close();
       check('v3.32 tools/story-editor.html: loads the shipped rules (no errors), re-saves 05e byte for byte; a Russian title → a transliterated id; v3.33 the "injured again" dialogue built with the mouse (cast, 2 nodes, lines with conditions, buttons with AP / effects / next) validates, the test situation picks line 1 / 3 / 1 for 0 / 2 / 1 injuries (+ fallback cast) and plays it to $choice; a slot rename follows; "31.12 → cutscene" and "2 injured → morning brief" built with the mouse validate; an error blocks Download (badge); Duplicate copies the texts, Delete drops them; no console errors',
@@ -5864,6 +5874,51 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       const { roles, ...flags } = cr;
       check('v3.34 CASTING: roles by req + seeded, one kid per role, fallback any / none; morning clock casts once a season (old saves too), not in camp; kid.role fact + role:<id> selector; leaver → orphaned role, one quiet diary line, slot empty → rule skipped; validator; cast.orphan EN + RU; migration',
         cr.skip || Object.values(flags).every(Boolean), JSON.stringify(cr));
+    }
+    {   // v3.34 part 6: weekly fact snapshots + StorySim (the real runtime over an exported chronicle)
+      const sm = await page.evaluate(() => {
+        const s = YAM.ui.state, out = {};
+        const sn = s.snapFacts(), ids = s.squad.map(p => p.id);
+        out.snap = sn.d === s.calendar.date && sn.f['rep.board'] === s.facts(true)['rep.board'] && JSON.stringify(Object.keys(sn.k)) === JSON.stringify(ids)
+          && !sn.kk.some(k => k.startsWith('kid.story.') || k === 'kid.role' || k === 'kid.injuriesSeason') && sn.kk.includes('kid.morale')
+          && ids.every(id => sn.k[id].length === sn.kk.length && sn.k[id][sn.kk.indexOf('kid.morale')] === s.factOf(id, 'kid.morale'));
+        out.migrate = (v => Array.isArray(v.snaps) && !v.snaps.length)(GameState.validStory({ fired: {} }))
+          && GameState.validStory({ snaps: Array.from({ length: 70 }, (_, i) => ({ d: '2002-09-0' + (i % 9 + 1), f: {} })).concat([{ bad: 1 }]) }).snaps.length === StorySnap.MAX;
+        // a synthetic season: snapshots with rep.board 5 (Sep) → 50 (from 30.09)
+        const [k1, k2] = ids, kk = sn.kk, k = sn.k, f0 = { ...sn.f };
+        const M = (d, res, md) => ({ d, t: 'match.end', res, gf: res === 'W' ? 2 : 0, ga: res === 'L' ? 2 : 0, md, friendly: false, opp: 3, scorers: [] });
+        const chron = [M('2002-09-21', 'L', 1), { d: '2002-09-24', t: 'kid.injury', kid: k1, days: 20 }, M('2002-09-28', 'L', 2), M('2002-10-05', 'L', 3),
+          { d: '2002-10-06', t: 'kid.injury', kid: k2, days: 20 }, { d: '2002-10-06', t: 'rule.done', rule: 'zz' }, M('2002-10-12', 'W', 4)];
+        const exp = { v: 2, date: '2002-10-20', season: 2002, seasonStart: '2002-09-02', facts: f0, now: { d: '2002-10-20', f: f0, kk, k },
+          story: { snaps: [{ d: '2002-09-02', f: { ...f0, 'rep.board': 5 }, kk, k }, { d: '2002-09-30', f: { ...f0, 'rep.board': 50 }, kk, k }], found: [] }, chron };
+        const note = (id, trigger, x = {}) => ({ id, trigger, repeat: { kind: 'always' }, insert: { kind: 'note', channel: 'diary', text: 'sr.' + id }, ...x });
+        const scene = (id, trigger, x = {}) => ({ id, trigger, repeat: { kind: 'once' }, insert: { kind: 'cutscene', frames: [] }, ...x });
+        const rules = [
+          note('sm_streak', { type: 'match.end' }, { if: { all: [{ f: 'form.lossStreak', op: '>=', v: 3 }] } }),
+          scene('sm_oct1', { type: 'time.date', date: '10-01' }, { prio: 60, effects: [{ type: 'schedule', rule: 'sm_chain', days: 2 }] }),
+          scene('sm_oct1b', { type: 'time.date', date: '10-01' }, { prio: 40 }),
+          note('sm_board', { type: 'kid.injury' }, { if: { all: [{ f: 'rep.board', op: '<', v: 10 }] } }),
+          note('sm_chain', { type: 'rule.scheduled' }),
+          note('sm_never', { type: 'rep.change' }),
+          note('sm_done', { type: 'rule.done', rule: 'zz' }),
+        ];
+        const r = StorySim.run(exp, { rules }), B = r.byRule, J = JSON.stringify;
+        out.range = r.from === '2002-09-02' && r.to === '2002-10-20' && r.days === 49 && !r.gameOver;
+        out.streak = J(B.sm_streak.fired) === J(['2002-10-05']) && B.sm_streak.seen === 4;
+        out.limit = J(B.sm_oct1.fired) === J(['2002-10-01']) && J(B.sm_oct1b.fired) === J(['2002-10-02']) && J(B.sm_oct1b.limit) === J(['2002-10-01']);
+        out.snaps = J(B.sm_board.fired) === J(['2002-09-24']) && r.never.every(n => n.id !== 'sm_board');
+        out.chain = J(B.sm_chain.fired) === J(['2002-10-03']);
+        out.never = (n => n?.seen === 0 && /never came/.test(n.why))(r.never.find(n => n.id === 'sm_never'))
+          && !B.sm_done.fired.length;   // the real game's rule.done is not replayed
+        const nv = StorySim.run(exp, { rules: [note('sm_cond', { type: 'match.end' }, { if: { all: [{ f: 'form.winStreak', op: '>=', v: 2 }] } })] }).never[0];
+        out.why = nv?.id === 'sm_cond' && nv.seen === 4 && nv.why === 'form.winStreak >= 2 → 1' && nv.d === '2002-10-12';
+        out.old = StorySim.run({ date: '2002-10-20', season: 2002, facts: f0, chron }, { rules }).warnings.some(w => /snapshots/.test(w));
+        out.r = { fires: r.fires.map(x => x.d + ' ' + x.id), never: r.never.map(n => n.id + ': ' + n.why) };
+        return out;
+      });
+      const { r: smr, ...flags } = sm;
+      check('v3.34 simulation: Monday fact snapshots (compact, kid facts by kk, capped, migrate); StorySim replays the real runtime day by day — fired dates, day limit (2nd cutscene waits a day), facts from the right snapshot, schedule chains, the game\'s own rule.done skipped, "never fired" with the trigger / the first failed condition and its value; old export → warning',
+        Object.values(flags).every(Boolean), JSON.stringify(sm));
     }
   } catch (e) {
     check('no exception during run', false, e.message.split('\n').slice(0, 3).join(' / '));

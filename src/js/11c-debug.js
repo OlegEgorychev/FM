@@ -253,7 +253,7 @@ class DebugConsole {
   /** v3.32: the chronicle + story state as .json (for the editor's test situation later). */
   exportChronicle() {
     const s = this.ui.state;
-    this.ui.download(`yam-chronicle-s${s.season}-${s.calendar.date}.json`, JSON.stringify({ v: 1, date: s.calendar.date, season: s.season, facts: s.facts(true), story: s.story, chron: s.chronicle }, null, 1), 'application/json');
+    this.ui.download(`yam-chronicle-s${s.season}-${s.calendar.date}.json`, JSON.stringify({ v: 2, date: s.calendar.date, season: s.season, seasonStart: s.seasonStartDate?.() || null, facts: s.facts(true), now: s.snapFacts(), story: s.story, chron: s.chronicle }, null, 1), 'application/json');
   }
 
   /** v3.4 → v3.26: the duel-by-duel log of the last match (kept in memory only, not in the save). */

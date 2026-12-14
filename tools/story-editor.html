@@ -10,6 +10,16 @@
 <script src="../src/js/05g-story-validate.js"></script>
 <script src="../src/js/05h-sift.js"></script>
 <script src="../src/js/05e-story-rules.js"></script>
+<!-- v3.34 part 6: the simulation runs the game's own rules runtime (11q) — its helpers: 00-utils-data (seeded, bondBand, STORY_RT, weekKey …),
+     the two date helpers from 04 / 11d and empty I18N / GameState stand-ins (11q only plugs into them) -->
+<script src="../src/js/00-utils-data.js"></script>
+<script>
+const isoAdd = (iso, days) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };   // = 04-league-calendar
+const isoDays = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 864e5);   // = 11d-events
+const I18N = { en: {}, ru: {} }, GameState = {};
+</script>
+<script src="../src/js/11q-story-rules.js"></script>
+<script src="../src/js/05j-story-sim.js"></script>
 <style>
 :root{
   --face: #b6bab4; --hi: #eceee9; --shadow: #5c605b; --dark: #0b0d0c; --title-a: #18263d; --title-b: #4b6276;
@@ -77,6 +87,15 @@ legend{ font-weight: bold; padding: 0 4px; }
 .note-pv{ background: #1c2228; color: #d5dce2; padding: 10px; font: 13px var(--ui); }
 .note-pv .imp{ color: #ffcf5a; font-weight: bold; }
 .hidden{ display: none !important; }
+/* v3.34 part 6: simulation window */
+#sim{ position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 50; }
+.simwin{ position: relative; inset: auto; width: min(1100px, 96vw); height: min(760px, 92vh); display: flex; flex-direction: column; }
+.simbody{ flex: 1; min-height: 0; overflow: auto; padding: 8px; background: var(--face); }
+.simbody table{ border-collapse: collapse; width: 100%; background: #fff; font-size: 12px; }
+.simbody th, .simbody td{ border: 1px solid #ccc; padding: 2px 5px; text-align: left; vertical-align: top; }
+.simbody tr.never td{ background: #fbe9e7; } .simbody tr.lim td:nth-child(5){ color: var(--amber); font-weight: bold; }
+.simbody .warn{ background: #fff6d6; border: 1px solid var(--amber); padding: 4px 8px; margin: 0 0 6px; }
+.simbody a{ color: #000080; cursor: pointer; text-decoration: underline; }
 /* v3.33 dialogue */
 .variant{ background: #e3e5e0; padding: 4px; margin: 4px 0; border-left: 3px solid #7f8b95; }
 .choice{ background: #dfe3ea; padding: 4px; margin: 4px 0; border-left: 3px solid var(--info); }
@@ -101,6 +120,9 @@ legend{ font-weight: bold; padding: 0 4px; }
     <span>|</span>
     <button id="b-import" title="Load a 05e-story-rules.js file">Import…</button><button id="b-download" title="Save 05e-story-rules.js as a download">Download</button>
     <input type="file" id="f-import" accept=".js" class="hidden">
+    <span>|</span>
+    <button id="b-sim" title="Replay these rules over a season: DEBUG.EXE → STORY → Export chronicle .json">Simulate season…</button>
+    <input type="file" id="f-sim" accept=".json" class="hidden">
     <span class="status" id="status"></span>
   </div>
   <div class="main">
@@ -126,6 +148,10 @@ legend{ font-weight: bold; padding: 0 4px; }
   </div>
   <ul id="issues"></ul>
 </div>
+<div id="sim" class="hidden"><div class="win simwin">
+  <div class="title"><span>SIMULATION — the rules over an exported season (approximate)</span><button class="small" data-sim="close">×</button></div>
+  <div id="sim-body" class="simbody"></div>
+</div></div>
 <script>
 'use strict';
 /* ---------- state ---------- */
@@ -133,7 +159,7 @@ const S = {
   rules: [], text: { en: {}, ru: {} }, sel: null, dir: null, assets: null, saved: new Set(), dirty: false, src: '',
 };
 const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+/* esc: from 00-utils-data.js (v3.34) */
 const clone = o => JSON.parse(JSON.stringify(o));
 const SCH = STORY_SCHEMA;
 const TEST = { kid: 'Danny Walker', a: 'Jamie Ross', b: 'Kyle Mason', opp: 'Ironworks', score: '2:1', coach: 'Hart', days: 3, motm: 'Danny Walker', prev: 'Ollie Turner',
@@ -859,8 +885,53 @@ $('ts-file').onchange = async e => { const f = e.target.files[0]; if (!f) return
   status(tsImport(j) ? `Test situation: ${TS.info}` : 'Import: not a chronicle export (DEBUG → STORY → Export chronicle).'); e.target.value = ''; renderForm(); renderPreview(); };
 window.addEventListener('beforeunload', e => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
+/* ---------- v3.34 part 6: simulation — StorySim (05j) runs the game's runtime (11q) with the editor's current rules over an exported chronicle ---------- */
+const SIM = { exp: null, res: null, name: '' };
+function simRun() {
+  if (!SIM.exp) return;
+  try { SIM.res = StorySim.run(SIM.exp, { rules: clone(S.rules) }); }
+  catch (e) { SIM.res = { error: String(e.message || e) }; }
+  simRender();
+}
+function simRender() {
+  const r = SIM.res, b = $('sim-body');
+  if (!r) { b.innerHTML = ''; return; }
+  if (r.error) { b.innerHTML = `<div class="warn">Simulation failed: ${esc(r.error)}</div>`; return; }
+  const dates = a => a.length ? esc(a.slice(0, 8).join(', ') + (a.length > 8 ? ` … +${a.length - 8}` : '')) : '—';
+  const never = new Map(r.never.map(x => [x.id, x]));
+  const rows = S.rules.map(x => {
+    const y = r.byRule[x.id] || { fired: [], seen: 0, limit: [], dropped: [] }, n = never.get(x.id);
+    return `<tr class="${n ? 'never' : ''}${y.limit.length ? ' lim' : ''}"><td><a data-sim="go:${esc(x.id)}">${esc(x.id)}</a></td><td>${esc(x.trigger?.type || '?')}</td>
+      <td>${y.seen}</td><td><b>${y.fired.length}</b> ${dates(y.fired)}</td><td>${dates(y.limit)}</td><td>${dates(y.dropped)}</td>
+      <td>${n ? `✗ ${esc(n.why)}${n.d ? ` <small>(${esc(n.d)})</small>` : ''}` : '✓'}</td></tr>`;
+  }).join('');
+  b.innerHTML = `<div class="row"><b>${esc(SIM.name)}</b><span>${esc(r.from)} … ${esc(r.to)} · ${r.days} days · ${r.fires.length} fired · ${r.never.length} never</span>
+      <button class="small" data-sim="rerun" title="after editing the rules">Re-run</button><button class="small" data-sim="load">Another file…</button></div>
+    <div class="warn">Approximate: facts come from weekly snapshots (between two Mondays — the last one), league form and pairs from the chronicle;
+      morale / bond / reputation / money effects change nothing here; dialogues end with no $choice; cutscenes play at the end of their day.
+      ${r.warnings.map(w => '<br>! ' + esc(w)).join('')}</div>
+    ${r.gameOver ? `<div class="warn">Game over on ${esc(r.gameOver.d)} — rule <b>${esc(r.gameOver.id)}</b> (${esc(r.gameOver.ending)}); the replay stops there.</div>` : ''}
+    <table><tr><th>rule</th><th>trigger</th><th title="times its trigger came">trig.</th><th>fired (dates)</th><th title="waited: the day's limit of scenes / notes was used up">day limit</th>
+      <th title="left the queue unplayed: conditions broke or ${STORY_RT.QUEUE_DAYS} days passed">dropped</th><th>never fired — the first condition that failed (last try)</th></tr>${rows}</table>
+    <p class="hint">Timeline: ${r.fires.map(f => `${esc(f.d)} ${esc(f.id)}`).join(' · ') || '—'}</p>`;
+}
+$('b-sim').onclick = () => { if (SIM.exp) { $('sim').classList.remove('hidden'); simRun(); } else $('f-sim').click(); };
+$('f-sim').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let j = null; try { j = JSON.parse(await f.text()); } catch (err) { /* below */ }
+  if (!j || !Array.isArray(j.chron)) { status('Simulate: not a chronicle export (DEBUG.EXE → STORY → Export chronicle .json).'); return; }
+  SIM.exp = j; SIM.name = f.name; $('sim').classList.remove('hidden'); simRun();
+};
+$('sim').onclick = e => {
+  const a = e.target.closest('[data-sim]')?.dataset.sim; if (!a) return;
+  if (a === 'close') $('sim').classList.add('hidden');
+  else if (a === 'rerun') simRun();
+  else if (a === 'load') $('f-sim').click();
+  else if (a.startsWith('go:')) { S.sel = a.slice(3); $('sim').classList.add('hidden'); render(); }
+};
+
 /* ---------- start: the rules the game ships (05e via <script>); [Open FM folder] to save in place ---------- */
-window.StoryEditor = { S, TS, load, save, validate, render, file: () => StoryFormat.file(S.rules, S.text), onField, onCond, onAct, setInsert, uniqueId, tsCast, tsVariant, tsImport };
+window.StoryEditor = { S, TS, load, save, validate, render, file: () => StoryFormat.file(S.rules, S.text), onField, onCond, onAct, setInsert, uniqueId, tsCast, tsVariant, tsImport, SIM, simRun };   // v3.34: SIM / simRun (simulation)
 if (typeof STORY_SCHEMA === 'undefined' || typeof StoryValidate === 'undefined') document.body.innerHTML = '<p style="color:#fff;padding:20px">Open this file from the repo: FM/tools/story-editor.html (it loads ../src/js/05d, 05g, 05e).</p>';
 else load(typeof STORY_DATA !== 'undefined' ? STORY_DATA : null, window.showDirectoryPicker ? 'Read-only copy of src/js/05e — [Open FM folder…] to save in place.' : 'No folder access in this browser: edit, then [Download] and put the file into src/js/.');
 </script>

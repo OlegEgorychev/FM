@@ -108,6 +108,7 @@ class GameState {
     this.after = null; this.parentComplaints = [];   // v3.20
     this.camp = null;   // v3.31: the camp belongs to the first preseason of a new academy only
     this.chronicle = [];   // v3.32: the chronicle is one season long
+    if (this.story) this.story.snaps = [];   // v3.34: the weekly fact snapshots go with it
     this.save();
   }
 
