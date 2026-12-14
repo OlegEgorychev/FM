@@ -15,7 +15,7 @@
    ========================================================= */
 GameState.onSignal = null;   // (state, type, ctx) — the rules runtime plugs in here
 GameState.TIME_SIGNALS = ['time.date', 'time.window', 'time.week', 'time.month'];
-GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {}, hurt: {}, day: null, monthPending: null, today: null, found: [], siftNote: null });
+GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {}, hurt: {}, day: null, monthPending: null, today: null, found: [], siftNote: null, roles: {}, rolesSeason: null });
 /** Lazy migration: anything missing or broken → empty. */
 GameState.validStory = s => {
   const o = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, a = v => Array.isArray(v) ? v : [];
@@ -24,7 +24,9 @@ GameState.validStory = s => {
     hurt: o(s.hurt), day: typeof s.day === 'string' ? s.day : null, monthPending: typeof s.monthPending === 'string' ? s.monthPending : null,
     today: s.today && typeof s.today.d === 'string' ? { d: s.today.d, scenes: +s.today.scenes || 0, notes: +s.today.notes || 0 } : null,
     found: a(s.found).filter(f => f && typeof f.id === 'string' && typeof f.key === 'string' && Array.isArray(f.who)),   // v3.34 SIFT
-    siftNote: typeof s.siftNote === 'string' ? s.siftNote : null };
+    siftNote: typeof s.siftNote === 'string' ? s.siftNote : null,
+    roles: Object.fromEntries(Object.entries(o(s.roles)).filter(([, v]) => v === null || typeof v === 'string')),   // v3.34 CASTING
+    rolesSeason: Number.isFinite(s.rolesSeason) ? s.rolesSeason : null };
 };
 GameState.validChron = c => Array.isArray(c) ? c.filter(e => e && typeof e === 'object' && typeof e.t === 'string' && typeof e.d === 'string') : [];
 /** The fact getters by id (scope 'game'). Every STORY_SCHEMA.facts game id must have one (smoke check). */
@@ -110,6 +112,7 @@ const ChronicleMixin = {
     if (st.day && isoDays(st.day, date) > 62) d = isoAdd(date, -62);
     for (; d && d <= date; d = isoAdd(d, 1)) {
       st.day = d;
+      this.castRolesDue?.();   // v3.34 CASTING: the season's roles before the first time.date rule reads them
       this.signal('time.date', { date: d });
       if (weekKey(d) === 'mon') { this.signal('time.week', { week: weekStartOf(d) }); this.siftScan?.(); }   // v3.34 SIFT
       if (d.slice(8) === '01') {

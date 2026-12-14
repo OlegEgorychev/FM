@@ -123,6 +123,7 @@ const StoryRules = {
     let ids = [];
     if (sel.id[0] === '$') { const k = sel.id.slice(1).replace('[0]', ''); const v = ctx[k]; ids = [Array.isArray(v) ? v[0] : v]; }
     else if (sel.id === 'captain') ids = [s.duties?.captain];
+    else if (sel.id === 'role') ids = [s.story?.roles?.[sel.arg]];   // v3.34: an orphaned / unassigned role = an empty slot
     else if (sel.id === 'npc') return STORY_SCHEMA.npcs.some(n => n.id === sel.arg) ? 'npc:' + sel.arg : null;
     else if (sel.id === 'parent') { const k = kidOf(sel.arg); return s.player(k) ? 'parent:' + k : null; }
     else if (sel.id === 'query:bestFriend' || sel.id === 'query:enemy') {

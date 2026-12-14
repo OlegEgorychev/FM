@@ -2460,6 +2460,7 @@ Object.assign(I18N.en, {
   'sf.newKidScores.2': 'First goal in our colours for {k}. The new boy\'s settling in.',
   'sf.captainFirstWin.1': 'First match with {k} as captain, first win.',
   'sf.captainFirstWin.2': '{k} led them out and we won. The armband suits him.',
+  'cast.orphan': "{k}'s gone. I had a feeling his story here wasn't finished.",   // v3.34 CASTING: a kid with a story role left
   'camp.g.btn': '[ SEASON REGISTRATION ] · {n} in camp', 'camp.g.btnTip': 'Register {a}–{b} kids for the season (final)',
   'camp.g.title': 'Season registration', 'camp.g.confirm': 'This is final. The others will leave.', 'camp.g.yes': '[ SUBMIT ]',
   'camp.g.n': 'Gm', 'camp.g.avg': 'Avg', 'camp.g.nTip': 'Internal matches played', 'camp.g.avgTip': 'Average rating in the camp', 'camp.g.clTip': 'Pencil clues',
@@ -2545,6 +2546,7 @@ Object.assign(I18N.ru, {
   'sf.newKidScores.2': '{k} забил первый гол за нас. Новенький обживается.',
   'sf.captainFirstWin.1': 'Первый матч, где капитан — {k}, и первая победа.',
   'sf.captainFirstWin.2': '{k} вывел команду с повязкой, и мы выиграли. Повязка ему идёт.',
+  'cast.orphan': '{k} ушёл. Мне казалось, его история здесь ещё не закончилась.',
   'camp.g.btn': '[ ЗАЯВКА НА СЕЗОН ] · в лагере {n}', 'camp.g.btnTip': 'Заявить {a}–{b} детей на сезон (окончательно)',
   'camp.g.title': 'Заявка на сезон', 'camp.g.confirm': 'Это окончательно. Остальные уйдут.', 'camp.g.yes': '[ ПОДАТЬ ]',
   'camp.g.n': 'Игр', 'camp.g.avg': 'Ср.', 'camp.g.nTip': 'Сыграно внутренних матчей', 'camp.g.avgTip': 'Средняя оценка в лагере', 'camp.g.clTip': 'Зацепки карандаша',

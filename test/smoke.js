@@ -4954,7 +4954,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         out.factLabels = S.facts.every(f => f.label.en && f.label.ru && S.ops[f.type] && (f.type !== 'enum' || f.options.length) && (f.type !== 'number' || f.min < f.max));
         out.uniq = new Set(S.facts.map(f => f.id)).size === S.facts.length;
         out.getters = S.facts.every(f => ({ game: GameState.FACT_GET, kid: GameState.KID_FACT_GET, pair: GameState.PAIR_FACT_GET })[f.scope]?.[f.id]);
-        out.noRole = !S.facts.some(f => f.id === 'kid.role');
+        out.noRole = (f => !f || f.type === 'enum' && f.options[0] === 'none')(S.facts.find(f => f.id === 'kid.role'));   // v3.34: kid.role = the story role (CASTING), never a hidden number
         const attrs = Object.values(ATTR_GROUPS).flat().concat(['potential']);
         out.noHidden = !S.facts.some(f => attrs.some(a => f.id.toLowerCase().includes(a.toLowerCase())));
         out.causes = JSON.stringify(S.facts.find(f => f.id === 'pair.cause').options) === JSON.stringify(['none', ...BOND.CAUSES]);
@@ -5623,7 +5623,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         const { buildJson, OUT } = require(path.join(__dirname, '..', 'tools', 'schema.js'));
         const fresh = buildJson(), disk = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
         const o = JSON.parse(fresh);
-        up = fresh === disk && fresh === buildJson() && JSON.stringify(Object.keys(o)) === JSON.stringify(['version', 'triggers', 'facts', 'families', 'ops', 'effects', 'selectors', 'slotFilters', 'npcs', 'sift', 'assets'])
+        up = fresh === disk && fresh === buildJson() && JSON.stringify(Object.keys(o)) === JSON.stringify(['version', 'triggers', 'facts', 'families', 'ops', 'effects', 'selectors', 'slotFilters', 'npcs', 'sift', 'roles', 'assets'])
           && o.assets.length > 0 && o.assets.every(a => /^assets\/.+\.webp$/.test(a) && fs.existsSync(path.join(__dirname, '..', a)));
         info = up ? '' : fresh !== disk ? 'out of date — run `node tools/schema.js`' : 'bad shape';
       } catch (e) { info = e.message; }
@@ -5814,6 +5814,56 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       const { keys, ...flags } = sf;
       check('v3.34 SIFT: 6 patterns found on a synthetic chronicle, no false finds (window 14 d, friendly skipped, returning kid, next match lost); trigger story.found + kid.story.* facts; sf.* EN + RU with {k} / {b}; validator; siftScan: 6 finds, 1 diary line, no repeats, story.found signals; old saves migrate',
         Object.values(flags).every(Boolean), JSON.stringify(sf));
+    }
+    {   // v3.34 part 5: CASTING — story roles once a season
+      const cr = await page.evaluate(() => {
+        const s = YAM.ui.state, out = {};
+        const bak = JSON.stringify({ chron: s.chronicle, story: s.story, diary: s.diary });
+        const R = STORY_SCHEMA.roles, ids = R.map(r => r.id);
+        // pure: one kid per role, req, fallback any / none, deterministic
+        const poor = new Set(['b']), fits = (r, id) => r.id === 'poorHome' ? poor.has(id) : r.id === 'wellOff' ? !poor.has(id) : true;
+        const c1 = StoryCasting.cast(['c', 'a', 'b'], R, 'seed', fits), c2 = StoryCasting.cast(['a', 'b', 'c'], R, 'seed', fits);
+        const c3 = StoryCasting.cast(['a'], R, 'seed', () => false), c4 = StoryCasting.cast(['a', 'b'], R, 'x', () => true);
+        out.pure = c1.poorHome === 'b' && c1.wellOff !== 'b' && c1.wellOff && c1.wildcard && new Set(Object.values(c1)).size === 3
+          && JSON.stringify(c1) === JSON.stringify(c2) && c3.poorHome === null && c3.wellOff === 'a' && c3.wildcard === null
+          && Object.values(c4).filter(Boolean).length === 2 && c4.wildcard === null;
+        out.schema = JSON.stringify(STORY_SCHEMA.facts.find(f => f.id === 'kid.role').options) === JSON.stringify(['none', ...ids])
+          && STORY_SCHEMA.selectors.some(x => x.id === 'role' && x.arg === 'role') && R.every(r => ['any', 'none'].includes(r.fallback) && Array.isArray(r.req) && r.label.en && r.label.ru)
+          && JSON.stringify(storySel('role:wildcard')) === JSON.stringify({ id: 'role', arg: 'wildcard' });
+        const vr = (sel, iff) => StoryValidate([{ id: 'x_cr', trigger: { type: 'kid.join' }, if: iff, insert: { kind: 'dialogue', cast: { kid: { sel } },
+          nodes: [{ id: 'n1', speaker: 'kid', variants: [{ text: 'sr.x' }], choices: [] }] } }], { en: { 'sr.x': 'a' }, ru: { 'sr.x': 'b' } }).errors;
+        out.validator = vr('role:nope').some(e => /no story role/.test(e.msg)) && !vr('role:wildcard').some(e => /role|selector/.test(e.msg))
+          && R.every(r => !vr('$kid', r.req).some(e => /fact|condition|brings/.test(e.msg)));
+        out.i18n = ['en', 'ru'].every(l => (I18N[l]['cast.orphan'] || '').includes('{k}'));
+        out.migrate = (v => v.rolesSeason === null && JSON.stringify(v.roles) === '{}')(GameState.validStory({ fired: {} }))
+          && GameState.validStory({ roles: { wildcard: 'g1', poorHome: null, bad: 5 }, rolesSeason: 2026 }).roles.bad === undefined;
+        // runtime: the morning clock casts once a season (old saves too), the camp / no squad phases wait
+        const st = s.story;
+        if (s.noSquad || s.camp?.open) return { skip: true };
+        st.rolesSeason = null; st.roles = {}; st.day = isoAdd(s.calendar.date, -1);
+        s.timeTick(s.calendar.date);
+        out.tick = s.story.rolesSeason === s.season && Object.keys(s.story.roles).length === ids.length;
+        const roles = { ...s.story.roles }, kids = Object.values(roles).filter(Boolean);
+        out.once = !s.castRolesDue() && new Set(kids).size === kids.length && kids.every(id => s.player(id))
+          && (roles.poorHome == null ? !s.squad.some(p => p.wealth === 'poor') : s.player(roles.poorHome).wealth === 'poor')
+          && !!roles.wellOff && JSON.stringify(s.castRoles()) === JSON.stringify(roles);
+        const k = roles.wildcard || kids[0], rid = Object.keys(roles).find(r => roles[r] === k), other = s.squad.find(p => !kids.includes(p.id));
+        out.fact = s.fact('kid.role', k) === rid && (!other || s.fact('kid.role', other.id) === 'none')
+          && StoryRules.test(s, [{ f: 'kid.role', of: '$kid', op: '=', v: rid }], { kid: k });
+        const rule = { id: 'x_cr', trigger: { type: 'kid.join' }, insert: { kind: 'dialogue', cast: { who: { sel: 'role:' + rid } } } };
+        out.selector = StoryRules.castFor(s, rule, {})?.who === k;
+        // orphaned: the kid leaves → null, one quiet line, the rule's slot is empty (skipped)
+        const p = s.player(k), d0 = s.diary.length, lost = s.orphanRoles(p);
+        out.orphan = JSON.stringify(lost) === JSON.stringify([rid]) && s.story.roles[rid] === null && s.diary[s.diary.length - 1].key === 'cast.orphan'
+          && s.diary.length === Math.min(80, d0 + 1) && StoryRules.castFor(s, rule, {}) === null && s.orphanRoles(p).length === 0
+          && s.fact('kid.role', k) === 'none';
+        const b = JSON.parse(bak); s.chronicle = b.chron; s.story = GameState.validStory(b.story); s.diary = b.diary; s._facts = null;
+        out.roles = roles;
+        return out;
+      });
+      const { roles, ...flags } = cr;
+      check('v3.34 CASTING: roles by req + seeded, one kid per role, fallback any / none; morning clock casts once a season (old saves too), not in camp; kid.role fact + role:<id> selector; leaver → orphaned role, one quiet diary line, slot empty → rule skipped; validator; cast.orphan EN + RU; migration',
+        cr.skip || Object.values(flags).every(Boolean), JSON.stringify(cr));
     }
   } catch (e) {
     check('no exception during run', false, e.message.split('\n').slice(0, 3).join(' / '));

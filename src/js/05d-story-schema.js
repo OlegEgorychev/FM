@@ -9,6 +9,7 @@
    - ops: the condition operators allowed per fact type.
    - effects: the v1 effect catalog with its limits (a rule cannot push the economy further; stronger = code, on purpose).
    - npcs: adults for labels (dialogue casting comes in v3.33).
+   - roles (v3.34): story roles handed out at the season start (selector role:<id>, fact kid.role).
    Labels are for the editor and DEBUG.EXE (developer tools), EN + RU.
    ========================================================= */
 const STORY_SCHEMA = {
@@ -78,6 +79,8 @@ const STORY_SCHEMA = {
     { id: 'kid.wealth', group: 'kid', scope: 'kid', type: 'enum', options: ['rich', 'middle', 'poor'], label: { en: 'Family wealth (band)', ru: 'Достаток семьи (полоса)' } },
     { id: 'kid.isCaptain', group: 'kid', scope: 'kid', type: 'bool', label: { en: 'Captain', ru: 'Капитан' } },
     { id: 'kid.injuriesSeason', group: 'kid', scope: 'kid', type: 'number', min: 0, max: 20, label: { en: 'Injuries this season', ru: 'Травм за сезон' } },   // v3.33
+    // v3.34 CASTING: the story role the kid got this season ('none' = no role); options = STORY_SCHEMA.roles ids
+    { id: 'kid.role', group: 'kid', scope: 'kid', type: 'enum', options: ['none', 'poorHome', 'wellOff', 'wildcard'], label: { en: 'Story role', ru: 'Сюжетная роль' } },
     // v3.34 SIFT: this season's stories the kid is in (one fact per kid pattern of STORY_SCHEMA.sift)
     { id: 'kid.story.benchToHero', group: 'kid', scope: 'kid', type: 'bool', label: { en: 'Story: from the bench to a goal', ru: 'История: со скамейки — в голы' } },
     { id: 'kid.story.comeback', group: 'kid', scope: 'kid', type: 'bool', label: { en: 'Story: back from injury and scored', ru: 'История: вернулся после травмы и забил' } },
@@ -123,6 +126,7 @@ const STORY_SCHEMA = {
     { id: '$prev', arg: null, kind: 'kid', ctx: '$prev', label: { en: 'The previous captain', ru: 'Прежний капитан' } },
     { id: '$scorers[0]', arg: null, kind: 'kid', ctx: '$scorers', label: { en: 'The first scorer', ru: 'Автор первого гола' } },
     { id: 'captain', arg: null, kind: 'kid', label: { en: 'The captain', ru: 'Капитан' } },
+    { id: 'role', arg: 'role', kind: 'kid', label: { en: 'The kid with a story role', ru: 'Ребёнок с сюжетной ролью' } },   // v3.34 CASTING
     { id: 'npc', arg: 'npc', kind: 'adult', label: { en: 'An adult (NPC)', ru: 'Взрослый (NPC)' } },
     { id: 'parent', arg: 'slot', kind: 'adult', label: { en: "A kid's parent", ru: 'Родитель ребёнка' } },
     { id: 'query:bestFriend', arg: 'slot', kind: 'kid', label: { en: 'Best friend of…', ru: 'Лучший друг…' } },
@@ -162,6 +166,17 @@ const STORY_SCHEMA = {
     { id: 'captainFirstWin', label: { en: 'New captain → win next match', ru: 'Новый капитан → победа в следующем матче' }, who: ['k'], steps: [
       { t: 'captain.change', bind: { k: 'kid' } },
       { t: 'match.end', eq: { res: 'W' }, first: true }] },
+  ],
+  /* v3.34 CASTING — story roles, handed out once a season (StoryCasting in 05i-casting.js). A role = id, label, req (conditions on the
+     kid, the rules' language, the kid is $kid: { f: 'kid.wealth', of: '$kid', op: '=', v: 'poor' }), fallback: 'any' (nobody fits →
+     any kid without a role) | 'none' (the role stays empty). Schema order = casting order. One kid — one role.
+     v3.34: STUBS (the mechanism only) — the real roles and their requirements come with "Moving In" (v3.35). */
+  roles: [
+    { id: 'poorHome', stub: true, label: { en: 'Stub: a kid from a hard-up family', ru: 'Заглушка: ребёнок из бедной семьи' }, fallback: 'none',
+      req: [{ f: 'kid.wealth', of: '$kid', op: '=', v: 'poor' }] },
+    { id: 'wellOff', stub: true, label: { en: 'Stub: a kid from a well-off family', ru: 'Заглушка: ребёнок из обеспеченной семьи' }, fallback: 'any',
+      req: [{ f: 'kid.wealth', of: '$kid', op: '!=', v: 'poor' }] },
+    { id: 'wildcard', stub: true, label: { en: 'Stub: anyone', ru: 'Заглушка: кто угодно' }, fallback: 'none', req: [] },
   ],
   npcs: [
     { id: 'bailey', name: { en: 'Mr Bailey', ru: 'мистер Бейли' } },

@@ -8,7 +8,7 @@
 const storySel = sel => {
   if (typeof sel !== 'string' || !sel) return null;
   let m = /^(query:\w+)\(([\w.]+)\)$/.exec(sel); if (m) return { id: m[1], arg: m[2] };
-  m = /^(npc|parent):([\w]+)$/.exec(sel); if (m) return { id: m[1], arg: m[2] };
+  m = /^(npc|parent|role):([\w]+)$/.exec(sel); if (m) return { id: m[1], arg: m[2] };
   return /^(\$\w+(\[0\])?|captain|query:witness)$/.test(sel) ? { id: sel, arg: null } : null;
 };
 const StoryValidate = (rules, text, { schema = STORY_SCHEMA, assets = null } = {}) => {
@@ -50,6 +50,7 @@ const StoryValidate = (rules, text, { schema = STORY_SCHEMA, assets = null } = {
         if (sd.arg === 'slot' && !seen.includes(sel.arg) && !ctxVars.has(sel.arg)) err(id, `slot ${name}: "${sel.arg}" is not an earlier slot`);
         if (sd.arg === 'fact' && (F[sel.arg]?.scope !== 'kid' || F[sel.arg]?.type !== 'number')) err(id, `slot ${name}: "${sel.arg}" is not a number kid fact`);
         if (sd.arg === 'npc' && !schema.npcs.some(n => n.id === sel.arg)) err(id, `slot ${name}: no NPC "${sel.arg}"`);
+        if (sd.arg === 'role' && !(schema.roles || []).some(x => x.id === sel.arg)) err(id, `slot ${name}: no story role "${sel.arg}"`);   // v3.34
       }
       for (const f of def.filter || []) if (!(schema.slotFilters || []).some(x => x.id === f)) err(id, `slot ${name}: unknown filter "${f}"`);
       const oe = def.onEmpty || 'drop';

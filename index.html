@@ -6270,6 +6270,7 @@ Object.assign(I18N.en, {
   'sf.newKidScores.2': 'First goal in our colours for {k}. The new boy\'s settling in.',
   'sf.captainFirstWin.1': 'First match with {k} as captain, first win.',
   'sf.captainFirstWin.2': '{k} led them out and we won. The armband suits him.',
+  'cast.orphan': "{k}'s gone. I had a feeling his story here wasn't finished.",   // v3.34 CASTING: a kid with a story role left
   'camp.g.btn': '[ SEASON REGISTRATION ] · {n} in camp', 'camp.g.btnTip': 'Register {a}–{b} kids for the season (final)',
   'camp.g.title': 'Season registration', 'camp.g.confirm': 'This is final. The others will leave.', 'camp.g.yes': '[ SUBMIT ]',
   'camp.g.n': 'Gm', 'camp.g.avg': 'Avg', 'camp.g.nTip': 'Internal matches played', 'camp.g.avgTip': 'Average rating in the camp', 'camp.g.clTip': 'Pencil clues',
@@ -6355,6 +6356,7 @@ Object.assign(I18N.ru, {
   'sf.newKidScores.2': '{k} забил первый гол за нас. Новенький обживается.',
   'sf.captainFirstWin.1': 'Первый матч, где капитан — {k}, и первая победа.',
   'sf.captainFirstWin.2': '{k} вывел команду с повязкой, и мы выиграли. Повязка ему идёт.',
+  'cast.orphan': '{k} ушёл. Мне казалось, его история здесь ещё не закончилась.',
   'camp.g.btn': '[ ЗАЯВКА НА СЕЗОН ] · в лагере {n}', 'camp.g.btnTip': 'Заявить {a}–{b} детей на сезон (окончательно)',
   'camp.g.title': 'Заявка на сезон', 'camp.g.confirm': 'Это окончательно. Остальные уйдут.', 'camp.g.yes': '[ ПОДАТЬ ]',
   'camp.g.n': 'Игр', 'camp.g.avg': 'Ср.', 'camp.g.nTip': 'Сыграно внутренних матчей', 'camp.g.avgTip': 'Средняя оценка в лагере', 'camp.g.clTip': 'Зацепки карандаша',
@@ -8433,6 +8435,7 @@ class GameState {
     const id = p.id, slot = this.lineup.indexOf(id);
     this.squad = this.squad.filter(x => x !== p);
     this.signal('kid.leave', { kid: id, why: to });   // v3.32
+    this.orphanRoles?.(p);   // v3.34 CASTING
     if (slot >= 0) {
       const bench = this.squad.filter(x => !this.lineup.includes(x.id));
       const want = slot === 0 ? 'GK' : LINE_POS[this.slots()[slot].line];
@@ -10605,6 +10608,7 @@ for (const k of Object.keys(CampMixin)) GameState.prototype[k] = CampMixin[k];
    - ops: the condition operators allowed per fact type.
    - effects: the v1 effect catalog with its limits (a rule cannot push the economy further; stronger = code, on purpose).
    - npcs: adults for labels (dialogue casting comes in v3.33).
+   - roles (v3.34): story roles handed out at the season start (selector role:<id>, fact kid.role).
    Labels are for the editor and DEBUG.EXE (developer tools), EN + RU.
    ========================================================= */
 const STORY_SCHEMA = {
@@ -10674,6 +10678,8 @@ const STORY_SCHEMA = {
     { id: 'kid.wealth', group: 'kid', scope: 'kid', type: 'enum', options: ['rich', 'middle', 'poor'], label: { en: 'Family wealth (band)', ru: 'Достаток семьи (полоса)' } },
     { id: 'kid.isCaptain', group: 'kid', scope: 'kid', type: 'bool', label: { en: 'Captain', ru: 'Капитан' } },
     { id: 'kid.injuriesSeason', group: 'kid', scope: 'kid', type: 'number', min: 0, max: 20, label: { en: 'Injuries this season', ru: 'Травм за сезон' } },   // v3.33
+    // v3.34 CASTING: the story role the kid got this season ('none' = no role); options = STORY_SCHEMA.roles ids
+    { id: 'kid.role', group: 'kid', scope: 'kid', type: 'enum', options: ['none', 'poorHome', 'wellOff', 'wildcard'], label: { en: 'Story role', ru: 'Сюжетная роль' } },
     // v3.34 SIFT: this season's stories the kid is in (one fact per kid pattern of STORY_SCHEMA.sift)
     { id: 'kid.story.benchToHero', group: 'kid', scope: 'kid', type: 'bool', label: { en: 'Story: from the bench to a goal', ru: 'История: со скамейки — в голы' } },
     { id: 'kid.story.comeback', group: 'kid', scope: 'kid', type: 'bool', label: { en: 'Story: back from injury and scored', ru: 'История: вернулся после травмы и забил' } },
@@ -10719,6 +10725,7 @@ const STORY_SCHEMA = {
     { id: '$prev', arg: null, kind: 'kid', ctx: '$prev', label: { en: 'The previous captain', ru: 'Прежний капитан' } },
     { id: '$scorers[0]', arg: null, kind: 'kid', ctx: '$scorers', label: { en: 'The first scorer', ru: 'Автор первого гола' } },
     { id: 'captain', arg: null, kind: 'kid', label: { en: 'The captain', ru: 'Капитан' } },
+    { id: 'role', arg: 'role', kind: 'kid', label: { en: 'The kid with a story role', ru: 'Ребёнок с сюжетной ролью' } },   // v3.34 CASTING
     { id: 'npc', arg: 'npc', kind: 'adult', label: { en: 'An adult (NPC)', ru: 'Взрослый (NPC)' } },
     { id: 'parent', arg: 'slot', kind: 'adult', label: { en: "A kid's parent", ru: 'Родитель ребёнка' } },
     { id: 'query:bestFriend', arg: 'slot', kind: 'kid', label: { en: 'Best friend of…', ru: 'Лучший друг…' } },
@@ -10758,6 +10765,17 @@ const STORY_SCHEMA = {
     { id: 'captainFirstWin', label: { en: 'New captain → win next match', ru: 'Новый капитан → победа в следующем матче' }, who: ['k'], steps: [
       { t: 'captain.change', bind: { k: 'kid' } },
       { t: 'match.end', eq: { res: 'W' }, first: true }] },
+  ],
+  /* v3.34 CASTING — story roles, handed out once a season (StoryCasting in 05i-casting.js). A role = id, label, req (conditions on the
+     kid, the rules' language, the kid is $kid: { f: 'kid.wealth', of: '$kid', op: '=', v: 'poor' }), fallback: 'any' (nobody fits →
+     any kid without a role) | 'none' (the role stays empty). Schema order = casting order. One kid — one role.
+     v3.34: STUBS (the mechanism only) — the real roles and their requirements come with "Moving In" (v3.35). */
+  roles: [
+    { id: 'poorHome', stub: true, label: { en: 'Stub: a kid from a hard-up family', ru: 'Заглушка: ребёнок из бедной семьи' }, fallback: 'none',
+      req: [{ f: 'kid.wealth', of: '$kid', op: '=', v: 'poor' }] },
+    { id: 'wellOff', stub: true, label: { en: 'Stub: a kid from a well-off family', ru: 'Заглушка: ребёнок из обеспеченной семьи' }, fallback: 'any',
+      req: [{ f: 'kid.wealth', of: '$kid', op: '!=', v: 'poor' }] },
+    { id: 'wildcard', stub: true, label: { en: 'Stub: anyone', ru: 'Заглушка: кто угодно' }, fallback: 'none', req: [] },
   ],
   npcs: [
     { id: 'bailey', name: { en: 'Mr Bailey', ru: 'мистер Бейли' } },
@@ -11597,7 +11615,7 @@ const STORY_TEXT = STORY_DATA.text;
    ========================================================= */
 GameState.onSignal = null;   // (state, type, ctx) — the rules runtime plugs in here
 GameState.TIME_SIGNALS = ['time.date', 'time.window', 'time.week', 'time.month'];
-GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {}, hurt: {}, day: null, monthPending: null, today: null, found: [], siftNote: null });
+GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {}, hurt: {}, day: null, monthPending: null, today: null, found: [], siftNote: null, roles: {}, rolesSeason: null });
 /** Lazy migration: anything missing or broken → empty. */
 GameState.validStory = s => {
   const o = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, a = v => Array.isArray(v) ? v : [];
@@ -11606,7 +11624,9 @@ GameState.validStory = s => {
     hurt: o(s.hurt), day: typeof s.day === 'string' ? s.day : null, monthPending: typeof s.monthPending === 'string' ? s.monthPending : null,
     today: s.today && typeof s.today.d === 'string' ? { d: s.today.d, scenes: +s.today.scenes || 0, notes: +s.today.notes || 0 } : null,
     found: a(s.found).filter(f => f && typeof f.id === 'string' && typeof f.key === 'string' && Array.isArray(f.who)),   // v3.34 SIFT
-    siftNote: typeof s.siftNote === 'string' ? s.siftNote : null };
+    siftNote: typeof s.siftNote === 'string' ? s.siftNote : null,
+    roles: Object.fromEntries(Object.entries(o(s.roles)).filter(([, v]) => v === null || typeof v === 'string')),   // v3.34 CASTING
+    rolesSeason: Number.isFinite(s.rolesSeason) ? s.rolesSeason : null };
 };
 GameState.validChron = c => Array.isArray(c) ? c.filter(e => e && typeof e === 'object' && typeof e.t === 'string' && typeof e.d === 'string') : [];
 /** The fact getters by id (scope 'game'). Every STORY_SCHEMA.facts game id must have one (smoke check). */
@@ -11692,6 +11712,7 @@ const ChronicleMixin = {
     if (st.day && isoDays(st.day, date) > 62) d = isoAdd(date, -62);
     for (; d && d <= date; d = isoAdd(d, 1)) {
       st.day = d;
+      this.castRolesDue?.();   // v3.34 CASTING: the season's roles before the first time.date rule reads them
       this.signal('time.date', { date: d });
       if (weekKey(d) === 'mon') { this.signal('time.week', { week: weekStartOf(d) }); this.siftScan?.(); }   // v3.34 SIFT
       if (d.slice(8) === '01') {
@@ -11781,7 +11802,7 @@ Object.defineProperty(GameState.prototype, 'chronicle', { get() { return this.ch
 const storySel = sel => {
   if (typeof sel !== 'string' || !sel) return null;
   let m = /^(query:\w+)\(([\w.]+)\)$/.exec(sel); if (m) return { id: m[1], arg: m[2] };
-  m = /^(npc|parent):([\w]+)$/.exec(sel); if (m) return { id: m[1], arg: m[2] };
+  m = /^(npc|parent|role):([\w]+)$/.exec(sel); if (m) return { id: m[1], arg: m[2] };
   return /^(\$\w+(\[0\])?|captain|query:witness)$/.test(sel) ? { id: sel, arg: null } : null;
 };
 const StoryValidate = (rules, text, { schema = STORY_SCHEMA, assets = null } = {}) => {
@@ -11823,6 +11844,7 @@ const StoryValidate = (rules, text, { schema = STORY_SCHEMA, assets = null } = {
         if (sd.arg === 'slot' && !seen.includes(sel.arg) && !ctxVars.has(sel.arg)) err(id, `slot ${name}: "${sel.arg}" is not an earlier slot`);
         if (sd.arg === 'fact' && (F[sel.arg]?.scope !== 'kid' || F[sel.arg]?.type !== 'number')) err(id, `slot ${name}: "${sel.arg}" is not a number kid fact`);
         if (sd.arg === 'npc' && !schema.npcs.some(n => n.id === sel.arg)) err(id, `slot ${name}: no NPC "${sel.arg}"`);
+        if (sd.arg === 'role' && !(schema.roles || []).some(x => x.id === sel.arg)) err(id, `slot ${name}: no story role "${sel.arg}"`);   // v3.34
       }
       for (const f of def.filter || []) if (!(schema.slotFilters || []).some(x => x.id === f)) err(id, `slot ${name}: unknown filter "${f}"`);
       const oe = def.onEmpty || 'drop';
@@ -12108,6 +12130,77 @@ if (typeof GameState !== 'undefined') {
   };
   for (const k of Object.keys(SiftMixin)) GameState.prototype[k] = SiftMixin[k];
   for (const p of STORY_SCHEMA.sift || []) if (p.who.length) GameState.KID_FACT_GET['kid.story.' + p.id] = (s, k) => s.inStory(k.id, p.id);
+}
+/* =========================================================
+   v3.34 "Rehearsal" — CASTING: story roles handed out once a season (spec claude/spec-v3.34-repeticiya.md §2 part 5).
+   The roles are data: STORY_SCHEMA.roles (05d) — id, label, req (conditions on $kid), fallback 'any' | 'none'.
+   StoryCasting.cast() is pure (kids + roles + seed + a req test in, { roleId: kidId | null } out).
+   Runtime (GameState mixin, below):
+     castRolesDue() — every morning before time.date: once the squad is final (no squad phase over, the camp registered) and this
+       season has no roles yet (old saves included) → castRoles(). state.story.roles = { roleId: kidId | null }, rolesSeason.
+     orphanRoles(p) — a kid left: his role → null (orphaned), one quiet diary line; rules with role:<id> then skip (empty slot).
+   No RNG draws from the game's streams (seeded by world + season + role id).
+   ========================================================= */
+const StoryCasting = {
+  /** { roleId: kidId | null }. kids = ids; test(roleDef, kidId) → does the kid meet req. Schema order; one kid — one role. */
+  cast(kids, roles, seed, test) {
+    const out = {}, taken = new Set(), pool = [...kids].sort();
+    for (const r of roles || []) {
+      const free = pool.filter(id => !taken.has(id));
+      let cand = free.filter(id => test(r, id));
+      if (!cand.length && r.fallback === 'any') cand = free;
+      if (!cand.length) { out[r.id] = null; continue; }
+      const id = cand[Math.floor(seeded('role#' + seed + '#' + r.id)() * cand.length)];
+      out[r.id] = id; taken.add(id);
+    }
+    return out;
+  },
+};
+
+if (typeof GameState !== 'undefined') {
+  const CastingMixin = {
+    /** The seed of this season's casting: the world (same as the camp / poster streams) + the season. */
+    seasonSeed() { return GameState.worldSeedOf(this.globalPlayers || this.squad) + '#' + this.season; },
+    /** Does a kid meet a role's requirements (the rules' condition language, the kid = $kid). */
+    storyRoleFits(role, kidId) {
+      const req = role?.req;
+      if (!req || (Array.isArray(req) && !req.length)) return true;
+      return typeof StoryRules !== 'undefined' ? !!StoryRules.test(this, req, { kid: kidId }) : true;
+    },
+    /** Hand out this season's roles (force = DEBUG "Recast roles"). Returns state.story.roles. */
+    castRoles() {
+      const st = this.story || (this.story = GameState.freshStory());
+      st.roles = StoryCasting.cast(this.squad.map(p => p.id), STORY_SCHEMA.roles, this.seasonSeed(), (r, id) => this.storyRoleFits(r, id));
+      st.rolesSeason = this.season;
+      this._facts = null;
+      return st.roles;
+    },
+    /** The squad is final and this season is not cast yet → cast. Never throws into gameplay. */
+    castRolesDue() {
+      try {
+        const st = this.story || (this.story = GameState.freshStory());
+        if (this.noSquad || this.camp?.open || !this.squad.length || st.rolesSeason === this.season) return false;
+        this.castRoles();
+        return true;
+      } catch (err) { console.warn('casting', err); return false; }
+    },
+    /** A kid left: his role is orphaned (null) — one quiet diary line, no other effect. */
+    orphanRoles(p) {
+      const st = this.story;
+      if (!st?.roles || !p) return [];
+      const lost = Object.keys(st.roles).filter(r => st.roles[r] === p.id);
+      for (const r of lost) st.roles[r] = null;
+      if (lost.length && this.calendar?.date) this.addDiary({ date: this.calendar.date, key: 'cast.orphan', vars: { k: { name: p.name } }, cls: 'ev' });
+      return lost;
+    },
+    /** The kid's role id or null (fact kid.role → 'none'). */
+    roleOf(kidId) {
+      const r = this.story?.roles || {};
+      return Object.keys(r).find(x => r[x] === kidId) || null;
+    },
+  };
+  for (const k of Object.keys(CastingMixin)) GameState.prototype[k] = CastingMixin[k];
+  GameState.KID_FACT_GET['kid.role'] = (s, p) => s.roleOf(p.id) || 'none';
 }
 /* =========================================================
    MATCH ENGINE
@@ -15187,6 +15280,8 @@ class DebugConsole {
       ${why}
       <p class="dbg-st-kv" id="dbg-st-sift"><b>SIFT</b> ${esc((st.found || []).filter(f => f.s === s.season).map(f => `${f.id}${f.noted ? '✎' : ''} ${f.who.map(id => s.player(id) ? squadName(s.player(id), s.squad) : id).join('+') || 'team'} ${f.d}`).join(' · ') || '—')}
         <button class="btn" type="button" data-cheat="st:sift">SIFT now</button></p>
+      <p class="dbg-st-kv" id="dbg-st-roles"><b>ROLES</b> ${st.rolesSeason === s.season ? '' : '(not cast this season) '}${esc((STORY_SCHEMA.roles || []).map(r => { const id = st.roles?.[r.id]; return `${r.id} → ${id == null ? (r.id in (st.roles || {}) ? '∅ orphaned / nobody' : '—') : s.player(id) ? squadName(s.player(id), s.squad) : id}`; }).join(' · ') || '—')}
+        <button class="btn" type="button" data-cheat="st:recast">Recast roles</button></p>
       <p class="dbg-st-kv" id="dbg-st-kv"><b>flags</b> ${kv(st.flags)}<br><b>counters</b> ${kv(st.counts)}<br><b>queue</b> ${esc(q)}<br><b>scheduled</b> ${esc(sc)}</p></div>`;
   }
   /** v3.32: Go to date — Quick Sim fast-forward (the `reference` script answers windows); stops at the date, a story cutscene, the end or the season end. */
@@ -15275,6 +15370,7 @@ class DebugConsole {
       if (a.startsWith('sel:')) { this.stRule = a.slice(4); this.render(); return; }
       if (a === 'reset') { const st = R.st(s); st.fired = {}; st.queue = []; st.today = null; this.msg = L.t('dbg.st.resetDone'); }
       else if (a === 'sift') { const n = s.siftScan().length; s.save(); this.msg = `SIFT: +${n}`; }   // v3.34
+      else if (a === 'recast') { const r = s.castRoles(); s.save(); this.msg = `ROLES: ${Object.values(r).filter(Boolean).length}/${Object.keys(r).length}`; }   // v3.34 CASTING
       else if (a === 'export') { this.exportChronicle(); this.msg = L.t('dbg.st.exported', { n: s.chronicle.length }); this.render(); return; }
       else if (a === 'goto') {
         if (eng || ui.events.active || ui.cal.running || s.phase !== 'calendar') { this.msg = L.t('dbg.busy'); this.render(); return; }
@@ -18395,6 +18491,7 @@ const StoryRules = {
     let ids = [];
     if (sel.id[0] === '$') { const k = sel.id.slice(1).replace('[0]', ''); const v = ctx[k]; ids = [Array.isArray(v) ? v[0] : v]; }
     else if (sel.id === 'captain') ids = [s.duties?.captain];
+    else if (sel.id === 'role') ids = [s.story?.roles?.[sel.arg]];   // v3.34: an orphaned / unassigned role = an empty slot
     else if (sel.id === 'npc') return STORY_SCHEMA.npcs.some(n => n.id === sel.arg) ? 'npc:' + sel.arg : null;
     else if (sel.id === 'parent') { const k = kidOf(sel.arg); return s.player(k) ? 'parent:' + k : null; }
     else if (sel.id === 'query:bestFriend' || sel.id === 'query:enemy') {

@@ -1150,6 +1150,7 @@ class GameState {
     const id = p.id, slot = this.lineup.indexOf(id);
     this.squad = this.squad.filter(x => x !== p);
     this.signal('kid.leave', { kid: id, why: to });   // v3.32
+    this.orphanRoles?.(p);   // v3.34 CASTING
     if (slot >= 0) {
       const bench = this.squad.filter(x => !this.lineup.includes(x.id));
       const want = slot === 0 ? 'GK' : LINE_POS[this.slots()[slot].line];

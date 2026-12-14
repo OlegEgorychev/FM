@@ -392,7 +392,7 @@ function selOf(id, arg) {
 }
 function selArgDefault(r, id, name) {
   const d = SCH.selectors.find(x => x.id === id), prev = Object.keys(r.insert.cast || {}).filter(n => n !== name);
-  return d?.arg === 'slot' ? prev[0] || 'kid' : d?.arg === 'fact' ? kidNumFacts()[0].id : d?.arg === 'npc' ? SCH.npcs[0].id : null;
+  return d?.arg === 'slot' ? prev[0] || 'kid' : d?.arg === 'fact' ? kidNumFacts()[0].id : d?.arg === 'npc' ? SCH.npcs[0].id : d?.arg === 'role' ? (SCH.roles || [])[0]?.id || null : null;
 }
 function castHTML(r) {
   const c = r.insert?.cast || {}, names = Object.keys(c), ctx = new Set(ctxVars(r));
@@ -401,7 +401,8 @@ function castHTML(r) {
     const sels = SCH.selectors.filter(x => !x.ctx || ctx.has(x.ctx)).map(x => [x.id, `${x.id} — ${x.label.en}`]);
     const arg = sd?.arg === 'slot' ? `<select data-k="cs.${n}.arg">${opts(earlier.map(x => [x, x]), sp.arg)}</select>`
       : sd?.arg === 'fact' ? `<select data-k="cs.${n}.arg">${opts(kidNumFacts().map(f => [f.id, f.id]), sp.arg)}</select>`
-      : sd?.arg === 'npc' ? `<select data-k="cs.${n}.arg">${opts(SCH.npcs.map(x => [x.id, x.name.en]), sp.arg)}</select>` : '';
+      : sd?.arg === 'npc' ? `<select data-k="cs.${n}.arg">${opts(SCH.npcs.map(x => [x.id, x.name.en]), sp.arg)}</select>`
+      : sd?.arg === 'role' ? `<select data-k="cs.${n}.arg" title="v3.34 story role: empty if nobody got it or the kid left">${opts((SCH.roles || []).map(x => [x.id, x.id + (x.stub ? ' (stub)' : '')]), sp.arg)}</select>` : '';
     const filt = sd?.kind === 'kid' ? SCH.slotFilters.map(f => `<label title="${esc(f.label.en)}"><input type="checkbox" data-k="cs.${n}.filter.${f.id}" ${(d.filter || []).includes(f.id) ? 'checked' : ''}>${f.id}</label>`).join(' ') : '';
     return `<div class="row slotrow"><input data-k="cs.${n}.name" value="${esc(n)}" size="8" title="slot name: $${esc(n)} in conditions, {${esc(n)}} in text">
       <select data-k="cs.${n}.sel">${opts(sels, sp.id)}</select>${arg}${filt}

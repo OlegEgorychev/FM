@@ -695,6 +695,22 @@
       }
     },
     {
+      "id": "kid.role",
+      "group": "kid",
+      "scope": "kid",
+      "type": "enum",
+      "options": [
+        "none",
+        "poorHome",
+        "wellOff",
+        "wildcard"
+      ],
+      "label": {
+        "en": "Story role",
+        "ru": "Сюжетная роль"
+      }
+    },
+    {
       "id": "kid.story.benchToHero",
       "group": "kid",
       "scope": "kid",
@@ -1106,6 +1122,15 @@
       }
     },
     {
+      "id": "role",
+      "arg": "role",
+      "kind": "kid",
+      "label": {
+        "en": "The kid with a story role",
+        "ru": "Ребёнок с сюжетной ролью"
+      }
+    },
+    {
       "id": "npc",
       "arg": "npc",
       "kind": "adult",
@@ -1402,6 +1427,52 @@
           "first": true
         }
       ]
+    }
+  ],
+  "roles": [
+    {
+      "id": "poorHome",
+      "stub": true,
+      "label": {
+        "en": "Stub: a kid from a hard-up family",
+        "ru": "Заглушка: ребёнок из бедной семьи"
+      },
+      "fallback": "none",
+      "req": [
+        {
+          "f": "kid.wealth",
+          "of": "$kid",
+          "op": "=",
+          "v": "poor"
+        }
+      ]
+    },
+    {
+      "id": "wellOff",
+      "stub": true,
+      "label": {
+        "en": "Stub: a kid from a well-off family",
+        "ru": "Заглушка: ребёнок из обеспеченной семьи"
+      },
+      "fallback": "any",
+      "req": [
+        {
+          "f": "kid.wealth",
+          "of": "$kid",
+          "op": "!=",
+          "v": "poor"
+        }
+      ]
+    },
+    {
+      "id": "wildcard",
+      "stub": true,
+      "label": {
+        "en": "Stub: anyone",
+        "ru": "Заглушка: кто угодно"
+      },
+      "fallback": "none",
+      "req": []
     }
   ],
   "assets": [
