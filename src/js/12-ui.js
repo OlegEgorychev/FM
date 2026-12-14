@@ -1257,9 +1257,11 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     this.profile.close();
     return this.events.fire('capassign', s.calendar.date, { cast: { kid: id } });
   }
-  /** v3.25: why [ Have a word ] is greyed (busy like the office, 0 AP, talked this week) — or null. */
+  /** v3.25: why [ Have a word ] is greyed (busy like the office, not at the club (v3.33.3), 0 AP, talked this week) — or null. */
   talkBlock(id) {
     if (this.events.active || (this.engine && !this.engine.finished) || this.cal.running || this.state.noSquad) return 'office.blk.busy';
+    const where = this.officeBlock(id);   // v3.33.3: only a kid who is at the club right now (same rule as the office)
+    if (where === 'office.blk.absent' || where === 'office.blk.notHere') return where;
     return this.state.talkBlock(id);
   }
   /** v3.25 the talk one-on-one: 1 AP for TALK.QUESTIONS questions, then the window closes. */

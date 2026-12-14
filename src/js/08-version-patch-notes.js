@@ -2,8 +2,21 @@
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.33.2';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.33.3';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.33.3', name: { en: 'Empty Locker', ru: 'Пустой шкафчик' },
+    en: [
+      'Fix: "Have a word" is now only for kids who are at the club — the same rule as the office.',
+      'On a training or match day: only the kids who turned up in the locker room (not the truants, the exhausted, the injured or the ones kept home).',
+      'On Monday (after the briefing) everyone is at the club. On other days nobody is, so the button waits.',
+      'For a kid who isn\'t here the button reads [ PLAYER NOT AT FACILITY ], and no action point is spent.',
+    ],
+    ru: [
+      'Исправлено: «Поговорить» теперь только с теми, кто на базе — по тому же правилу, что и кабинет.',
+      'В день тренировки или матча — только с теми, кто пришёл в раздевалку (не с прогульщиками, уставшими, травмированными и оставленными дома).',
+      'В понедельник (после сводки) на базе все. В остальные дни никого нет — кнопка ждёт.',
+      'Для игрока, которого нет, кнопка показывает [ ИГРОКА НЕТ В КЛУБЕ ], очки действий не тратятся.',
+    ] },
   { v: '3.33.2', name: { en: 'Power On', ru: 'Включение' },
     en: [
       'New start-up screen: the game now boots like a 1998 PC — a BIOS check on a black screen, then a Win98-style splash with clouds and a moving stripe.',

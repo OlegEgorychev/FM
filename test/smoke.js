@@ -4487,6 +4487,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         ui.profile.open(y.id); const mark = document.getElementById('pinfo-body').innerHTML.includes(esc(L.t('twins.mix', { k: L.name(y.name) })));
         const struck0 = document.getElementById('pinfo-body').innerHTML.includes('<s>'); ui.profile.close();
         s.weekState().ap = Math.max(1, s.ap); x.talk = {};
+        { const d0 = s.dayState(); d0.briefed = true; d0.locker ||= { done: false, revealed: false, absent: {}, checked: [] }; delete d0.locker.absent[x.id]; }   // v3.33.3: the talk needs him at the club
         ui.haveWord(x.id); ui.events.view.finishTyping();
         const learned = s.twinsKnown(x) === false;
         const pe = s.pendingEvent; const q = [...document.querySelectorAll('#talk-choices .talk-btn')].findIndex(b => b.textContent.includes(L.t('btalk.q.mates')));
@@ -4510,6 +4511,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         const btns = () => [...document.querySelectorAll('#talk-choices .talk-btn')];
         const clickLabel = t => { const b = btns().find(x => x.textContent.includes(t)); b?.click(); ui.events.view.finishTyping(); return !!b; };
         s.weekState().ap = 2; kid.talk = {}; s.talkForceO = 1;
+        { const d0 = s.dayState(); d0.briefed = true; d0.locker ||= { done: false, revealed: false, absent: {}, checked: [] }; delete d0.locker.absent[kid.id]; }   // v3.33.3: the talk needs him at the club
         ui.modal.close(); ui.profile.open(kid.id); out.pOpen = ui.profile.isOpen; const tb = document.getElementById('pinfo-talk'); out.btn = !tb.hidden && !tb.disabled && !/\d+\s*%/.test(tb.textContent);
         tb.click(); ui.events.view.finishTyping();
         out.ap = s.ap === 1 && s.pendingEvent?.id === 'bondtalk';
@@ -5728,6 +5730,29 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       await dp.close();
       check('v3.33.1 Show Desktop: taskbar button hides every main window (office wallpaper, pressed, save untouched), again → the last window; "_" → desktop; icon / taskbar reopen; "×" → Dashboard ("×" on the Dashboard → desktop); a team card closes; REVIEW.EXE open → blocked; I18N EN + RU',
         Object.values(r).every(Boolean), JSON.stringify(r));
+    }
+    {   // v3.33.3: no "Have a word" with a kid who didn't turn up today
+      const r = await page.evaluate(() => {
+        const s = YAM.game, ui = YAM.ui, out = {}, kid = s.squad.find(p => p.available && !p.twinId);
+        if (!s.bonds || !kid) return { skip: true };
+        const d = s.dayState(), keepL = d.locker, keepAp = s.weekState().ap, keepT = kid.talk;
+        s.weekState().ap = 3; kid.talk = {};
+        d.locker = { done: false, revealed: false, absent: { [kid.id]: 'skipped' }, checked: [] };
+        out.blocked = s.talkBlock(kid.id) === 'office.blk.absent' && !ui.haveWord(kid.id) && s.weekState().ap === 3;
+        ui.modal.close(); ui.profile.open(kid.id); const tb = document.getElementById('pinfo-talk');
+        out.btn = tb.disabled && tb.textContent.includes(L.t('office.blk.absent.btn')); ui.profile.close();
+        d.locker = { done: false, revealed: false, absent: {}, checked: [] };
+        out.present = s.talkBlock(kid.id) === null;
+        const keepB = d.briefed, keepPh = s.phase; s.phase = 'calendar'; d.briefed = true;
+        out.uiPresent = ui.talkBlock(kid.id) === null;   // turned up → open
+        d.locker = { done: false, revealed: false, absent: { [kid.id]: 'skipped' }, checked: [] };
+        out.uiAbsent = ui.talkBlock(kid.id) === 'office.blk.absent';
+        d.locker = null; out.sameAsOffice = (weekKey(s.calendar.date) === 'mon') === (ui.talkBlock(kid.id) === null) && ui.talkBlock(kid.id) === (ui.officeBlock(kid.id) === 'office.blk.notHere' ? 'office.blk.notHere' : null);
+        d.briefed = keepB; s.phase = keepPh;
+        d.locker = keepL; s.weekState().ap = keepAp; kid.talk = keepT;
+        return out;
+      });
+      check('v3.33.3 Have a word: only for a kid at the club (office rule) — absent today → greyed, no AP spent; turned up → open; no locker = Monday only', r.skip || Object.values(r).every(Boolean), JSON.stringify(r));
     }
   } catch (e) {
     check('no exception during run', false, e.message.split('\n').slice(0, 3).join(' / '));

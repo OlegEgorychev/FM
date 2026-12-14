@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Youth Academy Manager v3.33.2</title>
+<title>Youth Academy Manager v3.33.3</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=PT+Sans:ital,wght@0,400;0,700;1,400&family=PT+Mono&display=swap" rel="stylesheet">
 <style>
@@ -9385,6 +9385,9 @@ const BondsMixin = {
   talkBlock(id) {
     const p = this.player(id);
     if (!p) return 'office.kickNo.gone';
+    // v3.33.3: no talk with a kid who isn't here today (didn't turn up to the locker room / away at a world event)
+    const lk = this.today?.date === this.calendar.date ? this.today.locker : null;
+    if (lk?.absent?.[id] || this.worldAway?.(id, this.calendar.date)) return 'office.blk.absent';
     if ((this.weekState?.().ap ?? this.ap ?? 0) < TALK.AP) return 'talk.noAp';
     if (p.talk?.last && isoDays(p.talk.last, this.calendar.date) < TALK.WEEK_CD) return 'btalk.cooldown';
     return null;
@@ -12820,8 +12823,21 @@ class RadarView {
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.33.2';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.33.3';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.33.3', name: { en: 'Empty Locker', ru: 'Пустой шкафчик' },
+    en: [
+      'Fix: "Have a word" is now only for kids who are at the club — the same rule as the office.',
+      'On a training or match day: only the kids who turned up in the locker room (not the truants, the exhausted, the injured or the ones kept home).',
+      'On Monday (after the briefing) everyone is at the club. On other days nobody is, so the button waits.',
+      'For a kid who isn\'t here the button reads [ PLAYER NOT AT FACILITY ], and no action point is spent.',
+    ],
+    ru: [
+      'Исправлено: «Поговорить» теперь только с теми, кто на базе — по тому же правилу, что и кабинет.',
+      'В день тренировки или матча — только с теми, кто пришёл в раздевалку (не с прогульщиками, уставшими, травмированными и оставленными дома).',
+      'В понедельник (после сводки) на базе все. В остальные дни никого нет — кнопка ждёт.',
+      'Для игрока, которого нет, кнопка показывает [ ИГРОКА НЕТ В КЛУБЕ ], очки действий не тратятся.',
+    ] },
   { v: '3.33.2', name: { en: 'Power On', ru: 'Включение' },
     en: [
       'New start-up screen: the game now boots like a 1998 PC — a BIOS check on a black screen, then a Win98-style splash with clouds and a moving stripe.',
@@ -14665,7 +14681,7 @@ ${own ? '' : `          <dt>${L.t('pi.pos')}</dt><dd><span class="pos ${p.positi
     const tb = document.getElementById('pinfo-talk'), tblk = own ? ui.talkBlock(p.id) : null;   // v3.25: [ Have a word ] — 1 AP, once a week per kid
     tb.hidden = !own || !s.bonds;
     tb.disabled = !!tblk;
-    tb.innerHTML = tblk === 'btalk.cooldown' ? L.t('btalk.btnCd') : L.t('btalk.btn', { n: TALK.AP });
+    tb.innerHTML = tblk === 'btalk.cooldown' ? L.t('btalk.btnCd') : tblk === 'office.blk.absent' || tblk === 'office.blk.notHere' ? L.t(tblk + '.btn') : L.t('btalk.btn', { n: TALK.AP });
     tb.title = L.t(tblk || 'btalk.btnTip');
     const cb = document.getElementById('pinfo-cut'), camp = own && !!s.camp?.open;   // v3.31: the camp cut (0 AP)
     cb.hidden = !camp;
@@ -19785,9 +19801,11 @@ ${line}</div>` + PATCH_NOTES.map((n, i) => `
     this.profile.close();
     return this.events.fire('capassign', s.calendar.date, { cast: { kid: id } });
   }
-  /** v3.25: why [ Have a word ] is greyed (busy like the office, 0 AP, talked this week) — or null. */
+  /** v3.25: why [ Have a word ] is greyed (busy like the office, not at the club (v3.33.3), 0 AP, talked this week) — or null. */
   talkBlock(id) {
     if (this.events.active || (this.engine && !this.engine.finished) || this.cal.running || this.state.noSquad) return 'office.blk.busy';
+    const where = this.officeBlock(id);   // v3.33.3: only a kid who is at the club right now (same rule as the office)
+    if (where === 'office.blk.absent' || where === 'office.blk.notHere') return where;
     return this.state.talkBlock(id);
   }
   /** v3.25 the talk one-on-one: 1 AP for TALK.QUESTIONS questions, then the window closes. */

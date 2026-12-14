@@ -155,7 +155,7 @@ ${own ? '' : `          <dt>${L.t('pi.pos')}</dt><dd><span class="pos ${p.positi
     const tb = document.getElementById('pinfo-talk'), tblk = own ? ui.talkBlock(p.id) : null;   // v3.25: [ Have a word ] — 1 AP, once a week per kid
     tb.hidden = !own || !s.bonds;
     tb.disabled = !!tblk;
-    tb.innerHTML = tblk === 'btalk.cooldown' ? L.t('btalk.btnCd') : L.t('btalk.btn', { n: TALK.AP });
+    tb.innerHTML = tblk === 'btalk.cooldown' ? L.t('btalk.btnCd') : tblk === 'office.blk.absent' || tblk === 'office.blk.notHere' ? L.t(tblk + '.btn') : L.t('btalk.btn', { n: TALK.AP });
     tb.title = L.t(tblk || 'btalk.btnTip');
     const cb = document.getElementById('pinfo-cut'), camp = own && !!s.camp?.open;   // v3.31: the camp cut (0 AP)
     cb.hidden = !camp;

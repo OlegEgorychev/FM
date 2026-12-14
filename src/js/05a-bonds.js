@@ -415,6 +415,9 @@ const BondsMixin = {
   talkBlock(id) {
     const p = this.player(id);
     if (!p) return 'office.kickNo.gone';
+    // v3.33.3: no talk with a kid who isn't here today (didn't turn up to the locker room / away at a world event)
+    const lk = this.today?.date === this.calendar.date ? this.today.locker : null;
+    if (lk?.absent?.[id] || this.worldAway?.(id, this.calendar.date)) return 'office.blk.absent';
     if ((this.weekState?.().ap ?? this.ap ?? 0) < TALK.AP) return 'talk.noAp';
     if (p.talk?.last && isoDays(p.talk.last, this.calendar.date) < TALK.WEEK_CD) return 'btalk.cooldown';
     return null;
