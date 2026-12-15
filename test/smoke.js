@@ -3,6 +3,9 @@
  * Smoke test: plays one full matchday in a headless browser and prints a short report.
  *   node test/smoke.js            (run `node build.js` first)
  *   node test/smoke.js --shots    also saves screenshots to test/shots/
+ *   node test/smoke.js --seed N   v3.34: the world's seed (default 1): every page's Math.random is a seeded mulberry32 (a page
+ *                                 loaded with its own ?seed keeps it) → the same world every run; a failure prints the seed.
+ *   node test/smoke.js --random   v3.34: a random seed (printed) — the "any world" run; reproduce a failure with --seed N.
  * Exit code 1 on any failure. Requires Playwright (npm i, or a global install).
  */
 'use strict';
@@ -15,6 +18,16 @@ const FILE = BASE + '?noboot&nointro';   // v2.1: the boot screen is tested once
 let CAMP = null;   // v3.31: the page's CAMP constants, read once the first page has loaded (node-side checks)
 const MR_V330 = 43398;   // v3.31: Math.random calls up to the trial-day screen on ?nointro&seed=11 — measured on the v3.30 build (its draft); the arrival must match
 const SHOTS = process.argv.includes('--shots');
+// v3.34: a fixed world (was unseeded Math.random → a twin in the squad, a dry first match … failed a check now and then)
+const SEED = process.argv.includes('--random') ? 1 + Math.floor(Math.random() * 1e6)
+  : (i => i < 0 ? 1 : parseInt(process.argv[i + 1], 10) || 1)(process.argv.indexOf('--seed'));
+/** Timing checks on a busy machine: a short fixed workload in the page (median of 3) against its time here unloaded (REF ms). */
+const CALIB_REF = 100, QS_HARD = 1000;
+const calib = async pg => pg.evaluate(() => { const t = [];
+  for (let k = 0; k < 3; k++) { const t0 = performance.now(); let a = 1, x = 0; const arr = [];
+    for (let i = 0; i < 3e5; i++) { a = (a * 1103515245 + 12345) >>> 0; arr.push({ v: a % 1000, s: 'k' + (a % 97) }); }
+    arr.sort((p, q) => p.v - q.v || (p.s < q.s ? -1 : 1)); for (const o of arr) x += o.s.length; t.push(performance.now() - t0 + (x & 0)); }
+  return t.sort((p, q) => p - q)[1]; });
 const results = [];
 const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, info }); };
 const fitWarn = [];   // v3.26: screens that still scroll inside (WARN, not a failure)
@@ -22,6 +35,14 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
 
 (async () => {
   const browser = await chromium.launch();
+  { const np = browser.newPage.bind(browser);   // v3.34: every page gets the seeded Math.random (?seed in its URL wins — the older seeded sections)
+    browser.newPage = async (...a) => { const pg = await np(...a);
+      await pg.addInitScript(seed0 => { const q = parseInt(new URLSearchParams(location.search).get('seed'), 10);
+        let a = ((Number.isFinite(q) ? q : seed0) * 2654435761) >>> 0;
+        Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      }, SEED);
+      return pg; }; }
+  console.log(`smoke: world seed ${SEED}${process.argv.includes('--random') ? ' (random)' : ''}`);
   const page = await browser.newPage({ viewport: { width: 1440, height: 860 } });
   const errors = [];
   await page.addInitScript(() => { window.YAM_SKIP_REPORTS = true; window.YAM_AUTO_REVIEW = true; window.YAM_NO_STORY = true; });   // v3.32: the author's rules stay out of the old sections
@@ -78,7 +99,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
   const FIT_SCREENS = ['table', 'locker', 'locker-talk', 'summary', 'after', 'planner', 'briefing', 'report'];
   const FIT_ROOTS = { dash: '#win-dash', team: '#win-team', table: '#win-table', match: '#win-match', notes: '#win-notes', briefing: '#morning-briefing-view',
     report: '#morning-briefing-view', locker: '#locker-room-view', 'locker-talk': '#talk-layer', summary: '#msum-layer', after: '#after-view', planner: '#planner-view' };
-  const FIT_FEEDS = '#ticker, #log';   // Diary, match log
+  const FIT_FEEDS = '#ticker, #log, .ms-timeline';   // Diary, match log; v3.34: the Match Summary timeline (max-height 300 px + its own scroll by design — a goal-rich match fills it; the fixed seed 1 world has one)
   const fitSeen = {};   // screen → { worst: px, where: 'WxH sel', page: bool, h: bool }
   const fit = async name => {
     const vp0 = page.viewportSize();
@@ -1933,7 +1954,12 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     const after = await page.evaluate(([t, u]) => ({ showcase: t.some(id => YAM.game.player(id).hasFlag('Showcase')), sus: YAM.game.player(u).suspensionMatches,
       diary: YAM.game.diary.filter(d => /^scout\.(done|hurt)$/.test(d.key)).length}), [fv.top, ul]);
     check('after the match: showcase cleared (+ diary per kid), suspension served (2 → 1)', !after.showcase && after.sus === (ul === pr0.id ? 0 : 1)   /* v3.24: the promise test clears the promised kid's ban when he is the same kid */ && after.diary === fv.top.filter(id => id !== ex0.kid).length, JSON.stringify(after));
-    check('Quick Sim: button → result in ms, Notebook opens, stats/energy/fixtures recorded', qs0.btn && qs.ms < 250 && qs.view === 'notes' && qs.cards === 3 && qs.md2 && !qs.modal
+    const qsCal = await calib(page), qsMax = 250 * Math.max(1, qsCal / CALIB_REF);   // v3.34: relative to the machine's load right now
+    qs.limit = Math.round(qsMax); qs.cal = Math.round(qsCal);
+    // load comes in bursts the calibration can miss (703 ms vs a 115 ms calibration): above the relative limit = a WARN with the numbers;
+    // the check itself only fails above QS_HARD — Quick Sim must be instant, not the animated match (that takes minutes)
+    if (qs.ms >= qsMax) fitWarn.push(`Quick Sim ${Math.round(qs.ms)} ms > ${qs.limit} ms (250 ms × load ${(qsCal / CALIB_REF).toFixed(2)}) — slow machine or a regression`);
+    check('Quick Sim: button → result in ms, Notebook opens, stats/energy/fixtures recorded', qs0.btn && qs.ms < QS_HARD && qs.view === 'notes' && qs.cards === 3 && qs.md2 && !qs.modal
       && qs.apps >= qs0.apps + 11 && qs.tired && qs.score.replace(/\s/g, '') === qs.rep, JSON.stringify(qs));
     // v3.5: reload before the team talk → straight back to the locked Match Summary; tough love = discipline + Board, Parents −3 after a win
     await page.evaluate(() => { const s = YAM.game; s.lastReport.talk = null; s.lastReport.instant = false; s.lastReport.result = 'W'; s.lastReport.gf = Math.max(s.lastReport.gf, s.lastReport.ga + 1);
@@ -2807,7 +2833,9 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
     // (3) the match window at ~800 px: [ START MATCH ] visible (not under the pitch)
     await page.setViewportSize({ width: 800, height: 600 });
     await page.evaluate(() => { document.getElementById('win-match').classList.add('open'); });   // (no match today: just lay the window out)
-    await page.waitForTimeout(200);
+    // v3.34: wait for the debounced Canvas.fit itself (a fixed 200 ms failed under load: cvW 1516 = the old layout)
+    await page.waitForFunction(() => Math.abs(Canvas.scale - Math.min(Math.max(240, innerHeight - 2 * Canvas.MARGIN) / Canvas.H, Math.max(320, innerWidth - 2 * Canvas.MARGIN) / Canvas.MIN_W)) < 0.002, null, { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(60);
     const narrow = await page.evaluate(() => { const b = document.getElementById('btn-start'), r = b.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       return { w: Math.round(r.width / Canvas.scale), top: hit === b || b.contains(hit), cols: getComputedStyle(document.querySelector('#win-match .match-body')).gridTemplateColumns.split(' ').length,
         cvW: Canvas.W, cvH: document.getElementById('screen').offsetHeight, page: document.scrollingElement.scrollHeight <= innerHeight }; });
@@ -4938,7 +4966,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       const pg = all.filter(k => fitSeen[k]?.pageScroll.length).map(k => `${k}: ${fitSeen[k].pageScroll.join(',')}`);
       const cv = all.filter(k => fitSeen[k]?.canvasH.length).map(k => `${k}: ${fitSeen[k].canvasH.join(',')}`);
       fitWarn.push(...all.filter(k => !FIT_SCREENS.includes(k) && fitSeen[k]?.worst > 0).map(k => `${k} +${fitSeen[k].worst}px (${fitSeen[k].where})`));
-      check(`v3.26 fit: ${FIT_SCREENS.join(', ')} have no inner scroll at ${FIT_VIEWPORTS.map(v => v.join('x')).join(' / ')} (feeds #ticker, #log allowed); no page scroll and a 900-px canvas on every screen; all ${all.length} screens measured`,
+      check(`v3.26 fit: ${FIT_SCREENS.join(', ')} have no inner scroll at ${FIT_VIEWPORTS.map(v => v.join('x')).join(' / ')} (feeds #ticker, #log, the summary timeline allowed); no page scroll and a 900-px canvas on every screen; all ${all.length} screens measured`,
         !hard.length && !pg.length && !cv.length && !miss.length, JSON.stringify({ hard, pageScroll: pg, canvas: cv, missing: miss }));
     }
     // v3.32 "Chronicle" part 1 — the data layer: STORY_RT, STORY_SCHEMA, the chronicle, facts, the lazy save migration
@@ -6093,7 +6121,7 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
 
   const failed = results.filter(r => !r.ok);
   for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.info ? '  (' + r.info + ')' : ''}`);
-  for (const w of fitWarn) console.log(`WARN  fit: ${w}`);
-  console.log(failed.length ? `\n${failed.length} check(s) failed` : `\nAll ${results.length} checks passed`);
+  for (const w of fitWarn) console.log(`WARN  ${/^Quick Sim/.test(w) ? 'time' : 'fit'}: ${w}`);
+  console.log(failed.length ? `\n${failed.length} check(s) failed — world seed ${SEED} (reproduce: node test/smoke.js --seed ${SEED})` : `\nAll ${results.length} checks passed (world seed ${SEED})`);
   process.exit(failed.length ? 1 : 0);
 })();
