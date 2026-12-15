@@ -20,6 +20,8 @@ const I18N = { en: {}, ru: {} }, GameState = {};
 </script>
 <script src="../src/js/11q-story-rules.js"></script>
 <script src="../src/js/05j-story-sim.js"></script>
+<!-- v3.34 part 3: the art pick (ART_POOLS lives in 00-utils-data.js; ArtPick.precision / place) -->
+<script src="../src/js/05k-art.js"></script>
 <style>
 :root{
   --face: #b6bab4; --hi: #eceee9; --shadow: #5c605b; --dark: #0b0d0c; --title-a: #18263d; --title-b: #4b6276;
@@ -393,10 +395,12 @@ function cutsceneHTML(r) {
   const fr = r.insert.frames || [], arts = artList(r);
   const ends = (r.effects || []).some(e => e.type === 'gameOver');
   return fr.map((f, i) => `<div class="frame"><div class="row"><b>Frame ${i + 1}</b>
-      <label>art <select data-k="fr.${i}.img">${opts(arts.map(a => [a, a.replace('assets/', '')]), f.img)}</select></label>
-      <img class="thumb" src="../${esc(f.img || '')}" alt="" onerror="this.style.visibility='hidden'" onload="this.style.visibility='visible'">
+      <label>art <select data-k="fr.${i}.img">${artOpts(arts, f.img)}</select></label>
+      ${ArtPick.place(f.img) ? `<label>time <select data-k="fr.${i}.daypart">${opts([['', 'from the trigger'], ...DAYPARTS.map(d => [d, d])], f.daypart || '')}</select></label>` : ''}
+      <img class="thumb" src="../${esc(edArt(r, f.img, f.daypart).win.img || '')}" alt="" onerror="this.style.visibility='hidden'" onload="this.style.visibility='visible'">
       <label>pan <select data-k="fr.${i}.pan">${opts(PANS.map(p => [p, p]), f.pan || 'in')}</select></label>
       <button class="small" data-act="fr.${i}.up" ${i ? '' : 'disabled'}>↑</button><button class="small" data-act="fr.${i}.del">× frame</button></div>
+      ${artRowsHTML(r, f.img, f.daypart)}
       ${textRows(r, f.text || [], 'fr.' + i)}<button class="small" data-act="fr.${i}.addLine">+ line</button></div>`).join('')
     + `<button class="small" data-act="addFrame">+ frame</button>`
     + (ends ? `<div class="frame"><b>Epilogue on "Season over"</b> <span class="hint">(optional; default: the ending's line)</span>
@@ -440,7 +444,9 @@ function castHTML(r) {
 }
 function dialogueHTML(r) {
   const nodes = r.insert.nodes || [], slots = Object.keys(r.insert.cast || {}), sp = slots.map(x => [x, x]);
-  return nodes.map((n, i) => `<div class="frame"><div class="row"><b>Node ${esc(n.id)}</b>${i ? '' : '<span class="hint">(start)</span>'}
+  const bg = `<div class="frame"><div class="row"><b>Background</b><label>place <select data-k="dlg.bg">${opts([['', '— none (as before) —'], ...Object.keys(ART_POOLS).map(p => ['@' + p, '@' + p])], r.insert.bg || '')}</select></label>
+    <span class="hint">darkened under the dialogue box, picked once when it opens</span></div>${r.insert.bg ? artRowsHTML(r, r.insert.bg, null) : ''}</div>`;
+  return bg + nodes.map((n, i) => `<div class="frame"><div class="row"><b>Node ${esc(n.id)}</b>${i ? '' : '<span class="hint">(start)</span>'}
       <label>speaker <select data-k="nd.${i}.speaker">${opts(sp, n.speaker)}</select></label>
       <button class="small" data-act="nd.${i}.del" ${nodes.length > 1 ? '' : 'disabled'}>× node</button></div>
     <div class="hint">Lines — the fitting line with the most conditions plays; a tie → the one unsaid longest.</div>
@@ -505,6 +511,48 @@ function effectsHTML(r, list = r.effects || [], pfx = 'ef') {   // v3.33: pfx 'c
 /* ---------- preview ---------- */
 const PV = { fi: 0, li: 0, timer: null };
 function sub(s) { return String(s || '').replace(/\{(\w+)\}/g, (m, k) => k in TEST ? TEST[k] : m); }
+/* ---------- v3.34 part 3: art pick by place (the game's ArtPick §3 on the test situation; no date → no rare roll, "Show rare" forces it) ---------- */
+const DAYPARTS = ['morning', 'day', 'evening', 'night'];
+const ART_TS = { 'world.weather': 'overcast', 'time.season': 'autumn', 'time.daypart': 'day', 'team.mood': 'cloudy' };   // test defaults
+function artOpts(files, cur) {
+  return `<optgroup label="place (the game picks)">${opts(Object.keys(ART_POOLS).map(p => ['@' + p, '@' + p]), cur)}</optgroup><optgroup label="file (fixed)">${opts(files.map(a => [a, a.replace('assets/', '')]), cur)}</optgroup>`;
+}
+const artHas = e => S.assets ? S.assets.includes(e.img) : !e.todo;   // no FM folder open: the shipped list = every entry not marked todo
+/** → { rows: [{ img, tier, file, cond, ok, n, standIn }], win: row | { img } , tie } for '@place' (a fixed file: win = the file). */
+function edArt(r, ref, dp) {
+  const place = ArtPick.place(ref);
+  if (!place) return { rows: [], win: { img: ref, tier: 'fixed' } };
+  const pool = ART_POOLS[place];
+  if (!pool) return { rows: [], win: { img: ART.FALLBACK, tier: 'base', why: 'unknown place' } };
+  TS._dp = dp || null;
+  const got = r ? tsCast(r).got : {}, base = pool.find(e => e.tier === 'base' && artHas(e)) || pool.find(e => e.stand && artHas(e));
+  const rows = pool.map(e => { const file = artHas(e), cond = !e.if || tsTest(e.if, got), standIn = e === base && e.tier !== 'base';
+    return { ...e, tier: standIn ? 'base' : e.tier, standIn, file, cond, ok: file && (cond || e === base), n: ArtPick.precision(e.if) }; });
+  TS._dp = null;
+  const moods = rows.filter(x => x.tier === 'mood' && x.ok).sort((a, b) => b.n - a.n), rares = rows.filter(x => x.tier === 'rare' && x.ok);
+  const win = (TS.rare && rares[0]) || moods[0] || rows.find(x => x.tier === 'base' && x.ok) || { img: ART.FALLBACK, tier: 'base', why: 'fallback' };
+  return { rows, win, tie: !(TS.rare && rares[0]) && moods.length > 1 && moods[1].n === moods[0].n };
+}
+function artRowsHTML(r, ref, dp) {
+  const x = edArt(r, ref, dp);
+  if (!x.rows.length) return '';
+  TS._dp = dp || null;   // (the condition rows below read the frame's part of the day too)
+  const why = e => !e.file ? 'no file yet' + (e.todo ? ' (todo)' : '') : e.standIn ? 'stand-in base until the -day file exists' : !e.cond ? 'conditions' : '';
+  const html = `<div class="variant"><span class="hint">variants of ${esc(ref)}${x.win.why === 'fallback' ? ` · no base file → ${esc(ART.FALLBACK.replace('assets/', ''))}` : ''}${x.tie ? ' · tie: longest unseen, then seeded in the game' : ''}</span>
+    ${x.rows.map(e => `<div class="${e === x.win ? 'win-v' : ''}" style="margin:1px 0"><span class="${e.ok ? 'ok-y' : 'ok-n'}">${e.ok ? '✓' : '✗'}</span> <b>${esc(e.tier)}</b> ${esc(e.img.replace('assets/', ''))}
+      <span class="hint">${e.tier === 'mood' ? e.n + ' cond.' : ''}${e.tier === 'rare' ? `chance ${Math.round(ART.P_RARE * 100)} %, cooldown ${ART.RARE_COOLDOWN} d, ${ART.RARE_GAP} d after any rare${e.once ? ', once a season' : ''}` : ''} ${esc(why(e))}</span>${e.if ? tsCondRows(e.if, {}, 1) : ''}</div>`).join('')}
+    ${x.rows.some(e => e.tier === 'rare') ? `<button class="small" data-ts-act="rare">${TS.rare ? 'Hide rare' : 'Show rare'}</button>` : ''}</div>`;
+  TS._dp = null;
+  return html;
+}
+/** The places a rule shows (frames + dialogue background). */
+function artPlaces(r) { return [...new Set([...(r?.insert?.frames || []).map(f => f.img), r?.insert?.bg].map(x => ArtPick.place(x)).filter(p => p && ART_POOLS[p]))]; }
+/** Other values the variants of these places read (flags …; the four art facts have their own rows). */
+function artLeaves(places) {
+  const out = new Map(), walk = n => { if (!n) return; if (Array.isArray(n)) return n.forEach(walk); if (n.all || n.any) return (n.all || n.any).forEach(walk); if (n.not) return walk(n.not); if (n.f && n.f[0] !== '$' && !(n.f in ART_TS)) out.set(tsKey(n), n); };
+  for (const p of places) for (const e of ART_POOLS[p]) walk(e.if);
+  return [...out.values()];
+}
 /* ---------- v3.33 test situation: the cast, fact values (by hand or from DEBUG → STORY → Export chronicle), which line wins and why, a playthrough ---------- */
 const TS = { pick: {}, facts: {}, ctx: {}, said: {}, node: null, end: null, path: [], info: '', rid: null };
 const KIDS = ['Danny Walker', 'Jamie Ross', 'Kyle Mason', 'Ollie Turner', 'Sam Price', 'Lee Grant'];
@@ -538,6 +586,8 @@ function tsLeaves(r) {
 }
 const tsKey = n => n.f + (n.of ? '|' + [].concat(n.of).join(',') : '');
 function tsVal(n, got) {
+  if (n.f === 'time.daypart' && TS._dp) return TS._dp;   // v3.34: a frame's own part of the day wins (as in the game)
+  if (n.f in ART_TS && !(n.f in TS.facts)) return n.f === 'time.daypart' ? StoryRules.daypartOf(rule()?.trigger?.type) : ART_TS[n.f];
   if (n.f[0] === '$') { const x = n.f.slice(1); return x in got ? got[x] : TS.ctx[x] ?? (x in TEST ? TEST[x] : undefined); }
   if (n.f.startsWith('said.')) return !!TS.said[n.f.slice(5)];
   const k = tsKey(n); if (k in TS.facts) return TS.facts[k];
@@ -581,7 +631,8 @@ function tsInput(n) {
 }
 function renderTest(r) {
   const box = $('ts-box'), el = $('ts'), dlg = r?.insert?.kind === 'dialogue';
-  if (!r || (!dlg && !r.insert?.cast)) { box.classList.add('hidden'); return; }
+  const places = artPlaces(r);
+  if (!r || (!dlg && !r.insert?.cast && !places.length)) { box.classList.add('hidden'); return; }
   box.classList.remove('hidden');
   if (TS.rid !== r.id) Object.assign(TS, { pick: {}, node: null, end: null, path: [], rid: r.id });
   const c = tsCast(r), got = c.got, lang = $('pv-lang').value;
@@ -595,6 +646,9 @@ function renderTest(r) {
     + `<div class="row"><b>Values</b><button class="small" data-ts-act="import">Import chronicle .json…</button><span class="hint">${esc(TS.info || 'DEBUG → STORY → Export chronicle')}</span></div>`
     + (leaves.length || ctxs.length ? `<table class="ts">${leaves.map(n => `<tr><td>${esc(n.f)}${n.of ? ' <span class="hint">of ' + esc([].concat(n.of).join(',')) + '</span>' : ''}</td><td>${tsInput(n)}</td></tr>`).join('')}
       ${ctxs.map(x => `<tr><td>$${esc(x)} <span class="hint">(trigger)</span></td><td><input data-ts="c:${esc(x)}" value="${esc(TS.ctx[x] ?? TEST[x] ?? '')}" style="width:80px"></td></tr>`).join('')}</table>` : '<p class="hint">No conditions read any value.</p>')
+    + (places.length ? `<div class="row"><b>Art</b> <span class="hint">${places.map(p => '@' + esc(p)).join(' ')} — the pick by this situation</span></div><table class="ts">${Object.keys(ART_TS).map(f => { const d = factDef(f);
+      return `<tr><td>${esc(f)}${f === 'time.daypart' ? ' <span class="hint">(a frame can override)</span>' : ''}</td><td><select data-ts="f:${esc(f)}">${opts(d.options.map(o => [o, o]), tsVal({ f }, {}))}</select></td></tr>`; }).join('')}
+      ${artLeaves(places).map(n => `<tr><td>${esc(n.f)}</td><td>${tsInput(n)}</td></tr>`).join('')}</table>` : '')
     + `<div class="row"><b>IF</b> ${tsTest(r.if, got) ? '<span class="ok-y">✓ holds</span>' : '<span class="ok-n">✗ fails — the rule is not queued</span>'}</div>`;
   if (dlg && !c.dropped) for (const nd of r.insert.nodes || []) {
     const w = tsVariant(nd, got);
@@ -643,7 +697,7 @@ function renderPreview() {
   if (!fr.length) { el.innerHTML = '<p class="hint">No frames.</p>'; return; }
   PV.fi = Math.min(PV.fi, fr.length - 1);
   const f = fr[PV.fi];
-  el.innerHTML = `<div class="pv" id="pv-box"><div class="pv-art pan-${esc(f.pan || 'in')}"><img src="../${esc(f.img || '')}" alt="" onerror="this.remove()"></div>
+  el.innerHTML = `<div class="pv" id="pv-box"><div class="pv-art pan-${esc(f.pan || 'in')}"><img src="../${esc(edArt(r, f.img, f.daypart).win.img || '')}" alt="" onerror="this.remove()"></div>
     <div class="pv-text" id="pv-text"></div><span class="pv-hint">frame ${PV.fi + 1}/${fr.length}</span></div>`;
   const lines = (f.text || []).map(k => sub(S.text[lang][k] || '…')), box = $('pv-text');
   box.innerHTML = lines.slice(0, PV.li).map(t => `<p class="pv-line">${esc(t)}</p>`).join('');
@@ -715,9 +769,10 @@ function onField(el) {
   else if (k === 'prio') r.prio = Math.max(0, Math.min(100, v ?? 50));
   else if (k === 't.type') { r.trigger = { type: v }; if (v === 'time.date') r.trigger.date = '12-31'; if (v === 'time.window') Object.assign(r.trigger, { from: '12-20', to: '01-10' }); }
   else if (k.startsWith('t.')) { if (v) r.trigger[k.slice(2)] = v; else delete r.trigger[k.slice(2)]; }
-  else if (k.startsWith('fr.')) { const [, i, f] = k.split('.'); r.insert.frames[+i][f] = v; }
+  else if (k.startsWith('fr.')) { const [, i, f] = k.split('.'), fr = r.insert.frames[+i]; if (v === '' && f === 'daypart') delete fr.daypart; else fr[f] = v; if (f === 'img' && !ArtPick.place(v)) delete fr.daypart; }
   else if (k === 'note.channel') { r.insert.channel = v; if (v === 'notebook') r.insert.kid = r.insert.kid || slotVars(r)[0] || '$kid'; else delete r.insert.kid; }
   else if (k === 'note.kid') r.insert.kid = v;
+  else if (k === 'dlg.bg') { if (v) r.insert.bg = v; else delete r.insert.bg; }   // v3.34 part 3
   else if (k.startsWith('ef.') || k.startsWith('ce.')) {
     const p = k.split('.'), pfx = k.startsWith('ef.') ? 'ef' : p.slice(0, 3).join('.'), [i, f] = k.startsWith('ef.') ? p.slice(1) : p.slice(3);
     effList(r, pfx)[+i][f] = f === 'on' ? v === 'true' : f === 'days' ? Math.round(v) : v;
@@ -846,12 +901,14 @@ $('ts').addEventListener('change', e => {
   if (kind === 'c') TS.ctx[k] = isNaN(+e.target.value) || e.target.value === '' ? e.target.value : Number(e.target.value);
   if (kind === 's') { if (e.target.checked) TS.said[k] = true; else delete TS.said[k]; }
   TS.node = null; TS.end = null; TS.path = [];
+  if (kind === 'f' && artPlaces(rule()).length) renderForm();   // v3.34: the frames' variant lists follow the test situation
   renderPreview();
 });
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-ts-act]')?.dataset.tsAct; if (!a) return;
   if (a === 'restart') { TS.node = null; TS.end = null; TS.path = []; renderPreview(); }
   if (a === 'import') $('ts-file').click();
+  if (a === 'rare') { TS.rare = !TS.rare; renderForm(); renderPreview(); }   // v3.34 part 3: preview the rare picture (no roll)
 });
 /** v3.34 SIFT: the patterns (read-only) and, with an imported chronicle, what they find there / where they stop ("why not"). */
 function siftHTML(only) {

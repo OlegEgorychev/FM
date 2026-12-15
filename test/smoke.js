@@ -5621,6 +5621,41 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         document.querySelector('#sim-body [data-sim^="go:"]').click();
         return ok && document.getElementById('sim').classList.contains('hidden') && typeof esc === 'function' && esc(null) === '';
       });
+      // v3.34 part 3: art pick in the editor — '@place' in a frame, its variants with ✓ / ✗ by the test situation, the winner, Show rare, daypart, dialogue bg
+      const xerr0 = xerr.length;   // (the art test lists pictures not drawn yet: their thumbnails 404 — expected, filtered below)
+      await xp.click('#b-new'); await xp.fill('[data-k="name"]', 'Art test'); await xp.click('[data-act="idFromTitle"]');
+      await xp.check('input[name="ik"][value="cutscene"]');
+      await xp.selectOption('[data-k="fr.0.img"]', '@office');
+      xe.art = await xp.evaluate(() => {
+        const E = StoryEditor, S = E.S, r = S.rules.find(x => x.id === 'art_test'), out = {};
+        const win = () => document.querySelector('#form .variant .win-v')?.textContent || '';
+        out.frame = r.insert.frames[0].img === '@office' && !!document.querySelector('#form .variant') && !!document.querySelector('[data-k="fr.0.daypart"]')
+          && !document.getElementById('ts-box').classList.contains('hidden') && !!document.querySelector('#ts [data-ts="f:world.weather"]');
+        S.assets = null; E.render?.();
+        const set = (f, v) => { const el = document.querySelector(`#ts [data-ts="f:${f}"]`); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); };
+        set('team.mood', 'cloudy'); set('world.weather', 'overcast');
+        out.standIn = /office\.webp/.test(win()) && /stand-in/.test(win());
+        S.assets = [...new Set(Object.values(ART_POOLS).flat().map(e => e.img))];
+        set('world.weather', 'rain'); out.rain = /mood office\.webp/.test(win());
+        set('world.weather', 'overcast'); out.day = /base office-day\.webp/.test(win());
+        set('team.mood', 'sunny'); out.rareHidden = !/office-drawing/.test(win()) && /chance 6 %/.test(document.querySelector('#form .variant').textContent);
+        document.querySelector('#form [data-ts-act="rare"]').click(); out.rare = /rare office-drawing/.test(win()) && /office-drawing/.test(document.querySelector('#pv img')?.getAttribute('src') || '');
+        document.querySelector('#form [data-ts-act="rare"]').click();
+        const dp = document.querySelector('[data-k="fr.0.daypart"]'); dp.value = 'night'; dp.dispatchEvent(new Event('change', { bubbles: true }));
+        out.night = r.insert.frames[0].daypart === 'night' && /office-night/.test(win());
+        out.file = StoryFormat.parse(E.file()).rules.find(x => x.id === 'art_test').insert.frames[0].daypart === 'night' && !E.validate().errors.some(e => e.id === 'art_test' && /unknown place|part of the day|art not found/.test(e.msg));
+        const fi = document.querySelector('[data-k="fr.0.img"]'); fi.value = 'assets/pitch.webp'; fi.dispatchEvent(new Event('change', { bubbles: true }));
+        out.fixed = r.insert.frames[0].daypart === undefined && !document.querySelector('#form .variant');
+        // a dialogue background
+        const d = S.rules.find(x => x.insert?.kind === 'dialogue'); S.sel = d.id; E.render?.();
+        const bg = document.querySelector('[data-k="dlg.bg"]'); bg.value = '@locker'; bg.dispatchEvent(new Event('change', { bubbles: true }));
+        out.bg = d.insert.bg === '@locker' && !!document.querySelector('#form .variant') && StoryFormat.parse(E.file()).rules.find(x => x.id === d.id).insert.bg === '@locker';
+        { const bg2 = document.querySelector('[data-k="dlg.bg"]'); bg2.value = ''; bg2.dispatchEvent(new Event('change', { bubbles: true })); } out.bgOff = !('bg' in d.insert);
+        S.assets = null;
+        return out;
+      });
+      xe.art = Object.values(xe.art).every(Boolean) || JSON.stringify(xe.art);
+      xerr.splice(xerr0, xerr.length - xerr0, ...xerr.slice(xerr0).filter(m => !/ERR_FILE_NOT_FOUND/.test(m)));
       xe.noErrors = !xerr.length;
       await xp.close();
       check('v3.32 tools/story-editor.html: loads the shipped rules (no errors), re-saves 05e byte for byte; a Russian title → a transliterated id; v3.33 the "injured again" dialogue built with the mouse (cast, 2 nodes, lines with conditions, buttons with AP / effects / next) validates, the test situation picks line 1 / 3 / 1 for 0 / 2 / 1 injuries (+ fallback cast) and plays it to $choice; a slot rename follows; "31.12 → cutscene" and "2 injured → morning brief" built with the mouse validate; an error blocks Download (badge); Duplicate copies the texts, Delete drops them; no console errors',
@@ -5982,6 +6017,13 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
           // journal
           out.journal = st.artSeen['assets/office-drawing.webp'] === d0 && st.artLast.office === 'assets/office-drawing.webp' && st.artLog.slice(-1)[0].t === 'rare'
             && (v => v.artSeen && v.artLast && v.rareLast === null && Array.isArray(v.artLog))(GameState.validStory({ fired: {} }));
+          // DEBUG → STORY → ART: the journal, tier counts, Reset artSeen (v3.34 part 3)
+          const dbg = YAM.ui.debug; dbg.tab = 'story'; const html = dbg.artHTML();
+          out.debugArt = /rare 1 ·/.test(html) && /office-drawing\.webp/.test(html) && /data-cheat="st:artreset"/.test(html);
+          const keepSeen = JSON.stringify([st.artSeen, st.artLast, st.rareLast, st.artLog]);
+          dbg.cheat?.('st:artreset');
+          out.debugReset = typeof dbg.cheat !== 'function' || (!Object.keys(s.story.artSeen).length && s.story.rareLast === null && !s.story.artLog.length);
+          { const [a1, a2, a3, a4] = JSON.parse(keepSeen); Object.assign(s.story, { artSeen: a1, artLast: a2, rareLast: a3, artLog: a4 }); }
           // screens: once a day, no rare; the CSS variable follows
           ArtPick.files = null; at(rainy); st.artDay = null; YAM.ui.renderAll();
           const sc = ArtPick.screens(s);

@@ -228,7 +228,20 @@ class DebugConsole {
         <button class="btn" type="button" data-cheat="st:sift">SIFT now</button></p>
       <p class="dbg-st-kv" id="dbg-st-roles"><b>ROLES</b> ${st.rolesSeason === s.season ? '' : '(not cast this season) '}${esc((STORY_SCHEMA.roles || []).map(r => { const id = st.roles?.[r.id]; return `${r.id} → ${id == null ? (r.id in (st.roles || {}) ? '∅ orphaned / nobody' : '—') : s.player(id) ? squadName(s.player(id), s.squad) : id}`; }).join(' · ') || '—')}
         <button class="btn" type="button" data-cheat="st:recast">Recast roles</button></p>
+      ${this.artHTML()}
       <p class="dbg-st-kv" id="dbg-st-kv"><b>flags</b> ${kv(st.flags)}<br><b>counters</b> ${kv(st.counts)}<br><b>queue</b> ${esc(q)}<br><b>scheduled</b> ${esc(sc)}</p></div>`;
+  }
+  /** v3.34 part 3: ART — the shown pictures this season (date, place, file, tier, why), tiers count, today's screens, reset artSeen. */
+  artHTML() {
+    const s = this.ui.state, st = StoryRules.st(s), from = ArtPick.seasonFrom(s);
+    const log = (st.artLog || []).filter(x => x.d >= from), n = { base: 0, mood: 0, rare: 0 };
+    for (const x of log) if (x.t in n) n[x.t]++;
+    const scr = st.artDay ? ['office', 'locker', 'pitch'].map(p => `@${p} ${String(st.artDay[p] || '—').replace('assets/', '')}`).join(' · ') : '—';
+    const rows = log.slice(-12).reverse().map(x => `<tr><td>${esc(x.d)}</td><td>@${esc(x.p)}</td><td>${esc(x.img.replace('assets/', ''))}</td><td class="${x.t === 'rare' ? 'hi' : ''}">${esc(x.t)}</td><td>${esc(x.why)}</td></tr>`).join('');
+    return `<fieldset class="dbg-why" id="dbg-st-art"><legend><b>ART</b> base ${n.base} · mood ${n.mood} · rare ${n.rare} · last rare ${esc(st.rareLast || '—')}</legend>
+      <small>screens today: ${esc(scr)}</small>
+      ${rows ? `<table class="dbg-pairs"><thead><tr><th>date</th><th>place</th><th>file</th><th>tier</th><th>why</th></tr></thead><tbody>${rows}</tbody></table>` : `<p>${esc('— no cutscene / dialogue art shown this season')}</p>`}
+      <span class="dbg-logbtns"><button class="btn" type="button" data-cheat="st:artreset">Reset artSeen</button></span></fieldset>`;
   }
   /** v3.32: Go to date — Quick Sim fast-forward (the `reference` script answers windows); stops at the date, a story cutscene, the end or the season end. */
   gotoDate(target) {
@@ -316,6 +329,7 @@ class DebugConsole {
       if (a.startsWith('sel:')) { this.stRule = a.slice(4); this.render(); return; }
       if (a === 'reset') { const st = R.st(s); st.fired = {}; st.queue = []; st.today = null; this.msg = L.t('dbg.st.resetDone'); }
       else if (a === 'sift') { const n = s.siftScan().length; s.save(); this.msg = `SIFT: +${n}`; }   // v3.34
+      else if (a === 'artreset') { const st = R.st(s); st.artSeen = {}; st.artLast = {}; st.rareLast = null; st.artLog = []; st.artDay = null; s.save(); this.ui.renderAll(); this.msg = 'ART: reset'; }   // v3.34 part 3
       else if (a === 'recast') { const r = s.castRoles(); s.save(); this.msg = `ROLES: ${Object.values(r).filter(Boolean).length}/${Object.keys(r).length}`; }   // v3.34 CASTING
       else if (a === 'export') { this.exportChronicle(); this.msg = L.t('dbg.st.exported', { n: s.chronicle.length }); this.render(); return; }
       else if (a === 'goto') {
