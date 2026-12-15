@@ -9,6 +9,12 @@
  *                                            no knock term), the empty-week penalty stays flat −2, no low-training fee rule.
  *                                            Gates are reported but never fail the run in this mode.
  *   node test/policy.js --no-story          v3.32: without the author's story rules (?nostory) — the regression gate vs v3.31.2
+ *   node test/policy.js --story             v3.34 part 8: `reference` (or --policies) plays every seed twice in the coaching mode — with the
+ *                                            rules and without (?nostory), the two in parallel. Report: each rule — in how many seeds and on
+ *                                            which dates it played; dead rules; the art pick (tiers per run, rares per run, no picture > 30 %
+ *                                            of its place's shows); SIFT finds per run and per pattern. Gates: |Δ win share| ≤ 3 pp and
+ *                                            |Δ budget| ≤ $200 (seed-paired, with − without) → exit 1; art and SIFT → warnings (8 weeks is
+ *                                            little data). Dead rules are listed, never fail (the r7 rules sleep until flag.pereezd).
  *   node test/policy.js --nobonds            v3.25: bonds have no effect (duel terms, ATMOS, morale, attendance; the world, the twins
  *                                            and the coach's notes stay) — the "without bonds" column. --notwins: no twins in the world
  *                                            (the v3.24 world and draft for every seed). Gates reported, never fail in these modes.
@@ -103,8 +109,10 @@ const NOBONDS = argv.includes('--nobonds'), NOTWINS = argv.includes('--notwins')
 const BONDSET = flag('--bondset', '');   // v3.25 tuning: --bondset MAX=2,ATMOS_K=0.5 overrides BOND.* in the page
 const CLASHSET = flag('--clashset', '');   // v3.27 tuning: --clashset BASE=0.045,E.clash.a=-4.5,ESCALE=1.5 (ESCALE × every integer in CLASH.E)
 const JSON_OUT = argv.includes('--json');
-const NOSTORY = argv.includes('--no-story');   // v3.32: without the author's story rules (signals + chronicle stay) — the regression gate
-const POLICIES = (flag('--policies', 'first,empty,reference,overload,greedy,random')).split(',');   // v3.27: + random (seeded random button in every event dialogue)
+const NOSTORY = argv.includes('--no-story');
+const STORY = argv.includes('--story');   // v3.34 part 8 (see the header)
+const STORY_GATE = { WIN_PP: 3, BUDGET: 200, SIFT: [3, 6], SIFT_PAT: 0.3, ART_SHARE: 0.3, ART_MIN_SHOWS: 10, RARES: [3, 4] };   // [П]   // v3.32: without the author's story rules (signals + chronicle stay) — the regression gate
+const POLICIES = (flag('--policies', STORY ? 'reference' : 'first,empty,reference,overload,greedy,random')).split(',');   // v3.27: + random (seeded random button in every event dialogue)
 const OFFERS = parseFloat(flag('--offers', 1));
 const FORCE = !argv.includes('--no-force');
 const FILE = 'file://' + path.resolve(flag('--file', path.resolve(__dirname, '..', 'index.html')));
@@ -112,7 +120,7 @@ const MONEY_IDS = ['dad', 'scout', 'pool'], TAKE = { dad: 'ev.dad.a', scout: 'ev
 
 /** One seed of one policy: returns the run's numbers (or throws). */
 async function playOne(page, policy, seed, mode) {
-  await page.goto(`${FILE}?noboot&nointro${mode.oracle ? '&oracle' : ''}${mode.posters ? '&posters=' + mode.posters : ''}&seed=${seed}&offers=${OFFERS}${FORCE ? '&force' : ''}${BASELINE ? '&baseline' : ''}${NOBONDS ? '&nobonds' : ''}${NOTWINS ? '&notwins' : ''}${NOSTORY ? '&nostory' : ''}${BONDSET ? '&bondset=' + encodeURIComponent(BONDSET) : ''}${CLASHSET ? '&clashset=' + encodeURIComponent(CLASHSET) : ''}`);
+  await page.goto(`${FILE}?noboot&nointro${mode.oracle ? '&oracle' : ''}${mode.posters ? '&posters=' + mode.posters : ''}&seed=${seed}&offers=${OFFERS}${FORCE ? '&force' : ''}${BASELINE ? '&baseline' : ''}${NOBONDS ? '&nobonds' : ''}${NOTWINS ? '&notwins' : ''}${NOSTORY || mode.nostory ? '&nostory' : ''}${BONDSET ? '&bondset=' + encodeURIComponent(BONDSET) : ''}${CLASHSET ? '&clashset=' + encodeURIComponent(CLASHSET) : ''}`);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.waitForFunction(() => window.YAM && window.YAM.ui);
@@ -197,7 +205,11 @@ async function playOne(page, policy, seed, mode) {
             market: nb.seen.filter(x => x.from === 'market').length }; })(),
         ovr: window.__reg ? window.__reg.ids.map(id => s.globalPlayers.find(p => p.id === id)?.overall || 0).reduce((a, b) => a + b, 0) / window.__reg.ids.length : 0 } : null,
       firstShare: a ? a.first : null, clicks: a ? a.clicks : 0,
-      story: { fired: Object.fromEntries(Object.entries(s.story?.fired || {}).map(([k, v]) => [k, v.length])), over: s.over?.ending || null },   // v3.32
+      story: { fired: Object.fromEntries(Object.entries(s.story?.fired || {}).map(([k, v]) => [k, v.length])), over: s.over?.ending || null,   // v3.32
+        dates: Object.fromEntries(Object.entries(s.story?.fired || {}).map(([k, v]) => [k, v.filter(d => d >= startDate)])),   // v3.34 part 8
+        art: (s.story?.artLog || []).filter(x => x.d >= startDate).map(x => ({ p: x.p, img: x.img, t: x.t })),
+        found: (s.story?.found || []).filter(f => f.d >= startDate).map(f => f.id),
+        rules: (typeof StoryRules !== 'undefined' ? StoryRules.rules : []).map(r => r.id), allRules: typeof STORY_RULES !== 'undefined' ? STORY_RULES.map(r => r.id) : [] },
       bonds: (() => {   // v3.25: the squad's bonds at the end (hidden v) + what the coach knows
         const v = Object.entries(s.bonds || {}).filter(([k]) => k.split('|').every(id => s.player(id))).map(([, e]) => e.v);
         let known = 0; for (let i = 0; i < s.squad.length; i++) for (let j = i + 1; j < s.squad.length; j++) if (s.knownBond(s.squad[i].id, s.squad[j].id)) known++;
@@ -256,12 +268,85 @@ function summarise(runs) {
     atmos: all.filter(m => m.atmos != null).length ? all.filter(m => m.atmos != null).reduce((a, m) => a + m.atmos, 0) / all.filter(m => m.atmos != null).length : 0 };
 }
 
+/* ---------- v3.34 part 8: --story ---------- */
+async function storyRun(browser, newPage, errors, t0) {
+  const modes = [{ id: 'with', oracle: true }, { id: 'without', oracle: true, nostory: true }];
+  const R = Object.fromEntries(modes.map(m => [m.id, Object.fromEntries(POLICIES.map(p => [p, []]))]));
+  await Promise.all(modes.flatMap(mode => POLICIES.map(async policy => {
+    const { ctx, page } = await newPage(`${mode.id} ${policy}`);
+    for (let seed = 1; seed <= SEEDS; seed++) {
+      try { R[mode.id][policy].push(await playOne(page, policy, seed, mode)); }
+      catch (e) { errors.push(`${mode.id} ${policy} seed ${seed}: ${e.message.split('\n')[0]}`); }
+    }
+    await ctx.close();
+  })));
+  await browser.close();
+  const lw = r => { const lm = r.matches.filter(m => !m.fr); return lm.length ? lm.filter(m => m.r === 'W').length / lm.length * 100 : 0; };
+  const paired = (a, b, f) => { const by = Object.fromEntries(b.map(r => [r.seed, r])), d = a.filter(r => by[r.seed]).map(r => f(r) - f(by[r.seed]));
+    const n = d.length, m = d.reduce((x, y) => x + y, 0) / (n || 1), v = d.reduce((x, y) => x + (y - m) ** 2, 0) / Math.max(1, n - 1); return { m, se: Math.sqrt(v / (n || 1)), n }; };
+  const gates = [], out = {};
+  for (const p of POLICIES) {
+    const w = R.with[p], wo = R.without[p], n = w.length;
+    const all = w[0]?.story.allRules || [], on = w[0]?.story.rules || all;
+    const rules = all.map(id => { const runs = w.filter(r => (r.story.dates[id] || []).length), dates = {};
+      for (const r of runs) for (const d of r.story.dates[id]) dates[d] = (dates[d] || 0) + 1;
+      return { id, seeds: runs.length, fires: runs.reduce((a, r) => a + r.story.dates[id].length, 0), dates }; });
+    const dead = rules.filter(x => !x.seeds).map(x => x.id);
+    const dW = paired(w, wo, lw), dB = paired(w, wo, r => r.dBudget);
+    // art: tiers per run, rares per run, the biggest share of one picture at a place (places with ≥ ART_MIN_SHOWS shows)
+    const shows = w.flatMap(r => r.story.art), tiers = { base: 0, mood: 0, rare: 0 };
+    for (const x of shows) if (x.t in tiers) tiers[x.t]++;
+    const byPlace = {}; for (const x of shows) { const o = (byPlace[x.p] ||= { n: 0, img: {} }); o.n++; o.img[x.img] = (o.img[x.img] || 0) + 1; }
+    const topShare = Object.entries(byPlace).filter(([, o]) => o.n >= STORY_GATE.ART_MIN_SHOWS)
+      .map(([pl, o]) => { const [img, c] = Object.entries(o.img).sort((a, b) => b[1] - a[1])[0]; return { place: pl, img, share: c / o.n, n: o.n }; });
+    // SIFT
+    const finds = w.map(r => r.story.found.length), byPat = {};
+    for (const r of w) for (const id of r.story.found) byPat[id] = (byPat[id] || 0) + 1;
+    const nFinds = finds.reduce((a, b) => a + b, 0), siftMean = nFinds / (n || 1);
+    const patTop = nFinds ? Math.max(...Object.values(byPat)) / nFinds : 0;
+    const pre = POLICIES.length > 1 ? p + ': ' : '';
+    gates.push({ name: `${pre}|Δ win share| with − without rules ≤ ${STORY_GATE.WIN_PP} pp`, v: dW.m, se: dW.se, n: dW.n, ok: Math.abs(dW.m) <= STORY_GATE.WIN_PP });
+    gates.push({ name: `${pre}|Δ budget| with − without rules ≤ $${STORY_GATE.BUDGET}`, v: dB.m, se: dB.se, n: dB.n, ok: Math.abs(dB.m) <= STORY_GATE.BUDGET });
+    const rares = tiers.rare / (n || 1);
+    gates.push({ warn: true, name: `${pre}art: rares per run in ${STORY_GATE.RARES.join('–')} (shows with a place: ${shows.length})`, v: rares,
+      ok: shows.length > 0 && rares >= STORY_GATE.RARES[0] && rares <= STORY_GATE.RARES[1], note: shows.length ? '' : 'no rule shows a @place yet' });
+    gates.push({ warn: true, name: `${pre}art: no picture > ${STORY_GATE.ART_SHARE * 100} % of its place's shows`, v: topShare.length ? Math.max(...topShare.map(x => x.share)) * 100 : 0,
+      ok: topShare.every(x => x.share <= STORY_GATE.ART_SHARE), note: topShare.length ? '' : `no place with ≥ ${STORY_GATE.ART_MIN_SHOWS} shows` });
+    gates.push({ warn: true, name: `${pre}SIFT: finds per run in ${STORY_GATE.SIFT.join('–')}`, v: siftMean, ok: siftMean >= STORY_GATE.SIFT[0] && siftMean <= STORY_GATE.SIFT[1] });
+    gates.push({ warn: true, name: `${pre}SIFT: no pattern > ${STORY_GATE.SIFT_PAT * 100} % of the finds`, v: patTop * 100, ok: !nFinds || patTop <= STORY_GATE.SIFT_PAT, note: nFinds ? '' : 'no finds' });
+    out[p] = { n, nWithout: wo.length, rules, dead, off: all.filter(id => !on.includes(id)), W: { with: w.reduce((a, r) => a + lw(r), 0) / (n || 1), without: wo.reduce((a, r) => a + lw(r), 0) / (wo.length || 1) },
+      budget: { with: w.reduce((a, r) => a + r.dBudget, 0) / (n || 1), without: wo.reduce((a, r) => a + r.dBudget, 0) / (wo.length || 1) },
+      over: w.filter(r => r.story.over).length, art: { tiers, perRun: Object.fromEntries(Object.entries(tiers).map(([k, v]) => [k, v / (n || 1)])), byPlace, topShare },
+      sift: { mean: siftMean, hist: finds, byPat } };
+  }
+  if (JSON_OUT) console.log(JSON.stringify({ seeds: SEEDS, weeks: WEEKS, story: out, gates, errors }, null, 1));
+  else {
+    console.log(`Policy harness --story: ${POLICIES.join(', ')} · ${SEEDS} seeds × ${WEEKS} league weeks (+ preseason), coaching mode, with the rules vs ?nostory · ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+    for (const [p, o] of Object.entries(out)) {
+      console.log(`\n${p} — runs ${o.n} with / ${o.nWithout} without · win share ${o.W.with.toFixed(1)}% / ${o.W.without.toFixed(1)}% · Δbudget $${o.budget.with.toFixed(0)} / $${o.budget.without.toFixed(0)} · game over ${o.over}/${o.n}`);
+      console.log('RULES — seeds where it played · plays · dates (count)');
+      for (const r of o.rules) { const ds = Object.entries(r.dates).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 5).map(([d, c]) => `${d}×${c}`).join(' ');
+        console.log(`  ${r.id.padEnd(22)} ${String(r.seeds).padStart(3)}/${o.n} · ${String(r.fires).padStart(3)} · ${ds || '—'}`); }
+      console.log(`DEAD (never played): ${o.dead.join(', ') || '—'}`);
+      console.log(`ART — shows with a place: base ${o.art.tiers.base} · mood ${o.art.tiers.mood} · rare ${o.art.tiers.rare} (per run ${o.art.perRun.base.toFixed(2)} / ${o.art.perRun.mood.toFixed(2)} / ${o.art.perRun.rare.toFixed(2)})`);
+      for (const [pl, x] of Object.entries(o.art.byPlace)) console.log(`  @${pl.padEnd(9)} ${x.n} · ` + Object.entries(x.img).sort((a, b) => b[1] - a[1]).map(([i, c]) => `${i.replace('assets/', '')} ${(c / x.n * 100).toFixed(0)}%`).join(' · '));
+      console.log(`SIFT — finds per run ${o.sift.mean.toFixed(2)} (runs: ${o.sift.hist.join(' ')}) · ` + (Object.entries(o.sift.byPat).map(([k, v]) => `${k} ${v}`).join(' · ') || 'none'));
+    }
+    console.log('');
+    for (const g of gates) console.log(`${g.ok ? 'OK  ' : g.warn ? 'WARN' : 'FAIL'} ${g.name}: ${g.v.toFixed(1)}${g.se != null ? ` (seed-paired SE ${g.se.toFixed(1)}, n=${g.n})` : ''}${g.note ? ' — ' + g.note : ''}`);
+    console.log('art and SIFT gates are warnings (8 weeks is little data); dead rules are listed, never fail');
+    if (errors.length) console.log('\nErrors:\n' + errors.slice(0, 20).join('\n'));
+  }
+  process.exit(errors.length || gates.some(g => !g.ok && !g.warn) ? 1 : 0);
+}
+
 (async () => {
   const t0 = Date.now();
   const browser = await chromium.launch();
   const RUNS = Object.fromEntries(MODES.map(m => [m.id, Object.fromEntries(POLICIES.map(p => [p, []]))]));
   const errors = [];
-  await Promise.all(POLICIES.map(async policy => {
+  /** One browser context with the harness's init script (seeded Math.random, forced offers, tuning flags). */
+  const newPage = async label => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     await ctx.addInitScript(() => {
       window.YAM_SKIP_REPORTS = true;
@@ -312,8 +397,13 @@ function summarise(runs) {
       });
     });
     const page = await ctx.newPage();
-    page.on('pageerror', e => errors.push(`${policy}: ${e.message}`));
-    page.on('dialog', d => { errors.push(`${policy}: native dialog ${d.message()}`); d.dismiss(); });
+    page.on('pageerror', e => errors.push(`${label}: ${e.message}`));
+    page.on('dialog', d => { errors.push(`${label}: native dialog ${d.message()}`); d.dismiss(); });
+    return { ctx, page };
+  };
+  if (STORY) { await storyRun(browser, newPage, errors, t0); return; }   // v3.34 part 8
+  await Promise.all(POLICIES.map(async policy => {
+    const { ctx, page } = await newPage(policy);
     for (const mode of MODES) for (let seed = 1; seed <= SEEDS; seed++) {
       try { RUNS[mode.id][policy].push(await playOne(page, policy, seed, mode)); }
       catch (e) { errors.push(`${mode.id} ${policy} seed ${seed}: ${e.message.split('\n')[0]}`); }
