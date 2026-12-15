@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Youth Academy Manager v3.33.3</title>
+<title>Youth Academy Manager v3.34</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=PT+Sans:ital,wght@0,400;0,700;1,400&family=PT+Mono&display=swap" rel="stylesheet">
 <style>
@@ -13596,8 +13596,21 @@ class RadarView {
    VERSION & PATCH NOTES
    RULE: every update increments APP_VERSION and adds a new entry at the TOP of PATCH_NOTES (EN + RU).
    ========================================================= */
-const APP_VERSION = '3.33.3';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
+const APP_VERSION = '3.34';   // ← single source of truth: <title>, taskbar title, tray badge, ReadMe
 const PATCH_NOTES = [
+  { v: '3.34', name: { en: 'Rehearsal', ru: 'Репетиция' },
+    en: [
+      'Weather follows the season: snow in winter, sun in summer. Autumn looks exactly as before.',
+      'The game now notices small stories in your season — a kid off the bench who scores, a comeback after injury, two enemies who became friends — and writes the best of them in the diary.',
+      'Screen and story backgrounds are picked by place and situation (rain, a bad week, a win). The light versions of the rooms will appear as the new art arrives.',
+      'Under the hood: story roles for the kids, a "Simulate season" window and art variants in the story editor, the rules\' texts export for the phrase pool, and balance gates for the story rules.',
+    ],
+    ru: [
+      'Погода идёт по сезонам: зимой снег, летом солнце. Осень выглядит как раньше.',
+      'Игра замечает маленькие истории твоего сезона — со скамейки в голы, возвращение после травмы, враги стали друзьями — и записывает лучшие в дневник.',
+      'Фоны экранов и сюжетных сцен подбираются по месту и ситуации (дождь, плохая неделя, победа). Светлые версии комнат появятся вместе с новыми артами.',
+      'Под капотом: сюжетные роли для детей, окно «Simulate season» и варианты артов в редакторе сюжета, экспорт текстов правил для пула фраз и гейты баланса для сюжетных правил.',
+    ] },
   { v: '3.33.3', name: { en: 'Empty Locker', ru: 'Пустой шкафчик' },
     en: [
       'Fix: "Have a word" is now only for kids who are at the club — the same rule as the office.',
