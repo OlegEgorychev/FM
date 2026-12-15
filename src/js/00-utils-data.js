@@ -286,6 +286,14 @@ const WEATHER_W_SEASON = {
   spring: [0, 3, 3, 3, 1, 2, 0, 0, 2] };
 const SEASON_OF_MONTH = [null, 'winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'];
 const WEATHER_W_BY_MONTH = SEASON_OF_MONTH.map(k => k && WEATHER_W_SEASON[k]);
+/** Seeded weather for a date, weighted by its month (MorningBriefing.weather and the world.weather fact; v3.34). */
+const weatherOn = date => {
+  const w = WEATHER_W_BY_MONTH[Number(String(date).slice(5, 7))] || WEATHER_W_SEASON.autumn;
+  const r = seeded('wx' + date)(), tot = w.reduce((a, b) => a + b, 0);
+  let x = r * tot;
+  for (let i = 0; i < WEATHER.length; i++) { if ((x -= w[i]) < 0) return WEATHER[i]; }
+  return WEATHER[0];
+};
 const LOCKER = { MIN_COND: 25, DISC_GRACE: 8, FINE: 10, FINE_DISC: 2 };
 /* v3.6 POSITION DISCOVERY — Practice Match observations + the escalating "out of position" locker request.
    OBSERVE_MAX: kids the coach may mark "Under Observation" (0 AP); unmarked → 1–2 random present kids.
@@ -645,4 +653,72 @@ const UNLOCKS = [];   // v3.30: declared only — the full registry ({ id, when:
 const STORY_RT = { MAX_SCENES_DAY: 1, MAX_NOTES_DAY: 2, QUEUE_DAYS: 3, BENCH_STREAK: 3, CHRON_MAX: 1500, SAVE_SLOT: 'story-before-end',
   ACT_MD: [1, 7, 13],
   MAX_NODES: 4, MAX_CHOICES: 4, MAX_SLOTS: 4 };   // v3.33 "Scenarist": dialogue nodes, buttons per node, cast slots
+/* =========================================================
+   v3.34 "Rehearsal" part 2 — ART PICK (claude/design-v3.34-arty.md §1–§4, spec-v3.34-repeticiya.md §2 part 2, §6.2).
+   A frame says a place ('@office'), the game picks the picture: a rare one (P_RARE, cooldowns) → the most precise mood one
+   (most condition leaves; tie → longest unseen → seeded) → the base. Never the same mood picture twice in a row if another fits.
+   Conditions are the rules' language; ctx.$res etc. come from the rule's trigger, time.daypart from the trigger / the frame.
+   An entry counts only if its file is in assets/ (ASSET_FILES, injected by build.js); `todo: true` = drawn later (no validator error).
+   Canon 12.12 (design-v3.34-baza.md): the old screen backgrounds (office / locker-room / pitch) stand in as the base (`stand`) until
+   the light `-day` file exists; then they become the "rain / bad week" mood picture — no code change, only the file + a build.
+   Street places (pitch, gate, district) read weather + season; rooms read the daypart, the team mood and the result. [П] */
+const ART = { P_RARE: 0.06, RARE_COOLDOWN: 45, RARE_GAP: 7, LOG_MAX: 80, FALLBACK: 'assets/office.webp',
+  SCREENS: { office: 'office', tactics: 'office', squad: 'locker', table: 'locker', match: 'pitch' } };
+const ART_MOOD = { SUNNY_SQUAD: 65, SUNNY_MORALE: 60, STORMY: 40 };   // team.mood bands [П]
+const ART_RAINY = { any: [{ f: 'world.weather', op: 'in', v: ['rain', 'heavyRain'] }, { f: 'team.mood', op: '=', v: 'stormy' }] };
+const ART_POOLS = {
+  pitch: [
+    { img: 'assets/pitch-day.webp', tier: 'base', todo: true },
+    { img: 'assets/pitch.webp', tier: 'mood', stand: true, if: ART_RAINY },
+    { img: 'assets/pitch-summer.webp', tier: 'mood', todo: true, if: { all: [{ f: 'time.season', op: '=', v: 'summer' }] } },
+    { img: 'assets/pitch-fog.webp', tier: 'mood', todo: true, if: { all: [{ f: 'world.weather', op: '=', v: 'fog' }] } },
+    { img: 'assets/pitch-snow.webp', tier: 'mood', todo: true, if: { all: [{ f: 'time.season', op: '=', v: 'winter' }, { f: 'world.weather', op: '=', v: 'snow' }] } },
+    { img: 'assets/pitch-night.webp', tier: 'mood', todo: true, if: { any: [{ f: 'time.daypart', op: '=', v: 'night' },
+      { all: [{ f: 'time.daypart', op: '=', v: 'evening' }, { f: 'time.season', op: 'in', v: ['autumn', 'winter'] }] }] } },
+    { img: 'assets/pitch-stakes.webp', tier: 'mood', todo: true, if: { all: [{ f: 'flag.sale_known', op: 'is' }] } },
+    { img: 'assets/pitch-rainbow.webp', tier: 'rare', todo: true, if: { all: [{ f: 'world.weather', op: '=', v: 'drizzle' }, { f: 'time.daypart', op: 'in', v: ['morning', 'day'] }] } },
+    { img: 'assets/pitch-snowman.webp', tier: 'rare', todo: true, once: true, if: { all: [{ f: 'time.season', op: '=', v: 'winter' }, { f: 'world.weather', op: '=', v: 'snow' }] } },
+    { img: 'assets/pitch-fox.webp', tier: 'rare', todo: true, if: { all: [{ f: 'time.daypart', op: '=', v: 'night' }] } },
+  ],
+  locker: [
+    { img: 'assets/locker-day.webp', tier: 'base', todo: true },
+    { img: 'assets/locker-room.webp', tier: 'mood', stand: true, if: { any: [{ f: '$res', op: '=', v: 'L' }, ...ART_RAINY.any] } },
+    { img: 'assets/locker-win.webp', tier: 'mood', todo: true, if: { all: [{ f: '$res', op: '=', v: 'W' }] } },
+    { img: 'assets/locker-winter.webp', tier: 'mood', todo: true, if: { all: [{ f: 'time.season', op: '=', v: 'winter' }] } },
+    { img: 'assets/locker-sunny.webp', tier: 'mood', todo: true, if: { all: [{ f: 'team.mood', op: '=', v: 'sunny' }] } },
+    { img: 'assets/locker-cat.webp', tier: 'rare', todo: true },
+  ],
+  office: [
+    { img: 'assets/office-day.webp', tier: 'base', todo: true },
+    { img: 'assets/office.webp', tier: 'mood', stand: true, if: ART_RAINY },
+    { img: 'assets/office-summer.webp', tier: 'mood', todo: true, if: { all: [{ f: 'time.season', op: '=', v: 'summer' }] } },
+    { img: 'assets/office-night.webp', tier: 'mood', todo: true, if: { all: [{ f: 'time.daypart', op: '=', v: 'night' }] } },
+    { img: 'assets/office-drawing.webp', tier: 'rare', todo: true, if: { all: [{ f: 'team.mood', op: '=', v: 'sunny' }] } },
+  ],
+  gate: [
+    { img: 'assets/gate-base.webp', tier: 'base', todo: true },
+    { img: 'assets/gate-summer.webp', tier: 'mood', todo: true, if: { all: [{ f: 'time.season', op: '=', v: 'summer' }] } },
+    { img: 'assets/gate-winter.webp', tier: 'mood', todo: true, if: { all: [{ f: 'time.season', op: '=', v: 'winter' }] } },
+    { img: 'assets/gate-notice.webp', tier: 'mood', todo: true, if: { all: [{ f: 'flag.sale_public', op: 'is' }] } },
+    { img: 'assets/gate-kids.webp', tier: 'rare', todo: true, if: { all: [{ f: 'time.season', op: 'in', v: ['summer', 'spring'] }] } },
+  ],
+  flat: [
+    { img: 'assets/flat-base.webp', tier: 'base', todo: true },
+    { img: 'assets/flat-night.webp', tier: 'mood', todo: true, if: { all: [{ f: 'time.daypart', op: '=', v: 'night' }] } },
+    { img: 'assets/flat-gloom.webp', tier: 'mood', todo: true, if: { all: [{ f: 'team.mood', op: '=', v: 'stormy' }] } },
+  ],
+  board: [
+    { img: 'assets/board-base.webp', tier: 'base', todo: true },
+    { img: 'assets/board-contract.webp', tier: 'mood', todo: true, if: { all: [{ f: 'flag.sale_known', op: 'is' }] } },
+  ],
+  district: [
+    { img: 'assets/district-base.webp', tier: 'base', todo: true },
+    { img: 'assets/district-rain.webp', tier: 'mood', todo: true, if: { all: [{ f: 'world.weather', op: 'in', v: ['rain', 'heavyRain'] }] } },
+  ],
+  shed: [
+    { img: 'assets/shed-base.webp', tier: 'base', todo: true },
+    { img: 'assets/shed-cup.webp', tier: 'rare', todo: true, if: { all: [{ f: 'time.season', op: '=', v: 'spring' }, { f: 'time.daypart', op: '=', v: 'evening' }] } },
+  ],
+};
+/* notebook-desk → notebook-desk-day follows the same canon, but the Notebook background is not picked (a record for later). */
 const COACH_FIRST = ['Mark', 'Steve', 'Paul', 'Gary', 'Neil', 'Ian', 'Andy', 'Martin', 'Simon', 'Graham', 'Colin', 'Keith', 'Alan', 'Rob', 'Phil', 'Tony'];

@@ -50,6 +50,12 @@ const STORY_SCHEMA = {
     { id: 'phase', group: 'time', scope: 'game', type: 'enum', options: ['preseason', 'league', 'break'], label: { en: 'Season phase', ru: 'Фаза сезона' } },
     { id: 'md', group: 'time', scope: 'game', type: 'number', min: 0, max: 18, label: { en: 'League matches played', ru: 'Сыграно туров' } },
     { id: 'act', group: 'time', scope: 'game', type: 'number', min: 1, max: 4, label: { en: 'Act', ru: 'Акт' } },
+    // v3.34 art pick (also usable in rules): the season by month, the part of the day (from the trigger or a cutscene frame)
+    { id: 'time.season', group: 'time', scope: 'game', type: 'enum', options: ['summer', 'autumn', 'winter', 'spring'], label: { en: 'Season of the year', ru: 'Время года' } },
+    { id: 'time.daypart', group: 'time', scope: 'game', type: 'enum', options: ['morning', 'day', 'evening', 'night'], label: { en: 'Part of the day', ru: 'Время суток' } },
+    // v3.34 world: today's weather (the morning briefing) and the team's "weather" (Squad + average morale)
+    { id: 'world.weather', group: 'world', scope: 'game', type: 'enum', options: ['heavyRain', 'rain', 'drizzle', 'overcast', 'fog', 'wind', 'clearCold', 'snow', 'sun'], label: { en: 'Weather today', ru: 'Погода сегодня' } },
+    { id: 'team.mood', group: 'world', scope: 'game', type: 'enum', options: ['sunny', 'cloudy', 'stormy'], label: { en: 'Team mood', ru: 'Настроение команды' } },
     // table and form (league matches only)
     { id: 'table.pos', group: 'form', scope: 'game', type: 'number', min: 1, max: 10, label: { en: 'Table position', ru: 'Место в таблице' } },
     { id: 'form.winStreak', group: 'form', scope: 'game', type: 'number', min: 0, max: 18, label: { en: 'Wins in a row', ru: 'Побед подряд' } },

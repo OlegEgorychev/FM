@@ -67,11 +67,11 @@ button{ font-family: var(--ui); }
 }
 .scene.active{ opacity: 1; }
 /* Fallback gradients sit under each image so the game works without assets */
-#scene-office{ background-image: url("assets/office.webp"), linear-gradient(160deg, #26323b, #0d1215); }
-#scene-squad { background-image: url("assets/locker-room.webp"), linear-gradient(160deg, #2b3133, #101414); }
-#scene-match { background-image: url("assets/pitch.webp"), linear-gradient(180deg, #3a4650 0%, #22302a 55%, #1a2a1c 100%); }
-#scene-tactics{ background-image: url("assets/office.webp"), linear-gradient(160deg, #26323b, #0d1215); }
-#scene-table { background-image: url("assets/locker-room.webp"), linear-gradient(160deg, #2b3133, #101414); filter: saturate(.7) brightness(.7); }
+#scene-office{ background-image: var(--art-office, url("assets/office.webp")), linear-gradient(160deg, #26323b, #0d1215); }
+#scene-squad { background-image: var(--art-locker, url("assets/locker-room.webp")), linear-gradient(160deg, #2b3133, #101414); }
+#scene-match { background-image: var(--art-pitch, url("assets/pitch.webp")), linear-gradient(180deg, #3a4650 0%, #22302a 55%, #1a2a1c 100%); }
+#scene-tactics{ background-image: var(--art-office, url("assets/office.webp")), linear-gradient(160deg, #26323b, #0d1215); }
+#scene-table { background-image: var(--art-locker, url("assets/locker-room.webp")), linear-gradient(160deg, #2b3133, #101414); filter: saturate(.7) brightness(.7); }
 #scene-notes { background-image: url("assets/notebook-desk.webp"), linear-gradient(160deg, #2c2722, #121110); }
 
 .rain{

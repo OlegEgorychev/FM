@@ -867,7 +867,10 @@ class EventEngine {
     const s = this.state, r = StoryRules.rule(q.id), n0 = r?.insert?.nodes?.[0];
     if (this.active || !n0) return false;
     StoryRules.mark(s, q);   // out of the queue + the day's scene slot, saved together with pendingEvent (a reload re-opens it)
-    s.pendingEvent = { id: 'sr:' + q.id, date: s.calendar.date, cast: {}, sr: { ctx: q.ctx || {}, cast: q.cast || {}, node: n0.id, v: {}, path: [] },
+    // v3.34 part 2: bg '@place' → a darkened background picked once (saved with the dialogue, logged as shown)
+    const bg = r.insert.bg ? ArtPick.pick(s, r.insert.bg, { ctx: q.ctx || {}, date: s.calendar.date, key: q.id + '#bg' }) : null;
+    if (bg) ArtPick.seen(s, bg);
+    s.pendingEvent = { id: 'sr:' + q.id, date: s.calendar.date, cast: {}, sr: { ctx: q.ctx || {}, cast: q.cast || {}, node: n0.id, v: {}, path: [], ...(bg ? { bg: bg.img } : {}) },
       resume, after, step: 'start', ...(cont ? { cont } : {}) };
     s.save();
     this._firing = true; try { this.open(); } finally { this._firing = false; }
@@ -968,8 +971,10 @@ class DialogueView {
   }
   get isOpen() { return !this.layer.hidden; }
 
-  show({ face, name, role, text, choices, strip = null }) {   // v3.31.1: strip = a title key for the top strip (no budget), e.g. "On the touchline"
+  show({ face, name, role, text, choices, strip = null, bg = null }) {   // v3.31.1: strip = a title key for the top strip (no budget), e.g. "On the touchline"
     const s = this.ui.state;
+    this.layer.classList.toggle('has-bg', !!bg);   // v3.34: a story dialogue's place, darkened under the box
+    if (bg) this.layer.style.setProperty('--talk-bg', `url("${bg}")`); else this.layer.style.removeProperty('--talk-bg');
     this.choices = choices;
     this.ui.modal.close(); this.ui.profile.close(); this.ui.debug?.close();
     this.layer.querySelector('#talk-face').innerHTML = face;

@@ -92,6 +92,7 @@ const StoryRules = {
     if (type === 'rule.done' && (st.fired[r.id] || []).includes(date)) return false;   // a chain never loops back the same day
     const c = { ...ctx };
     if (fit.fallback) c.fallback = true;
+    if (!c.daypart) c.daypart = StoryRules.daypartOf(type);   // v3.34: match.end → evening, time.* → morning, else day
     const cast = this.castFor(s, r, c, date);   // v3.33: who plays it — chosen once, stored with the queue entry
     if (!cast) return false;
     Object.assign(c, cast);
@@ -162,8 +163,11 @@ const StoryRules = {
   },
   /** '$kid' → the trigger's kid id; ['$a', '$b'] → a pair. */
   slot(x, ctx) { return Array.isArray(x) ? x.map(y => this.slot(y, ctx)) : typeof x === 'string' && x[0] === '$' ? ctx[x.slice(1)] : x; },
+  /** v3.34: the part of the day a trigger happens in (a cutscene frame may override it). */
+  daypartOf(type) { return type === 'match.end' ? 'evening' : /^time\./.test(type || '') || type === 'rule.scheduled' ? 'morning' : 'day'; },
   value(s, f, of, ctx) {
     if (f[0] === '$') return ctx[f.slice(1)];
+    if (f === 'time.daypart' && ctx?.daypart) return ctx.daypart;   // v3.34
     return s.fact(f, of == null ? null : this.slot(of, ctx));
   },
   leaf(s, n, ctx) {
@@ -265,7 +269,7 @@ const StoryRules = {
     const raw = { ...this.vars(s, d.ctx, d.cast), speaker: f.name };
     const vars = Object.fromEntries(Object.entries(raw).map(([k, x]) => [k, x && typeof x === 'object' ? ui.v(x) : x]));
     const kid = s.player(d.ctx?.kid) ? d.ctx.kid : null;
-    eng.view.show({ ...f, text: L.t(v.text, vars), choices: (node.choices || []).map((c, i) => {
+    eng.view.show({ ...f, bg: d.bg || null, text: L.t(v.text, vars), choices: (node.choices || []).map((c, i) => {
       const cid = this.choiceId(node, c, i), nx = c.next && nodes.some(n => n.id === c.next) ? c.next : null;
       return { key: c.text, vars, tone: c.tone || 'gray', ap: c.ap || 0, cost: c.cost || 0, who: kid, cid,
         run: () => { this.effects(s, { id: r.id, effects: c.effects || [] }, d.ctx, { scene: false }); (d.path ||= []).push(cid); return {}; },
@@ -278,6 +282,14 @@ const StoryRules = {
     const r = this.rule(pe.id.slice(3));
     if (r) this.effects(s, r, pe.sr.ctx, { scene: false });
     s.signal('rule.done', { rule: pe.id.slice(3), choice: cid || null });
+  },
+
+  /* ---------- v3.34 part 2: the art of a cutscene ---------- */
+  /** One pick per frame ('@place' → ArtPick, a file stays fixed); kept on the queue entry (q.art) so the scene shows the same art. */
+  sceneArt(s, r, q) {
+    if (Array.isArray(q.art) && q.art.length === (r.insert.frames || []).length) return q.art;
+    const date = s.calendar?.date || '';
+    return (q.art = (r.insert.frames || []).map((f, i) => ArtPick.pick(s, f.img, { ctx: q.ctx || {}, date, key: r.id + '#' + i, daypart: f.daypart || null })));
   },
 
   /* ---------- DEBUG.EXE → STORY ---------- */
@@ -419,6 +431,7 @@ class StoryPlayer {
   playScripted(q) {
     const s = this.s, r = StoryRules.rule(q.id);
     if (!r) return;
+    if (r.insert?.kind === 'cutscene') for (const a of StoryRules.sceneArt(s, r, q)) ArtPick.seen(s, a);   // v3.34: policy.js --story counts the art too
     StoryRules.mark(s, q);
     if ((r.effects || []).some(e => e.type === 'gameOver')) { s.save(); try { localStorage.setItem(StoryPlayer.slotKey(), localStorage.getItem(GameState.KEY)); } catch (e) {} }
     const ending = StoryRules.finish(s, q, { scene: true });
@@ -434,7 +447,9 @@ class StoryPlayer {
     StoryRules.mark(s, q);   // in memory only: closing the game mid-scene → the saved queue still has it, it plays again (effects are never lost)
     if (ends) { s.save(); try { localStorage.setItem(StoryPlayer.slotKey(), localStorage.getItem(GameState.KEY)); } catch (e) {} }   // the save before the end (this rule already played)
     const vars = Object.fromEntries(Object.entries(StoryRules.vars(s, q.ctx, q.cast)).map(([k, v]) => [k, v && typeof v === 'object' ? this.ui.v(v) : v]));
-    const scene = { frames: (r.insert.frames || []).map(f => ({ img: f.img, pan: f.pan || 'in', text: (f.text || []).map(t => L.t(t, vars)) })) };
+    const art = StoryRules.sceneArt(s, r, q);   // v3.34: '@place' → a picture (mark() does not touch the art journal)
+    const scene = { frames: (r.insert.frames || []).map((f, i) => ({ img: art[i].img, alt: art[i].alt, pan: f.pan || 'in', text: (f.text || []).map(t => L.t(t, vars)) })),
+      onFrame: (i, img) => ArtPick.seen(s, img === art[i].img ? art[i] : { ...art[i], img, tier: 'base', why: 'file failed → base' }) };
     this.playing = true;
     this.ui.story.cutscene.play(scene, () => {
       this.playing = false;

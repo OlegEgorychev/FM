@@ -76,11 +76,11 @@ button{ font-family: var(--ui); }
 }
 .scene.active{ opacity: 1; }
 /* Fallback gradients sit under each image so the game works without assets */
-#scene-office{ background-image: url("assets/office.webp"), linear-gradient(160deg, #26323b, #0d1215); }
-#scene-squad { background-image: url("assets/locker-room.webp"), linear-gradient(160deg, #2b3133, #101414); }
-#scene-match { background-image: url("assets/pitch.webp"), linear-gradient(180deg, #3a4650 0%, #22302a 55%, #1a2a1c 100%); }
-#scene-tactics{ background-image: url("assets/office.webp"), linear-gradient(160deg, #26323b, #0d1215); }
-#scene-table { background-image: url("assets/locker-room.webp"), linear-gradient(160deg, #2b3133, #101414); filter: saturate(.7) brightness(.7); }
+#scene-office{ background-image: var(--art-office, url("assets/office.webp")), linear-gradient(160deg, #26323b, #0d1215); }
+#scene-squad { background-image: var(--art-locker, url("assets/locker-room.webp")), linear-gradient(160deg, #2b3133, #101414); }
+#scene-match { background-image: var(--art-pitch, url("assets/pitch.webp")), linear-gradient(180deg, #3a4650 0%, #22302a 55%, #1a2a1c 100%); }
+#scene-tactics{ background-image: var(--art-office, url("assets/office.webp")), linear-gradient(160deg, #26323b, #0d1215); }
+#scene-table { background-image: var(--art-locker, url("assets/locker-room.webp")), linear-gradient(160deg, #2b3133, #101414); filter: saturate(.7) brightness(.7); }
 #scene-notes { background-image: url("assets/notebook-desk.webp"), linear-gradient(160deg, #2c2722, #121110); }
 
 .rain{
@@ -1208,6 +1208,10 @@ body.fx .crt-scan{ opacity: .9; }
   background: repeating-linear-gradient(to bottom, rgba(0,0,0,.25) 0 2px, transparent 2px 4px), rgba(3,5,4,.72);
   -webkit-backdrop-filter: blur(2px) grayscale(.7); backdrop-filter: blur(2px) grayscale(.7); }
 .talk-layer[hidden]{ display: none; }
+/* v3.34: a story dialogue with bg '@place' — the place, darkened and soft, under the box (scanlines stay on top) */
+.talk-layer.has-bg::before{ content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: linear-gradient(rgba(3,5,4,.55), rgba(3,5,4,.55)), var(--talk-bg) center / cover no-repeat; filter: blur(3px) saturate(.75); }
+.talk-layer.has-bg > .talk{ position: relative; z-index: 1; }
 .talk{ width: min(520px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px;
   background: #e6e5df; color: #141414; border-radius: 0;
   border: 2px solid; border-color: #fff #6d6c66 #6d6c66 #fff; box-shadow: inset -2px -2px 0 #a9a8a1, inset 2px 2px 0 #f7f7f3, 10px 12px 0 rgba(0,0,0,.55);
@@ -2907,6 +2911,8 @@ body.modal-lock .snd-pop{ display: none; }
 </div>
 
 <script>
+/* built by build.js: the files in assets/ (v3.34 art pick) */
+const ASSET_FILES = ["assets/boot-credits.webp","assets/district-map.webp","assets/father-notebook.webp","assets/flash-father-pitch.webp","assets/intro-call.webp","assets/intro-funeral.webp","assets/intro-gate.webp","assets/intro-office-night.webp","assets/locker-room.webp","assets/notebook-desk.webp","assets/office.webp","assets/pitch.webp","assets/roster-board.webp","assets/trial-desk.webp"];
 'use strict';
 
 /* =========================================================
@@ -3195,6 +3201,14 @@ const WEATHER_W_SEASON = {
   spring: [0, 3, 3, 3, 1, 2, 0, 0, 2] };
 const SEASON_OF_MONTH = [null, 'winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'];
 const WEATHER_W_BY_MONTH = SEASON_OF_MONTH.map(k => k && WEATHER_W_SEASON[k]);
+/** Seeded weather for a date, weighted by its month (MorningBriefing.weather and the world.weather fact; v3.34). */
+const weatherOn = date => {
+  const w = WEATHER_W_BY_MONTH[Number(String(date).slice(5, 7))] || WEATHER_W_SEASON.autumn;
+  const r = seeded('wx' + date)(), tot = w.reduce((a, b) => a + b, 0);
+  let x = r * tot;
+  for (let i = 0; i < WEATHER.length; i++) { if ((x -= w[i]) < 0) return WEATHER[i]; }
+  return WEATHER[0];
+};
 const LOCKER = { MIN_COND: 25, DISC_GRACE: 8, FINE: 10, FINE_DISC: 2 };
 /* v3.6 POSITION DISCOVERY — Practice Match observations + the escalating "out of position" locker request.
    OBSERVE_MAX: kids the coach may mark "Under Observation" (0 AP); unmarked → 1–2 random present kids.
@@ -3554,6 +3568,74 @@ const UNLOCKS = [];   // v3.30: declared only — the full registry ({ id, when:
 const STORY_RT = { MAX_SCENES_DAY: 1, MAX_NOTES_DAY: 2, QUEUE_DAYS: 3, BENCH_STREAK: 3, CHRON_MAX: 1500, SAVE_SLOT: 'story-before-end',
   ACT_MD: [1, 7, 13],
   MAX_NODES: 4, MAX_CHOICES: 4, MAX_SLOTS: 4 };   // v3.33 "Scenarist": dialogue nodes, buttons per node, cast slots
+/* =========================================================
+   v3.34 "Rehearsal" part 2 — ART PICK (claude/design-v3.34-arty.md §1–§4, spec-v3.34-repeticiya.md §2 part 2, §6.2).
+   A frame says a place ('@office'), the game picks the picture: a rare one (P_RARE, cooldowns) → the most precise mood one
+   (most condition leaves; tie → longest unseen → seeded) → the base. Never the same mood picture twice in a row if another fits.
+   Conditions are the rules' language; ctx.$res etc. come from the rule's trigger, time.daypart from the trigger / the frame.
+   An entry counts only if its file is in assets/ (ASSET_FILES, injected by build.js); `todo: true` = drawn later (no validator error).
+   Canon 12.12 (design-v3.34-baza.md): the old screen backgrounds (office / locker-room / pitch) stand in as the base (`stand`) until
+   the light `-day` file exists; then they become the "rain / bad week" mood picture — no code change, only the file + a build.
+   Street places (pitch, gate, district) read weather + season; rooms read the daypart, the team mood and the result. [П] */
+const ART = { P_RARE: 0.06, RARE_COOLDOWN: 45, RARE_GAP: 7, LOG_MAX: 80, FALLBACK: 'assets/office.webp',
+  SCREENS: { office: 'office', tactics: 'office', squad: 'locker', table: 'locker', match: 'pitch' } };
+const ART_MOOD = { SUNNY_SQUAD: 65, SUNNY_MORALE: 60, STORMY: 40 };   // team.mood bands [П]
+const ART_RAINY = { any: [{ f: 'world.weather', op: 'in', v: ['rain', 'heavyRain'] }, { f: 'team.mood', op: '=', v: 'stormy' }] };
+const ART_POOLS = {
+  pitch: [
+    { img: 'assets/pitch-day.webp', tier: 'base', todo: true },
+    { img: 'assets/pitch.webp', tier: 'mood', stand: true, if: ART_RAINY },
+    { img: 'assets/pitch-summer.webp', tier: 'mood', todo: true, if: { all: [{ f: 'time.season', op: '=', v: 'summer' }] } },
+    { img: 'assets/pitch-fog.webp', tier: 'mood', todo: true, if: { all: [{ f: 'world.weather', op: '=', v: 'fog' }] } },
+    { img: 'assets/pitch-snow.webp', tier: 'mood', todo: true, if: { all: [{ f: 'time.season', op: '=', v: 'winter' }, { f: 'world.weather', op: '=', v: 'snow' }] } },
+    { img: 'assets/pitch-night.webp', tier: 'mood', todo: true, if: { any: [{ f: 'time.daypart', op: '=', v: 'night' },
+      { all: [{ f: 'time.daypart', op: '=', v: 'evening' }, { f: 'time.season', op: 'in', v: ['autumn', 'winter'] }] }] } },
+    { img: 'assets/pitch-stakes.webp', tier: 'mood', todo: true, if: { all: [{ f: 'flag.sale_known', op: 'is' }] } },
+    { img: 'assets/pitch-rainbow.webp', tier: 'rare', todo: true, if: { all: [{ f: 'world.weather', op: '=', v: 'drizzle' }, { f: 'time.daypart', op: 'in', v: ['morning', 'day'] }] } },
+    { img: 'assets/pitch-snowman.webp', tier: 'rare', todo: true, once: true, if: { all: [{ f: 'time.season', op: '=', v: 'winter' }, { f: 'world.weather', op: '=', v: 'snow' }] } },
+    { img: 'assets/pitch-fox.webp', tier: 'rare', todo: true, if: { all: [{ f: 'time.daypart', op: '=', v: 'night' }] } },
+  ],
+  locker: [
+    { img: 'assets/locker-day.webp', tier: 'base', todo: true },
+    { img: 'assets/locker-room.webp', tier: 'mood', stand: true, if: { any: [{ f: '$res', op: '=', v: 'L' }, ...ART_RAINY.any] } },
+    { img: 'assets/locker-win.webp', tier: 'mood', todo: true, if: { all: [{ f: '$res', op: '=', v: 'W' }] } },
+    { img: 'assets/locker-winter.webp', tier: 'mood', todo: true, if: { all: [{ f: 'time.season', op: '=', v: 'winter' }] } },
+    { img: 'assets/locker-sunny.webp', tier: 'mood', todo: true, if: { all: [{ f: 'team.mood', op: '=', v: 'sunny' }] } },
+    { img: 'assets/locker-cat.webp', tier: 'rare', todo: true },
+  ],
+  office: [
+    { img: 'assets/office-day.webp', tier: 'base', todo: true },
+    { img: 'assets/office.webp', tier: 'mood', stand: true, if: ART_RAINY },
+    { img: 'assets/office-summer.webp', tier: 'mood', todo: true, if: { all: [{ f: 'time.season', op: '=', v: 'summer' }] } },
+    { img: 'assets/office-night.webp', tier: 'mood', todo: true, if: { all: [{ f: 'time.daypart', op: '=', v: 'night' }] } },
+    { img: 'assets/office-drawing.webp', tier: 'rare', todo: true, if: { all: [{ f: 'team.mood', op: '=', v: 'sunny' }] } },
+  ],
+  gate: [
+    { img: 'assets/gate-base.webp', tier: 'base', todo: true },
+    { img: 'assets/gate-summer.webp', tier: 'mood', todo: true, if: { all: [{ f: 'time.season', op: '=', v: 'summer' }] } },
+    { img: 'assets/gate-winter.webp', tier: 'mood', todo: true, if: { all: [{ f: 'time.season', op: '=', v: 'winter' }] } },
+    { img: 'assets/gate-notice.webp', tier: 'mood', todo: true, if: { all: [{ f: 'flag.sale_public', op: 'is' }] } },
+    { img: 'assets/gate-kids.webp', tier: 'rare', todo: true, if: { all: [{ f: 'time.season', op: 'in', v: ['summer', 'spring'] }] } },
+  ],
+  flat: [
+    { img: 'assets/flat-base.webp', tier: 'base', todo: true },
+    { img: 'assets/flat-night.webp', tier: 'mood', todo: true, if: { all: [{ f: 'time.daypart', op: '=', v: 'night' }] } },
+    { img: 'assets/flat-gloom.webp', tier: 'mood', todo: true, if: { all: [{ f: 'team.mood', op: '=', v: 'stormy' }] } },
+  ],
+  board: [
+    { img: 'assets/board-base.webp', tier: 'base', todo: true },
+    { img: 'assets/board-contract.webp', tier: 'mood', todo: true, if: { all: [{ f: 'flag.sale_known', op: 'is' }] } },
+  ],
+  district: [
+    { img: 'assets/district-base.webp', tier: 'base', todo: true },
+    { img: 'assets/district-rain.webp', tier: 'mood', todo: true, if: { all: [{ f: 'world.weather', op: 'in', v: ['rain', 'heavyRain'] }] } },
+  ],
+  shed: [
+    { img: 'assets/shed-base.webp', tier: 'base', todo: true },
+    { img: 'assets/shed-cup.webp', tier: 'rare', todo: true, if: { all: [{ f: 'time.season', op: '=', v: 'spring' }, { f: 'time.daypart', op: '=', v: 'evening' }] } },
+  ],
+};
+/* notebook-desk → notebook-desk-day follows the same canon, but the Notebook background is not picked (a record for later). */
 const COACH_FIRST = ['Mark', 'Steve', 'Paul', 'Gary', 'Neil', 'Ian', 'Andy', 'Martin', 'Simon', 'Graham', 'Colin', 'Keith', 'Alan', 'Rob', 'Phil', 'Tony'];
 /* =========================================================
    v3.31.2 SFX — procedural UI sounds (Web Audio, no audio files).
@@ -10650,6 +10732,12 @@ const STORY_SCHEMA = {
     { id: 'phase', group: 'time', scope: 'game', type: 'enum', options: ['preseason', 'league', 'break'], label: { en: 'Season phase', ru: 'Фаза сезона' } },
     { id: 'md', group: 'time', scope: 'game', type: 'number', min: 0, max: 18, label: { en: 'League matches played', ru: 'Сыграно туров' } },
     { id: 'act', group: 'time', scope: 'game', type: 'number', min: 1, max: 4, label: { en: 'Act', ru: 'Акт' } },
+    // v3.34 art pick (also usable in rules): the season by month, the part of the day (from the trigger or a cutscene frame)
+    { id: 'time.season', group: 'time', scope: 'game', type: 'enum', options: ['summer', 'autumn', 'winter', 'spring'], label: { en: 'Season of the year', ru: 'Время года' } },
+    { id: 'time.daypart', group: 'time', scope: 'game', type: 'enum', options: ['morning', 'day', 'evening', 'night'], label: { en: 'Part of the day', ru: 'Время суток' } },
+    // v3.34 world: today's weather (the morning briefing) and the team's "weather" (Squad + average morale)
+    { id: 'world.weather', group: 'world', scope: 'game', type: 'enum', options: ['heavyRain', 'rain', 'drizzle', 'overcast', 'fog', 'wind', 'clearCold', 'snow', 'sun'], label: { en: 'Weather today', ru: 'Погода сегодня' } },
+    { id: 'team.mood', group: 'world', scope: 'game', type: 'enum', options: ['sunny', 'cloudy', 'stormy'], label: { en: 'Team mood', ru: 'Настроение команды' } },
     // table and form (league matches only)
     { id: 'table.pos', group: 'form', scope: 'game', type: 'number', min: 1, max: 10, label: { en: 'Table position', ru: 'Место в таблице' } },
     { id: 'form.winStreak', group: 'form', scope: 'game', type: 'number', min: 0, max: 18, label: { en: 'Wins in a row', ru: 'Побед подряд' } },
@@ -11618,7 +11706,8 @@ GameState.onSignal = null;   // (state, type, ctx) — the rules runtime plugs i
 GameState.TIME_SIGNALS = ['time.date', 'time.window', 'time.week', 'time.month'];
 /** v3.34 part 6: weekly fact snapshots (story.snaps) for StorySim (05j): the last MAX Mondays (~a season). */
 const StorySnap = { MAX: 60, kidKeys: () => STORY_SCHEMA.facts.filter(f => f.scope === 'kid' && !f.id.startsWith('kid.story.') && f.id !== 'kid.injuriesSeason' && f.id !== 'kid.role').map(f => f.id) };
-GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {}, hurt: {}, day: null, monthPending: null, today: null, found: [], siftNote: null, roles: {}, rolesSeason: null, snaps: [] });
+GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {}, hurt: {}, day: null, monthPending: null, today: null, found: [], siftNote: null, roles: {}, rolesSeason: null, snaps: [],
+  artSeen: {}, artLast: {}, rareLast: null, artLog: [], artDay: null });   // v3.34 part 2: the art pick journal
 /** Lazy migration: anything missing or broken → empty. */
 GameState.validStory = s => {
   const o = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, a = v => Array.isArray(v) ? v : [];
@@ -11630,7 +11719,12 @@ GameState.validStory = s => {
     siftNote: typeof s.siftNote === 'string' ? s.siftNote : null,
     roles: Object.fromEntries(Object.entries(o(s.roles)).filter(([, v]) => v === null || typeof v === 'string')),   // v3.34 CASTING
     rolesSeason: Number.isFinite(s.rolesSeason) ? s.rolesSeason : null,
-    snaps: a(s.snaps).filter(x => x && typeof x.d === 'string' && x.f && typeof x.f === 'object').slice(-StorySnap.MAX) };   // v3.34 part 6
+    snaps: a(s.snaps).filter(x => x && typeof x.d === 'string' && x.f && typeof x.f === 'object').slice(-StorySnap.MAX),   // v3.34 part 6
+    artSeen: Object.fromEntries(Object.entries(o(s.artSeen)).filter(([, v]) => typeof v === 'string')),   // v3.34 part 2
+    artLast: Object.fromEntries(Object.entries(o(s.artLast)).filter(([, v]) => typeof v === 'string')),
+    rareLast: typeof s.rareLast === 'string' ? s.rareLast : null,
+    artLog: a(s.artLog).filter(x => x && typeof x.d === 'string' && typeof x.img === 'string').slice(-ART.LOG_MAX),
+    artDay: s.artDay && typeof s.artDay.d === 'string' ? s.artDay : null };
 };
 GameState.validChron = c => Array.isArray(c) ? c.filter(e => e && typeof e === 'object' && typeof e.t === 'string' && typeof e.d === 'string') : [];
 /** The fact getters by id (scope 'game'). Every STORY_SCHEMA.facts game id must have one (smoke check). */
@@ -11641,6 +11735,13 @@ GameState.FACT_GET = {
   'phase': (s, x) => s.noSquad || s.inPreseason() || !x.md && !x.leagueDone ? 'preseason' : s.phase === 'seasonEnd' || x.leagueDone ? 'break' : 'league',
   'md': (s, x) => x.md,
   'act': (s, x) => 1 + STORY_RT.ACT_MD.filter(m => x.md >= m).length,
+  'time.season': s => s.calendar?.date ? SEASON_OF_MONTH[Number(s.calendar.date.slice(5, 7))] : 'summer',   // v3.34
+  'time.daypart': () => 'day',   // v3.34: the rule's ctx.daypart (trigger) / a frame's daypart wins (StoryRules.value)
+  'world.weather': s => s.calendar?.date ? weatherOn(s.calendar.date) : 'overcast',
+  'team.mood': s => {   // v3.34 [П]: sunny = Squad ≥ 65 and average morale ≥ 60; stormy = Squad < 40 or morale < 40
+    const sq = s.rep?.squad ?? REP.START, m = s.squad.length ? s.squad.reduce((a, p) => a + p.dyn.morale, 0) / s.squad.length : 50;
+    return sq < ART_MOOD.STORMY || m < ART_MOOD.STORMY ? 'stormy' : sq >= ART_MOOD.SUNNY_SQUAD && m >= ART_MOOD.SUNNY_MORALE ? 'sunny' : 'cloudy';
+  },
   'table.pos': s => s.league ? s.league.position(0) || 1 : 1,
   'form.winStreak': (s, x) => GameState.streak(x.res, r => r === 'W'),
   'form.lossStreak': (s, x) => GameState.streak(x.res, r => r === 'L'),
@@ -11895,12 +11996,15 @@ const StoryValidate = (rules, text, { schema = STORY_SCHEMA, assets = null } = {
       if (!Array.isArray(ins.frames) || !ins.frames.length) err(id, 'a cutscene needs at least one frame');
       for (const f of ins.frames || []) {
         if (!f.img) err(id, 'a frame needs art');
+        else if (f.img[0] === '@') { if (typeof ART_POOLS !== 'undefined' && !ART_POOLS[f.img.slice(1)]) err(id, `unknown place: ${f.img}`); }   // v3.34
         else if (assets && !assets.includes(f.img)) err(id, `art not found: ${f.img}`);
+        if (f.daypart && !['morning', 'day', 'evening', 'night'].includes(f.daypart)) err(id, `unknown part of the day "${f.daypart}"`);
         if (!(f.text || []).length) warn(id, 'a frame without text');
         keys.push(...(f.text || []));
       }
       if (ins.epilogue) keys.push(ins.epilogue);
     } else if (ins.kind === 'dialogue') {   // v3.33 (spec §2.1, §2.5)
+      if (ins.bg && (ins.bg[0] !== '@' || (typeof ART_POOLS !== 'undefined' && !ART_POOLS[ins.bg.slice(1)]))) err(id, `dialogue background must be a known place: ${ins.bg}`);   // v3.34
       const RT = typeof STORY_RT !== 'undefined' ? STORY_RT : { MAX_NODES: 4, MAX_CHOICES: 4 };
       const nodes = Array.isArray(ins.nodes) ? ins.nodes : [], nid = nodes.map(n => n?.id);
       if (!nodes.length) err(id, 'a dialogue needs at least one node');
@@ -11972,6 +12076,26 @@ const StoryValidate = (rules, text, { schema = STORY_SCHEMA, assets = null } = {
   return { errors, warnings };
 };
 
+/* v3.34 part 2: ART_POOLS — every place has exactly one `base`; tiers base | mood | rare; a file missing from assets/ is an error,
+   unless the entry is `todo` (drawn later — a warning); conditions only use known facts / families / $ctx. → { errors, warnings } */
+const ArtValidate = (pools, assets, { schema = STORY_SCHEMA } = {}) => {
+  const errors = [], warnings = [], ids = new Set(schema.facts.map(f => f.id));
+  const known = f => f[0] === '$' || ids.has(f) || schema.families.some(x => f.startsWith(x.prefix) && f.endsWith(x.suffix) && f.length > x.prefix.length + x.suffix.length);
+  const walk = (place, n) => { if (!n) return; if (Array.isArray(n)) return n.forEach(x => walk(place, x)); if (n.all || n.any) return walk(place, n.all || n.any); if (n.not) return walk(place, n.not); if (n.f && !known(n.f)) errors.push({ id: place, msg: `unknown fact ${n.f}` }); };
+  for (const [place, pool] of Object.entries(pools || {})) {
+    const bases = pool.filter(e => e.tier === 'base');
+    if (bases.length !== 1) errors.push({ id: place, msg: `needs exactly one base (has ${bases.length})` });
+    if (pool.filter(e => e.stand).length > 1) errors.push({ id: place, msg: 'more than one stand-in base' });
+    for (const e of pool) {
+      if (!['base', 'mood', 'rare'].includes(e.tier)) errors.push({ id: place, msg: `unknown tier "${e.tier}" (${e.img})` });
+      if (e.tier === 'mood' && !e.if) errors.push({ id: place, msg: `a mood picture needs conditions (${e.img})` });
+      if (assets && !assets.includes(e.img)) (e.todo ? warnings : errors).push({ id: place, msg: `art not in assets/: ${e.img}` + (e.todo ? ' (todo)' : '') });
+      walk(place, e.if);
+    }
+  }
+  return { errors, warnings };
+};
+
 /* v3.32: the one way 05e-story-rules.js is written (tools/story-editor.html; smoke checks the shipped file round-trips).
    Canonical key order, rules sorted by id, texts sorted by key, 2-space JSON → readable git diffs. */
 const StoryFormat = {
@@ -11979,9 +12103,9 @@ const StoryFormat = {
   TRIGGER: ['type', 'date', 'from', 'to', 'scale', 'rule', 'event'],
   LEAF: ['f', 'of', 'op', 'v'],
   REPEAT: ['kind', 'days'],
-  CUTSCENE: ['kind', 'cast', 'frames', 'epilogue'], FRAME: ['img', 'pan', 'text'],
+  CUTSCENE: ['kind', 'cast', 'frames', 'epilogue'], FRAME: ['img', 'daypart', 'pan', 'text'],
   NOTE: ['kind', 'cast', 'channel', 'text', 'kid'],
-  DIALOGUE: ['kind', 'cast', 'nodes'], NODE: ['id', 'speaker', 'variants', 'choices'], VARIANT: ['if', 'speaker', 'text'],
+  DIALOGUE: ['kind', 'cast', 'bg', 'nodes'], NODE: ['id', 'speaker', 'variants', 'choices'], VARIANT: ['if', 'speaker', 'text'],
   CHOICE: ['id', 'text', 'tone', 'ap', 'cost', 'effects', 'next'],
   SLOT: ['sel', 'filter', 'onEmpty'],
   EFFECT: ['type', 'name', 'on', 'who', 'a', 'b', 'scale', 'by', 'rule', 'days', 'ending'],
@@ -12387,6 +12511,109 @@ const StorySim = {
       return { id, trigger: r.trigger?.type || '?', seen: x.seen, why: x.seen ? (x.why?.text || (x.limit.length ? 'day limit' : x.dropped.length ? 'queued, then dropped' : '?')) : `trigger ${r.trigger?.type} never came`, d: x.why?.d || x.last };
     });
     return { from, to: s.calendar.date, days, fires, byRule: rep, never, gameOver, warnings };
+  },
+};
+/* =========================================================
+   v3.34 "Rehearsal" part 2 — ArtPick: '@place' → one picture of ART_POOLS (design-v3.34-arty.md §3).
+   1. candidates: entries of the place whose file exists and whose `if` holds (the base always fits);
+   2. a rare one: seeded(date#art#rule#frame) < ART.P_RARE, not within RARE_GAP days of any rare, not within RARE_COOLDOWN of itself,
+      `once` = once a season; the longest unseen of the fitting rares;
+   3. else the most precise mood picture (all = sum of leaves, any = its least precise branch); tie → longest unseen (story.artSeen) → seeded;
+   4. else the base (the first available `base`, else the `stand` entry, else ART.FALLBACK);
+   5. never the same mood picture twice in a row at a place if another mood one fits (story.artLast).
+   Reading never changes the state: ArtPick.seen() writes the journal when the picture is really shown.
+   No Math.random: the same day, rule and frame give the same picture after a reload.
+   ========================================================= */
+const ArtPick = {
+  /** Is the file shipped? (ASSET_FILES comes from build.js; outside the build — the editor — every file counts.) */
+  files: null,   // tests / the editor: another file list (null = ASSET_FILES)
+  has(img) { const f = this.files || (typeof ASSET_FILES === 'undefined' ? null : ASSET_FILES); return !f || f.includes(img); },
+  /** Precision of a variant: all = the sum, any = its least precise branch (an "or" is not more precise than one condition). */
+  precision(n) {
+    if (!n) return 0;
+    if (Array.isArray(n)) return n.reduce((a, x) => a + this.precision(x), 0);
+    if (n.all) return this.precision(n.all);
+    if (n.any) return n.any.length ? Math.min(...n.any.map(x => this.precision(x))) : 0;
+    if (n.not) return this.precision(n.not);
+    return n.f ? 1 : 0;
+  },
+  /** '@office' → 'office' (null = a fixed file). */
+  place(ref) { return typeof ref === 'string' && ref[0] === '@' ? ref.slice(1) : null; },
+  isPlace(ref) { const p = this.place(ref); return !!p && !!ART_POOLS[p]; },
+  /** The base picture of a place now + the entry standing in for it. */
+  base(place) {
+    const pool = ART_POOLS[place] || [];
+    const b = pool.find(e => e.tier === 'base' && this.has(e.img)) || pool.find(e => e.stand && this.has(e.img));
+    return { img: b?.img || ART.FALLBACK, entry: b || null };
+  },
+  st(s) { return s.story || (s.story = GameState.freshStory()); },
+  seasonFrom(s) { return s.seasonStartDate?.() || `${s.season}-07-01`; },
+  /** Every variant of a place with why it does / doesn't fit (DEBUG, editor, tests). */
+  explain(s, place, { ctx = {}, date = s.calendar?.date || '', daypart = null } = {}) {
+    const st = this.st(s), c = { ...ctx, ...(daypart ? { daypart } : {}) }, b = this.base(place);
+    s.facts?.(true);
+    return (ART_POOLS[place] || []).map(e => {
+      const file = this.has(e.img), standIn = e === b.entry && e.tier !== 'base';
+      const cond = !e.if || StoryRules.test(s, e.if, c);
+      const last = st.artSeen[e.img] || null, days = last ? isoDays(last, date) : null;
+      let ok = file && cond, why = !file ? 'no file' : !cond ? 'conditions' : '';
+      if (ok && e.tier === 'rare') {
+        if (last && days < ART.RARE_COOLDOWN) { ok = false; why = `cooldown ${days}/${ART.RARE_COOLDOWN} d`; }
+        else if (e.once && last && last >= this.seasonFrom(s)) { ok = false; why = 'once a season'; }
+      }
+      return { ...e, tier: standIn ? 'base' : e.tier, standIn, file, cond, ok: ok || e === b.entry, why, n: this.precision(e.if), last };
+    });
+  },
+  /** The picture for one show. key = rule id (+ '#' + frame) — the rare roll's seed. rare: false = screens (no rare roll).
+      → { img, alt (the base, for a broken file), tier: 'base' | 'mood' | 'rare' | 'fixed', place, why } */
+  pick(s, ref, { ctx = {}, date = s.calendar?.date || '', key = '', daypart = null, rare = true } = {}) {
+    const place = this.place(ref);
+    if (!place) return { img: ref, alt: null, tier: 'fixed', place: null, why: 'fixed file' };
+    if (!ART_POOLS[place]) return { img: ART.FALLBACK, alt: null, tier: 'base', place, why: 'unknown place' };
+    const st = this.st(s), b = this.base(place), vs = this.explain(s, place, { ctx, date, daypart });
+    const unseen = e => st.artSeen[e.img] ? Date.parse(st.artSeen[e.img]) : -Infinity;
+    const out = (e, tier, why) => ({ img: e.img, alt: e.img === b.img ? null : b.img, tier, place, why });
+    // 2. rare
+    const rares = vs.filter(e => e.tier === 'rare' && e.ok);
+    if (rare && rares.length) {
+      const gap = st.rareLast && isoDays(st.rareLast, date) < ART.RARE_GAP;
+      const roll = seeded(date + '#art#' + key)();
+      if (!gap && roll < ART.P_RARE) {
+        const w = [...rares].sort((x, y) => unseen(x) - unseen(y) || (x.img < y.img ? -1 : 1))[0];
+        return out(w, 'rare', `rare roll ${roll.toFixed(3)} < ${ART.P_RARE}`);
+      }
+    }
+    // 3. mood: most leaves → longest unseen → seeded; 5. not the same twice in a row
+    const moods = vs.filter(e => e.tier === 'mood' && e.ok);
+    if (moods.length) {
+      const rnd = seeded(date + '#artmood#' + place + '#' + key);
+      const tie = Object.fromEntries(moods.map(e => [e.img, rnd()]));
+      const order = [...moods].sort((x, y) => y.n - x.n || unseen(x) - unseen(y) || tie[x.img] - tie[y.img]);
+      let w = order[0], why = `${order.length} fit · ${w.n} cond.`;
+      if (w.img === st.artLast[place] && order.length > 1) { w = order[1]; why += ' · not twice in a row'; }
+      return out(w, 'mood', why);
+    }
+    // 4. base
+    return { img: b.img, alt: null, tier: 'base', place, why: b.entry ? (b.entry.tier === 'base' ? 'base' : 'stand-in base') : 'fallback' };
+  },
+  /** The journal of a picture really shown (cutscenes, dialogue backgrounds; screens are not logged). */
+  seen(s, a, date = s.calendar?.date || '') {
+    if (!a?.img || !date) return;
+    const st = this.st(s);
+    st.artSeen[a.img] = date;
+    if (a.place) st.artLast[a.place] = a.img;
+    if (a.tier === 'rare') st.rareLast = date;
+    if (a.place) { st.artLog.push({ d: date, p: a.place, img: a.img, t: a.tier, why: a.why || '' }); if (st.artLog.length > ART.LOG_MAX) st.artLog.splice(0, st.artLog.length - ART.LOG_MAX); }
+  },
+  /** Screen backgrounds (Office / Tactics → @office, Squad / Table → @locker, Match → @pitch): picked once a day, no rare roll. */
+  screens(s, date = s.calendar?.date || '') {
+    const st = this.st(s);
+    if (st.artDay?.d !== date) {
+      const out = { d: date };
+      for (const place of new Set(Object.values(ART.SCREENS))) out[place] = this.pick(s, '@' + place, { date, key: 'screen', rare: false }).img;
+      st.artDay = out;
+    }
+    return st.artDay;
   },
 };
 /* =========================================================
@@ -16455,7 +16682,10 @@ class EventEngine {
     const s = this.state, r = StoryRules.rule(q.id), n0 = r?.insert?.nodes?.[0];
     if (this.active || !n0) return false;
     StoryRules.mark(s, q);   // out of the queue + the day's scene slot, saved together with pendingEvent (a reload re-opens it)
-    s.pendingEvent = { id: 'sr:' + q.id, date: s.calendar.date, cast: {}, sr: { ctx: q.ctx || {}, cast: q.cast || {}, node: n0.id, v: {}, path: [] },
+    // v3.34 part 2: bg '@place' → a darkened background picked once (saved with the dialogue, logged as shown)
+    const bg = r.insert.bg ? ArtPick.pick(s, r.insert.bg, { ctx: q.ctx || {}, date: s.calendar.date, key: q.id + '#bg' }) : null;
+    if (bg) ArtPick.seen(s, bg);
+    s.pendingEvent = { id: 'sr:' + q.id, date: s.calendar.date, cast: {}, sr: { ctx: q.ctx || {}, cast: q.cast || {}, node: n0.id, v: {}, path: [], ...(bg ? { bg: bg.img } : {}) },
       resume, after, step: 'start', ...(cont ? { cont } : {}) };
     s.save();
     this._firing = true; try { this.open(); } finally { this._firing = false; }
@@ -16556,8 +16786,10 @@ class DialogueView {
   }
   get isOpen() { return !this.layer.hidden; }
 
-  show({ face, name, role, text, choices, strip = null }) {   // v3.31.1: strip = a title key for the top strip (no budget), e.g. "On the touchline"
+  show({ face, name, role, text, choices, strip = null, bg = null }) {   // v3.31.1: strip = a title key for the top strip (no budget), e.g. "On the touchline"
     const s = this.ui.state;
+    this.layer.classList.toggle('has-bg', !!bg);   // v3.34: a story dialogue's place, darkened under the box
+    if (bg) this.layer.style.setProperty('--talk-bg', `url("${bg}")`); else this.layer.style.removeProperty('--talk-bg');
     this.choices = choices;
     this.ui.modal.close(); this.ui.profile.close(); this.ui.debug?.close();
     this.layer.querySelector('#talk-face').innerHTML = face;
@@ -16936,13 +17168,7 @@ class MorningBriefing {
   get state() { return this.ui.state; }
 
   /** Seeded weather for a date, weighted by its month (v3.34: snow in winter, sun in summer; autumn as before). */
-  static weather(date) {
-    const w = WEATHER_W_BY_MONTH[Number(String(date).slice(5, 7))] || WEATHER_W_SEASON.autumn;
-    const r = seeded('wx' + date)(), tot = w.reduce((a, b) => a + b, 0);
-    let x = r * tot;
-    for (let i = 0; i < WEATHER.length; i++) { if ((x -= w[i]) < 0) return WEATHER[i]; }
-    return WEATHER[0];
-  }
+  static weather(date) { return weatherOn(date); }
   /** 1–2 seeded flavour headlines, filled with names from the league. */
   news(date) {
     const s = this.state, r = seeded('news' + date), lg = s.league;
@@ -17926,13 +18152,21 @@ NARRATIVE_EVENTS.push(
    No Math.random anywhere here: the random coach name and every roll are seeded.
    ========================================================= */
 const storyReduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** Loads an <img>; a missing / broken file adds `no-art` to the view (each screen has a CSS fallback). */
-function storyArt(img, src, view) {
+/** Loads an <img>; a missing / broken file adds `no-art` to the view (each screen has a CSS fallback).
+   v3.34: alt = the base picture of the place, tried once when a picked file fails (then the CSS fallback);
+   shown(src) = called once with the file really shown (null = none) — the art pick journal. */
+function storyArt(img, src, view, alt = null, shown = null) {
+  let done = false;
+  const ok = () => { view.classList.remove('no-art'); if (!done) { done = true; shown?.(img.getAttribute('src')); } };
+  const fail = () => {
+    if (alt && img.getAttribute('src') !== alt) { img.src = alt; return; }
+    view.classList.add('no-art'); if (!done) { done = true; shown?.(null); }
+  };
   view.classList.remove('no-art');
-  img.onerror = () => view.classList.add('no-art');
-  img.onload = () => view.classList.remove('no-art');
+  img.onerror = fail;
+  img.onload = ok;
   if (img.getAttribute('src') !== src) img.src = src;
-  else if (img.complete && !img.naturalWidth) view.classList.add('no-art');
+  else if (img.complete) (img.naturalWidth ? ok : fail)();
 }
 
 /* ---------- NEW_COACH.EXE ---------- */
@@ -18006,7 +18240,8 @@ class Cutscene {
     void this.art.offsetWidth;   // restart the pan
     this.art.className = 'cs-art pan-' + (storyReduced() ? 'none' : f.pan || 'in');
     this.art.style.setProperty('--cs-pan', CUTSCENE.PAN_MS + 'ms');
-    storyArt(this.img, f.img, this.view);
+    const fi = this.fi, onFrame = this.scene.onFrame;
+    storyArt(this.img, f.img, this.view, f.alt || null, onFrame ? src => { if (src) onFrame(fi, src); } : null);   // v3.34
     this.view.dataset.frame = this.fi + 1;
     this.box.innerHTML = '';
     this.line();
@@ -18647,6 +18882,7 @@ const StoryRules = {
     if (type === 'rule.done' && (st.fired[r.id] || []).includes(date)) return false;   // a chain never loops back the same day
     const c = { ...ctx };
     if (fit.fallback) c.fallback = true;
+    if (!c.daypart) c.daypart = StoryRules.daypartOf(type);   // v3.34: match.end → evening, time.* → morning, else day
     const cast = this.castFor(s, r, c, date);   // v3.33: who plays it — chosen once, stored with the queue entry
     if (!cast) return false;
     Object.assign(c, cast);
@@ -18717,8 +18953,11 @@ const StoryRules = {
   },
   /** '$kid' → the trigger's kid id; ['$a', '$b'] → a pair. */
   slot(x, ctx) { return Array.isArray(x) ? x.map(y => this.slot(y, ctx)) : typeof x === 'string' && x[0] === '$' ? ctx[x.slice(1)] : x; },
+  /** v3.34: the part of the day a trigger happens in (a cutscene frame may override it). */
+  daypartOf(type) { return type === 'match.end' ? 'evening' : /^time\./.test(type || '') || type === 'rule.scheduled' ? 'morning' : 'day'; },
   value(s, f, of, ctx) {
     if (f[0] === '$') return ctx[f.slice(1)];
+    if (f === 'time.daypart' && ctx?.daypart) return ctx.daypart;   // v3.34
     return s.fact(f, of == null ? null : this.slot(of, ctx));
   },
   leaf(s, n, ctx) {
@@ -18820,7 +19059,7 @@ const StoryRules = {
     const raw = { ...this.vars(s, d.ctx, d.cast), speaker: f.name };
     const vars = Object.fromEntries(Object.entries(raw).map(([k, x]) => [k, x && typeof x === 'object' ? ui.v(x) : x]));
     const kid = s.player(d.ctx?.kid) ? d.ctx.kid : null;
-    eng.view.show({ ...f, text: L.t(v.text, vars), choices: (node.choices || []).map((c, i) => {
+    eng.view.show({ ...f, bg: d.bg || null, text: L.t(v.text, vars), choices: (node.choices || []).map((c, i) => {
       const cid = this.choiceId(node, c, i), nx = c.next && nodes.some(n => n.id === c.next) ? c.next : null;
       return { key: c.text, vars, tone: c.tone || 'gray', ap: c.ap || 0, cost: c.cost || 0, who: kid, cid,
         run: () => { this.effects(s, { id: r.id, effects: c.effects || [] }, d.ctx, { scene: false }); (d.path ||= []).push(cid); return {}; },
@@ -18833,6 +19072,14 @@ const StoryRules = {
     const r = this.rule(pe.id.slice(3));
     if (r) this.effects(s, r, pe.sr.ctx, { scene: false });
     s.signal('rule.done', { rule: pe.id.slice(3), choice: cid || null });
+  },
+
+  /* ---------- v3.34 part 2: the art of a cutscene ---------- */
+  /** One pick per frame ('@place' → ArtPick, a file stays fixed); kept on the queue entry (q.art) so the scene shows the same art. */
+  sceneArt(s, r, q) {
+    if (Array.isArray(q.art) && q.art.length === (r.insert.frames || []).length) return q.art;
+    const date = s.calendar?.date || '';
+    return (q.art = (r.insert.frames || []).map((f, i) => ArtPick.pick(s, f.img, { ctx: q.ctx || {}, date, key: r.id + '#' + i, daypart: f.daypart || null })));
   },
 
   /* ---------- DEBUG.EXE → STORY ---------- */
@@ -18974,6 +19221,7 @@ class StoryPlayer {
   playScripted(q) {
     const s = this.s, r = StoryRules.rule(q.id);
     if (!r) return;
+    if (r.insert?.kind === 'cutscene') for (const a of StoryRules.sceneArt(s, r, q)) ArtPick.seen(s, a);   // v3.34: policy.js --story counts the art too
     StoryRules.mark(s, q);
     if ((r.effects || []).some(e => e.type === 'gameOver')) { s.save(); try { localStorage.setItem(StoryPlayer.slotKey(), localStorage.getItem(GameState.KEY)); } catch (e) {} }
     const ending = StoryRules.finish(s, q, { scene: true });
@@ -18989,7 +19237,9 @@ class StoryPlayer {
     StoryRules.mark(s, q);   // in memory only: closing the game mid-scene → the saved queue still has it, it plays again (effects are never lost)
     if (ends) { s.save(); try { localStorage.setItem(StoryPlayer.slotKey(), localStorage.getItem(GameState.KEY)); } catch (e) {} }   // the save before the end (this rule already played)
     const vars = Object.fromEntries(Object.entries(StoryRules.vars(s, q.ctx, q.cast)).map(([k, v]) => [k, v && typeof v === 'object' ? this.ui.v(v) : v]));
-    const scene = { frames: (r.insert.frames || []).map(f => ({ img: f.img, pan: f.pan || 'in', text: (f.text || []).map(t => L.t(t, vars)) })) };
+    const art = StoryRules.sceneArt(s, r, q);   // v3.34: '@place' → a picture (mark() does not touch the art journal)
+    const scene = { frames: (r.insert.frames || []).map((f, i) => ({ img: art[i].img, alt: art[i].alt, pan: f.pan || 'in', text: (f.text || []).map(t => L.t(t, vars)) })),
+      onFrame: (i, img) => ArtPick.seen(s, img === art[i].img ? art[i] : { ...art[i], img, tier: 'base', why: 'file failed → base' }) };
     this.playing = true;
     this.ui.story.cutscene.play(scene, () => {
       this.playing = false;
@@ -19136,9 +19386,21 @@ class UIController {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  /** v3.34 part 2: screen backgrounds by place (@office / @locker / @pitch), picked once a day without rares — a new `-day` file
+      in assets/ becomes the base by itself, the old one the rainy / bad-week picture. Only sets a CSS variable when it changed. */
+  renderScreenArt() {
+    const s = this.state;
+    if (!s.calendar?.date || typeof ArtPick === 'undefined') return;
+    const a = ArtPick.screens(s), root = document.documentElement.style;
+    for (const place of ['office', 'locker', 'pitch']) {
+      const v = a[place] ? `url("${a[place]}")` : '';
+      if (root.getPropertyValue('--art-' + place) !== v) { if (v) root.setProperty('--art-' + place, v); else root.removeProperty('--art-' + place); }
+    }
+  }
   renderAll() {
     document.body.classList.toggle('pre-squad', !!this.state.noSquad);   // v3.30: no team yet → only the Dashboard and ReadMe
     this.renderCoach();
+    this.renderScreenArt();   // v3.34
     if (this.state.noSquad) {   // v3.1: no squad yet (v3.30: the story, the wait, the trial-day draft)
       if (this.state.phase === 'draft') this.draft?.render();
       if (this.state.phase === 'arrival' && this.arrival?.isOpen) this.arrival.render();   // v3.31

@@ -398,6 +398,74 @@
       }
     },
     {
+      "id": "time.season",
+      "group": "time",
+      "scope": "game",
+      "type": "enum",
+      "options": [
+        "summer",
+        "autumn",
+        "winter",
+        "spring"
+      ],
+      "label": {
+        "en": "Season of the year",
+        "ru": "Время года"
+      }
+    },
+    {
+      "id": "time.daypart",
+      "group": "time",
+      "scope": "game",
+      "type": "enum",
+      "options": [
+        "morning",
+        "day",
+        "evening",
+        "night"
+      ],
+      "label": {
+        "en": "Part of the day",
+        "ru": "Время суток"
+      }
+    },
+    {
+      "id": "world.weather",
+      "group": "world",
+      "scope": "game",
+      "type": "enum",
+      "options": [
+        "heavyRain",
+        "rain",
+        "drizzle",
+        "overcast",
+        "fog",
+        "wind",
+        "clearCold",
+        "snow",
+        "sun"
+      ],
+      "label": {
+        "en": "Weather today",
+        "ru": "Погода сегодня"
+      }
+    },
+    {
+      "id": "team.mood",
+      "group": "world",
+      "scope": "game",
+      "type": "enum",
+      "options": [
+        "sunny",
+        "cloudy",
+        "stormy"
+      ],
+      "label": {
+        "en": "Team mood",
+        "ru": "Настроение команды"
+      }
+    },
+    {
       "id": "table.pos",
       "group": "form",
       "scope": "game",

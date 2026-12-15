@@ -5920,6 +5920,112 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
       check('v3.34 simulation: Monday fact snapshots (compact, kid facts by kk, capped, migrate); StorySim replays the real runtime day by day — fired dates, day limit (2nd cutscene waits a day), facts from the right snapshot, schedule chains, the game\'s own rule.done skipped, "never fired" with the trigger / the first failed condition and its value; old export → warning',
         Object.values(flags).every(Boolean), JSON.stringify(sm));
     }
+    {   // v3.34 part 2: art pick — places, variants, facts, journal (spec §2 part 2, §6.2; design-v3.34-arty.md §3)
+      const ap = await page.evaluate(async () => {
+        const s = YAM.ui.state, out = {}, st = s.story;
+        const bak = JSON.stringify({ story: s.story, rep: s.rep, cal: s.calendar.date, mor: s.squad.map(p => p.dyn.morale) });
+        const restore = () => { const b = JSON.parse(bak); s.story = GameState.validStory(b.story); s.rep = b.rep; s.calendar.date = b.cal; s.squad.forEach((p, i) => { p.dyn.morale = b.mor[i]; }); ArtPick.files = null; s.facts(true); };
+        try {
+          const at = (d, sq = 50, mo = 50) => { s.calendar.date = d; s.rep.squad = sq; s.squad.forEach(p => { p.dyn.morale = mo; }); s.facts(true); };
+          const dayWith = (y, m, w) => { for (let i = 1; i <= 28; i++) { const d = `${y}-${String(m).padStart(2, '0')}-${String(i).padStart(2, '0')}`; if (weatherOn(d) === w) return d; } return null; };
+          // facts
+          const rainy = dayWith(2026, 10, 'rain'), sunny = dayWith(2027, 7, 'sun'), snowy = dayWith(2027, 1, 'snow'), dry = dayWith(2026, 10, 'overcast');
+          at(rainy);
+          out.facts = s.fact('world.weather') === MorningBriefing.weather(rainy) && s.fact('time.season') === 'autumn' && s.fact('time.daypart') === 'day'
+            && StoryRules.value(s, 'time.daypart', null, { daypart: 'evening' }) === 'evening'
+            && StoryRules.daypartOf('match.end') === 'evening' && StoryRules.daypartOf('time.week') === 'morning' && StoryRules.daypartOf('kid.injury') === 'day';
+          at(dry, 70, 65); const m1 = s.fact('team.mood'); at(dry, 50, 50); const m2 = s.fact('team.mood'); at(dry, 39, 70); const m3 = s.fact('team.mood'); at(dry, 70, 39); const m4 = s.fact('team.mood');
+          out.mood = m1 === 'sunny' && m2 === 'cloudy' && m3 === 'stormy' && m4 === 'stormy';
+          out.schema = ['time.season', 'time.daypart', 'world.weather', 'team.mood'].every(id => STORY_SCHEMA.facts.some(f => f.id === id && f.scope === 'game'))
+            && STORY_SCHEMA.facts.find(f => f.id === 'world.weather').options.length === WEATHER.length;
+          // pools: 8 places, one base each, 7 rares; shipped files only → stand-in / fallback bases; validator clean
+          const v = ArtValidate(ART_POOLS, ASSET_FILES);
+          out.pools = Object.keys(ART_POOLS).length === 8 && Object.values(ART_POOLS).every(p => p.filter(e => e.tier === 'base').length === 1)
+            && Object.values(ART_POOLS).flat().filter(e => e.tier === 'rare').length === 7 && !v.errors.length && v.warnings.length > 0
+            && ArtValidate({ x: [{ img: 'assets/office.webp', tier: 'mood' }] }, ASSET_FILES).errors.length === 2;
+          at(rainy);
+          out.now = ArtPick.pick(s, '@office').img === 'assets/office.webp' && ArtPick.pick(s, '@locker').img === 'assets/locker-room.webp'
+            && ArtPick.pick(s, '@pitch').img === 'assets/pitch.webp' && ArtPick.pick(s, '@gate').img === ART.FALLBACK && ArtPick.pick(s, '@gate').why === 'fallback'
+            && ArtPick.pick(s, 'assets/trial-desk.webp').tier === 'fixed' && ArtPick.pick(s, '@nowhere').img === ART.FALLBACK;
+          // every file drawn: -day becomes the base, the old file the rainy / bad-week picture
+          ArtPick.files = [...new Set(Object.values(ART_POOLS).flat().map(e => e.img))];
+          at(dry, 50, 50); const b = ArtPick.pick(s, '@office');
+          at(rainy, 50, 50); const r = ArtPick.pick(s, '@office', { key: 'x' });
+          at(dry, 30, 50); const st2 = ArtPick.pick(s, '@locker', { key: 'x' });
+          const win = ArtPick.pick(s, '@locker', { ctx: { res: 'W' }, key: 'x' });
+          at(snowy); const sn = ArtPick.pick(s, '@pitch', { key: 'x', rare: false });
+          out.drawn = b.img === 'assets/office-day.webp' && b.tier === 'base' && r.img === 'assets/office.webp' && r.tier === 'mood' && r.alt === 'assets/office-day.webp'
+            && st2.img === 'assets/locker-room.webp' && /* stormy + W: both fit, 1 cond. each → longest unseen / seeded */ ['assets/locker-win.webp', 'assets/locker-room.webp'].includes(win.img)
+            && sn.img === 'assets/pitch-snow.webp' && sn.why.includes('2 cond.');
+          // night at the pitch: a frame's daypart; precision: an "any" counts as its least precise branch
+          at(dry, 50, 50); const nt = ArtPick.pick(s, '@pitch', { daypart: 'night', key: 'n' });
+          out.night = nt.img === 'assets/pitch-night.webp' || nt.img === 'assets/pitch-fox.webp';
+          out.precision = ArtPick.precision(ART_RAINY) === 1 && ArtPick.precision({ all: [{ f: 'a' }, { f: 'b' }] }) === 2;
+          // not twice in a row (two mood pictures fit: summer + stormy at the office)
+          at(sunny, 30, 50); st.artSeen = {}; st.artLast = {};
+          const o1 = ArtPick.pick(s, '@office', { key: 'k' }); st.artLast.office = o1.img; const o2 = ArtPick.pick(s, '@office', { key: 'k' });
+          out.repeat = o1.img !== o2.img && /not twice/.test(o2.why) && ['assets/office.webp', 'assets/office-summer.webp'].includes(o2.img);
+          // rare: a seeded roll < P_RARE, then RARE_COOLDOWN for itself and RARE_GAP for any rare; once a season
+          at(dry, 70, 70); st.artSeen = {}; st.rareLast = null;
+          let key = null; for (let i = 0; i < 400 && !key; i++) if (seeded(s.calendar.date + '#art#r' + i)() < ART.P_RARE) key = 'r' + i;
+          const ra = ArtPick.pick(s, '@office', { key });
+          ArtPick.seen(s, ra);
+          const d0 = s.calendar.date, plus = n => { const t = new Date(d0 + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+          const keyOn = d => { for (let i = 0; i < 400; i++) if (seeded(d + '#art#q' + i)() < ART.P_RARE) return 'q' + i; };
+          s.calendar.date = plus(10); const cool = ArtPick.pick(s, '@office', { key: keyOn(plus(10)) });
+          s.calendar.date = plus(3); const gap = ArtPick.pick(s, '@locker', { key: keyOn(plus(3)) });
+          s.calendar.date = plus(50); s.facts(true); const again = ArtPick.pick(s, '@office', { key: keyOn(plus(50)) });
+          out.rare = ra.img === 'assets/office-drawing.webp' && ra.tier === 'rare' && st.rareLast === d0 && cool.tier !== 'rare' && gap.tier !== 'rare' && again.tier === 'rare'
+            && ArtPick.pick(s, '@office', { key: keyOn(plus(50)), rare: false }).tier !== 'rare';
+          const sm = ART_POOLS.pitch.find(e => e.once); st.artSeen[sm.img] = ArtPick.seasonFrom(s);
+          at(snowy); out.once = ArtPick.explain(s, 'pitch').find(e => e.img === sm.img).why === 'once a season' || ArtPick.seasonFrom(s) > snowy;
+          // journal
+          out.journal = st.artSeen['assets/office-drawing.webp'] === d0 && st.artLast.office === 'assets/office-drawing.webp' && st.artLog.slice(-1)[0].t === 'rare'
+            && (v => v.artSeen && v.artLast && v.rareLast === null && Array.isArray(v.artLog))(GameState.validStory({ fired: {} }));
+          // screens: once a day, no rare; the CSS variable follows
+          ArtPick.files = null; at(rainy); st.artDay = null; YAM.ui.renderAll();
+          const sc = ArtPick.screens(s);
+          out.screens = sc.office === 'assets/office.webp' && sc.locker === 'assets/locker-room.webp' && sc.pitch === 'assets/pitch.webp'
+            && document.documentElement.style.getPropertyValue('--art-office') === 'url("assets/office.webp")';
+          at(dry, 50, 50); st.artDay = null; const before = ArtPick.screens(s).office;
+          ArtPick.files = [...ASSET_FILES, 'assets/office-day.webp'];
+          out.screensDay = before === 'assets/office.webp' && ArtPick.screens(s).office === 'assets/office.webp' /* same day → cached */
+            && (st.artDay = null, ArtPick.screens(s).office === 'assets/office-day.webp');
+          ArtPick.files = null; st.artDay = null;
+          // a rule cutscene: '@office' → q.art, the frame logs the picture really shown; a broken pick falls back to the base (alt)
+          const rule = { id: 'x_art', insert: { kind: 'cutscene', frames: [{ img: '@office', text: [] }, { img: '@pitch', daypart: 'night', text: [] }] } };
+          const q = { id: 'x_art', ctx: { daypart: 'day' } };
+          const arts = StoryRules.sceneArt(s, rule, q);
+          out.scene = arts.length === 2 && q.art === arts && StoryRules.sceneArt(s, rule, q) === arts && arts[0].img === 'assets/office.webp';
+          st.artSeen = {};
+          const shown = await new Promise(res => {
+            const got = [];
+            YAM.ui.story.cutscene.play({ frames: [{ img: 'assets/no-such-pick.webp', alt: 'assets/office.webp', pan: 'in', text: ['a'] }],
+              onFrame: (i, src) => { got.push(src); setTimeout(() => YAM.ui.story.cutscene.skip(), 0); } }, () => res(got));
+            setTimeout(() => { YAM.ui.story.cutscene.skip(); res(got); }, 4000);
+          });
+          out.fallback = shown.length === 1 && shown[0] === 'assets/office.webp';
+          // validator + file format: '@place', daypart, dialogue bg
+          const txt = { en: { 'sr.a': 'a' }, ru: { 'sr.a': 'a' } };
+          const errs = rs => StoryValidate(rs, txt, { assets: ASSET_FILES }).errors.map(e => e.msg).join('|');
+          out.validator = !errs([{ id: 'a', trigger: { type: 'kid.join' }, insert: { kind: 'cutscene', frames: [{ img: '@office', daypart: 'night', text: ['sr.a'] }] } }])
+            && /unknown place/.test(errs([{ id: 'a', trigger: { type: 'kid.join' }, insert: { kind: 'cutscene', frames: [{ img: '@nowhere', text: ['sr.a'] }] } }]))
+            && /part of the day/.test(errs([{ id: 'a', trigger: { type: 'kid.join' }, insert: { kind: 'cutscene', frames: [{ img: '@office', daypart: 'noon', text: ['sr.a'] }] } }]))
+            && StoryFormat.rule({ id: 'a', insert: { kind: 'cutscene', frames: [{ img: '@pitch', daypart: 'night', text: ['sr.a'] }] } }).insert.frames[0].daypart === 'night'
+            && StoryFormat.rule({ id: 'a', insert: { kind: 'dialogue', bg: '@locker', nodes: [] } }).insert.bg === '@locker';
+          // a dialogue background
+          const dv = YAM.ui.events.view;
+          dv.show({ face: '', name: 'x', role: '', text: 'x', choices: [{ key: 'ui.close', tone: 'gray' }], bg: 'assets/locker-room.webp' });
+          const on = dv.layer.classList.contains('has-bg') && /locker-room/.test(dv.layer.style.getPropertyValue('--talk-bg'));
+          dv.show({ face: '', name: 'x', role: '', text: 'x', choices: [{ key: 'ui.close', tone: 'gray' }] });
+          out.dialogueBg = on && !dv.layer.classList.contains('has-bg');
+          dv.close?.();
+        } finally { restore(); }
+        return out;
+      });
+      check('v3.34 art pick: facts world.weather / time.season / time.daypart / team.mood; 8 places, one base each, 7 rares, validator; old screen art stands in until -day exists, then it is the rainy / bad-week picture; most precise mood, not twice in a row, rare roll + cooldown + gap + once; journal; screens once a day; cutscene @place + broken file → base; validator + file format (daypart, dialogue bg); dialogue background',
+        Object.values(ap).every(Boolean), JSON.stringify(ap));
+    }
   } catch (e) {
     check('no exception during run', false, e.message.split('\n').slice(0, 3).join(' / '));
   }

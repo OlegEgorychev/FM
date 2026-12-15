@@ -17,7 +17,8 @@ GameState.onSignal = null;   // (state, type, ctx) — the rules runtime plugs i
 GameState.TIME_SIGNALS = ['time.date', 'time.window', 'time.week', 'time.month'];
 /** v3.34 part 6: weekly fact snapshots (story.snaps) for StorySim (05j): the last MAX Mondays (~a season). */
 const StorySnap = { MAX: 60, kidKeys: () => STORY_SCHEMA.facts.filter(f => f.scope === 'kid' && !f.id.startsWith('kid.story.') && f.id !== 'kid.injuriesSeason' && f.id !== 'kid.role').map(f => f.id) };
-GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {}, hurt: {}, day: null, monthPending: null, today: null, found: [], siftNote: null, roles: {}, rolesSeason: null, snaps: [] });
+GameState.freshStory = () => ({ fired: {}, flags: {}, counts: {}, queue: [], sched: [], said: {}, hurt: {}, day: null, monthPending: null, today: null, found: [], siftNote: null, roles: {}, rolesSeason: null, snaps: [],
+  artSeen: {}, artLast: {}, rareLast: null, artLog: [], artDay: null });   // v3.34 part 2: the art pick journal
 /** Lazy migration: anything missing or broken → empty. */
 GameState.validStory = s => {
   const o = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, a = v => Array.isArray(v) ? v : [];
@@ -29,7 +30,12 @@ GameState.validStory = s => {
     siftNote: typeof s.siftNote === 'string' ? s.siftNote : null,
     roles: Object.fromEntries(Object.entries(o(s.roles)).filter(([, v]) => v === null || typeof v === 'string')),   // v3.34 CASTING
     rolesSeason: Number.isFinite(s.rolesSeason) ? s.rolesSeason : null,
-    snaps: a(s.snaps).filter(x => x && typeof x.d === 'string' && x.f && typeof x.f === 'object').slice(-StorySnap.MAX) };   // v3.34 part 6
+    snaps: a(s.snaps).filter(x => x && typeof x.d === 'string' && x.f && typeof x.f === 'object').slice(-StorySnap.MAX),   // v3.34 part 6
+    artSeen: Object.fromEntries(Object.entries(o(s.artSeen)).filter(([, v]) => typeof v === 'string')),   // v3.34 part 2
+    artLast: Object.fromEntries(Object.entries(o(s.artLast)).filter(([, v]) => typeof v === 'string')),
+    rareLast: typeof s.rareLast === 'string' ? s.rareLast : null,
+    artLog: a(s.artLog).filter(x => x && typeof x.d === 'string' && typeof x.img === 'string').slice(-ART.LOG_MAX),
+    artDay: s.artDay && typeof s.artDay.d === 'string' ? s.artDay : null };
 };
 GameState.validChron = c => Array.isArray(c) ? c.filter(e => e && typeof e === 'object' && typeof e.t === 'string' && typeof e.d === 'string') : [];
 /** The fact getters by id (scope 'game'). Every STORY_SCHEMA.facts game id must have one (smoke check). */
@@ -40,6 +46,13 @@ GameState.FACT_GET = {
   'phase': (s, x) => s.noSquad || s.inPreseason() || !x.md && !x.leagueDone ? 'preseason' : s.phase === 'seasonEnd' || x.leagueDone ? 'break' : 'league',
   'md': (s, x) => x.md,
   'act': (s, x) => 1 + STORY_RT.ACT_MD.filter(m => x.md >= m).length,
+  'time.season': s => s.calendar?.date ? SEASON_OF_MONTH[Number(s.calendar.date.slice(5, 7))] : 'summer',   // v3.34
+  'time.daypart': () => 'day',   // v3.34: the rule's ctx.daypart (trigger) / a frame's daypart wins (StoryRules.value)
+  'world.weather': s => s.calendar?.date ? weatherOn(s.calendar.date) : 'overcast',
+  'team.mood': s => {   // v3.34 [П]: sunny = Squad ≥ 65 and average morale ≥ 60; stormy = Squad < 40 or morale < 40
+    const sq = s.rep?.squad ?? REP.START, m = s.squad.length ? s.squad.reduce((a, p) => a + p.dyn.morale, 0) / s.squad.length : 50;
+    return sq < ART_MOOD.STORMY || m < ART_MOOD.STORMY ? 'stormy' : sq >= ART_MOOD.SUNNY_SQUAD && m >= ART_MOOD.SUNNY_MORALE ? 'sunny' : 'cloudy';
+  },
   'table.pos': s => s.league ? s.league.position(0) || 1 : 1,
   'form.winStreak': (s, x) => GameState.streak(x.res, r => r === 'W'),
   'form.lossStreak': (s, x) => GameState.streak(x.res, r => r === 'L'),

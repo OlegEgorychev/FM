@@ -6,13 +6,21 @@
    No Math.random anywhere here: the random coach name and every roll are seeded.
    ========================================================= */
 const storyReduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** Loads an <img>; a missing / broken file adds `no-art` to the view (each screen has a CSS fallback). */
-function storyArt(img, src, view) {
+/** Loads an <img>; a missing / broken file adds `no-art` to the view (each screen has a CSS fallback).
+   v3.34: alt = the base picture of the place, tried once when a picked file fails (then the CSS fallback);
+   shown(src) = called once with the file really shown (null = none) — the art pick journal. */
+function storyArt(img, src, view, alt = null, shown = null) {
+  let done = false;
+  const ok = () => { view.classList.remove('no-art'); if (!done) { done = true; shown?.(img.getAttribute('src')); } };
+  const fail = () => {
+    if (alt && img.getAttribute('src') !== alt) { img.src = alt; return; }
+    view.classList.add('no-art'); if (!done) { done = true; shown?.(null); }
+  };
   view.classList.remove('no-art');
-  img.onerror = () => view.classList.add('no-art');
-  img.onload = () => view.classList.remove('no-art');
+  img.onerror = fail;
+  img.onload = ok;
   if (img.getAttribute('src') !== src) img.src = src;
-  else if (img.complete && !img.naturalWidth) view.classList.add('no-art');
+  else if (img.complete) (img.naturalWidth ? ok : fail)();
 }
 
 /* ---------- NEW_COACH.EXE ---------- */
@@ -86,7 +94,8 @@ class Cutscene {
     void this.art.offsetWidth;   // restart the pan
     this.art.className = 'cs-art pan-' + (storyReduced() ? 'none' : f.pan || 'in');
     this.art.style.setProperty('--cs-pan', CUTSCENE.PAN_MS + 'ms');
-    storyArt(this.img, f.img, this.view);
+    const fi = this.fi, onFrame = this.scene.onFrame;
+    storyArt(this.img, f.img, this.view, f.alt || null, onFrame ? src => { if (src) onFrame(fi, src); } : null);   // v3.34
     this.view.dataset.frame = this.fi + 1;
     this.box.innerHTML = '';
     this.line();

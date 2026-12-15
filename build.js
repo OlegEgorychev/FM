@@ -25,7 +25,10 @@ function build() {
   const template = read(path.join(SRC, 'index.html'));
   const css = listDir(path.join(SRC, 'css')).filter(f => f.endsWith('.css')).map(f => read(path.join(SRC, 'css', f))).join('');
   const jsFiles = listDir(path.join(SRC, 'js')).filter(f => f.endsWith('.js'));
-  const js = jsFiles.map(f => read(path.join(SRC, 'js', f))).join('');
+  // v3.34: the shipped art (the art pick only uses pictures that exist; a new file in assets/ + a build is enough)
+  const assets = fs.existsSync(path.join(ROOT, 'assets')) ? listDir(path.join(ROOT, 'assets')).filter(f => /\.webp$/i.test(f)).map(f => 'assets/' + f) : [];
+  const js = `/* built by build.js: the files in assets/ (v3.34 art pick) */\nconst ASSET_FILES = ${JSON.stringify(assets)};\n`
+    + jsFiles.map(f => read(path.join(SRC, 'js', f))).join('');
 
   const verFile = jsFiles.map(f => read(path.join(SRC, 'js', f))).join('');
   const m = verFile.match(/const APP_VERSION = '([\d.]+)'/);

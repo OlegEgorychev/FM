@@ -110,9 +110,21 @@ class UIController {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  /** v3.34 part 2: screen backgrounds by place (@office / @locker / @pitch), picked once a day without rares — a new `-day` file
+      in assets/ becomes the base by itself, the old one the rainy / bad-week picture. Only sets a CSS variable when it changed. */
+  renderScreenArt() {
+    const s = this.state;
+    if (!s.calendar?.date || typeof ArtPick === 'undefined') return;
+    const a = ArtPick.screens(s), root = document.documentElement.style;
+    for (const place of ['office', 'locker', 'pitch']) {
+      const v = a[place] ? `url("${a[place]}")` : '';
+      if (root.getPropertyValue('--art-' + place) !== v) { if (v) root.setProperty('--art-' + place, v); else root.removeProperty('--art-' + place); }
+    }
+  }
   renderAll() {
     document.body.classList.toggle('pre-squad', !!this.state.noSquad);   // v3.30: no team yet → only the Dashboard and ReadMe
     this.renderCoach();
+    this.renderScreenArt();   // v3.34
     if (this.state.noSquad) {   // v3.1: no squad yet (v3.30: the story, the wait, the trial-day draft)
       if (this.state.phase === 'draft') this.draft?.render();
       if (this.state.phase === 'arrival' && this.arrival?.isOpen) this.arrival.render();   // v3.31

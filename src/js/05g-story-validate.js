@@ -87,12 +87,15 @@ const StoryValidate = (rules, text, { schema = STORY_SCHEMA, assets = null } = {
       if (!Array.isArray(ins.frames) || !ins.frames.length) err(id, 'a cutscene needs at least one frame');
       for (const f of ins.frames || []) {
         if (!f.img) err(id, 'a frame needs art');
+        else if (f.img[0] === '@') { if (typeof ART_POOLS !== 'undefined' && !ART_POOLS[f.img.slice(1)]) err(id, `unknown place: ${f.img}`); }   // v3.34
         else if (assets && !assets.includes(f.img)) err(id, `art not found: ${f.img}`);
+        if (f.daypart && !['morning', 'day', 'evening', 'night'].includes(f.daypart)) err(id, `unknown part of the day "${f.daypart}"`);
         if (!(f.text || []).length) warn(id, 'a frame without text');
         keys.push(...(f.text || []));
       }
       if (ins.epilogue) keys.push(ins.epilogue);
     } else if (ins.kind === 'dialogue') {   // v3.33 (spec §2.1, §2.5)
+      if (ins.bg && (ins.bg[0] !== '@' || (typeof ART_POOLS !== 'undefined' && !ART_POOLS[ins.bg.slice(1)]))) err(id, `dialogue background must be a known place: ${ins.bg}`);   // v3.34
       const RT = typeof STORY_RT !== 'undefined' ? STORY_RT : { MAX_NODES: 4, MAX_CHOICES: 4 };
       const nodes = Array.isArray(ins.nodes) ? ins.nodes : [], nid = nodes.map(n => n?.id);
       if (!nodes.length) err(id, 'a dialogue needs at least one node');
@@ -164,6 +167,26 @@ const StoryValidate = (rules, text, { schema = STORY_SCHEMA, assets = null } = {
   return { errors, warnings };
 };
 
+/* v3.34 part 2: ART_POOLS — every place has exactly one `base`; tiers base | mood | rare; a file missing from assets/ is an error,
+   unless the entry is `todo` (drawn later — a warning); conditions only use known facts / families / $ctx. → { errors, warnings } */
+const ArtValidate = (pools, assets, { schema = STORY_SCHEMA } = {}) => {
+  const errors = [], warnings = [], ids = new Set(schema.facts.map(f => f.id));
+  const known = f => f[0] === '$' || ids.has(f) || schema.families.some(x => f.startsWith(x.prefix) && f.endsWith(x.suffix) && f.length > x.prefix.length + x.suffix.length);
+  const walk = (place, n) => { if (!n) return; if (Array.isArray(n)) return n.forEach(x => walk(place, x)); if (n.all || n.any) return walk(place, n.all || n.any); if (n.not) return walk(place, n.not); if (n.f && !known(n.f)) errors.push({ id: place, msg: `unknown fact ${n.f}` }); };
+  for (const [place, pool] of Object.entries(pools || {})) {
+    const bases = pool.filter(e => e.tier === 'base');
+    if (bases.length !== 1) errors.push({ id: place, msg: `needs exactly one base (has ${bases.length})` });
+    if (pool.filter(e => e.stand).length > 1) errors.push({ id: place, msg: 'more than one stand-in base' });
+    for (const e of pool) {
+      if (!['base', 'mood', 'rare'].includes(e.tier)) errors.push({ id: place, msg: `unknown tier "${e.tier}" (${e.img})` });
+      if (e.tier === 'mood' && !e.if) errors.push({ id: place, msg: `a mood picture needs conditions (${e.img})` });
+      if (assets && !assets.includes(e.img)) (e.todo ? warnings : errors).push({ id: place, msg: `art not in assets/: ${e.img}` + (e.todo ? ' (todo)' : '') });
+      walk(place, e.if);
+    }
+  }
+  return { errors, warnings };
+};
+
 /* v3.32: the one way 05e-story-rules.js is written (tools/story-editor.html; smoke checks the shipped file round-trips).
    Canonical key order, rules sorted by id, texts sorted by key, 2-space JSON → readable git diffs. */
 const StoryFormat = {
@@ -171,9 +194,9 @@ const StoryFormat = {
   TRIGGER: ['type', 'date', 'from', 'to', 'scale', 'rule', 'event'],
   LEAF: ['f', 'of', 'op', 'v'],
   REPEAT: ['kind', 'days'],
-  CUTSCENE: ['kind', 'cast', 'frames', 'epilogue'], FRAME: ['img', 'pan', 'text'],
+  CUTSCENE: ['kind', 'cast', 'frames', 'epilogue'], FRAME: ['img', 'daypart', 'pan', 'text'],
   NOTE: ['kind', 'cast', 'channel', 'text', 'kid'],
-  DIALOGUE: ['kind', 'cast', 'nodes'], NODE: ['id', 'speaker', 'variants', 'choices'], VARIANT: ['if', 'speaker', 'text'],
+  DIALOGUE: ['kind', 'cast', 'bg', 'nodes'], NODE: ['id', 'speaker', 'variants', 'choices'], VARIANT: ['if', 'speaker', 'text'],
   CHOICE: ['id', 'text', 'tone', 'ap', 'cost', 'effects', 'next'],
   SLOT: ['sel', 'filter', 'onEmpty'],
   EFFECT: ['type', 'name', 'on', 'who', 'a', 'b', 'scale', 'by', 'rule', 'days', 'ending'],

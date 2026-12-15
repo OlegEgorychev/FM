@@ -15,13 +15,7 @@ class MorningBriefing {
   get state() { return this.ui.state; }
 
   /** Seeded weather for a date, weighted by its month (v3.34: snow in winter, sun in summer; autumn as before). */
-  static weather(date) {
-    const w = WEATHER_W_BY_MONTH[Number(String(date).slice(5, 7))] || WEATHER_W_SEASON.autumn;
-    const r = seeded('wx' + date)(), tot = w.reduce((a, b) => a + b, 0);
-    let x = r * tot;
-    for (let i = 0; i < WEATHER.length; i++) { if ((x -= w[i]) < 0) return WEATHER[i]; }
-    return WEATHER[0];
-  }
+  static weather(date) { return weatherOn(date); }
   /** 1–2 seeded flavour headlines, filled with names from the league. */
   news(date) {
     const s = this.state, r = seeded('news' + date), lg = s.league;
