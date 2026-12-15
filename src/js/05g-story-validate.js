@@ -244,3 +244,76 @@ const StoryFormat = {
     try { return m ? JSON.parse(m[1]) : null; } catch (e) { return null; }
   },
 };
+
+/* v3.34 part 7: the rules' texts as rows of the Notion database «Тексты игры (пул фраз)» (GDD v2 §16) — CSV + a Markdown table.
+   Columns = the database's own (checked 15.12): Ключ, RU, EN, Категория, Экран, Пул, Говорит, Условие, Заметки, Версия, Статус.
+   Категория: Кат-сцена (frames, epilogue) · Диалог (lines, buttons) · Заметка (notes). Пул: story.<first part of the rule id> (story.r7,
+   story.injured — as the rows already in Notion). Говорит: by the speaking slot's selector (kid → Ребёнок, parent → Родитель,
+   NPC → Взрослый / Совет); buttons, notes and cutscenes → Тренер (мысли). Условие: only what maps onto the database's fixed options
+   ($res → Победа / Ничья / Поражение, kid.morale → Высокая / Низкая мораль); the exact conditions go into Заметки as text. */
+const StoryTexts = {
+  COLS: ['Ключ', 'RU', 'EN', 'Категория', 'Экран', 'Пул', 'Говорит', 'Условие', 'Заметки', 'Версия', 'Статус'],
+  CHANNEL: { diary: 'Дневник', brief: 'Сводка', notebook: 'Блокнот' },
+  BOARD: ['bailey', 'maggie'],
+  RES: { W: 'Победа', D: 'Ничья', L: 'Поражение' },
+  /** A condition tree as one readable line. */
+  cond(n) {
+    if (!n) return '';
+    if (Array.isArray(n)) n = { all: n };
+    if (n.all) return n.all.map(x => this.cond(x)).filter(Boolean).join(' и ');
+    if (n.any) { const p = n.any.map(x => this.cond(x)).filter(Boolean); return p.length > 1 ? '(' + p.join(' или ') + ')' : p[0] || ''; }
+    if (n.not) return n.not.f && (!n.not.op || n.not.op === 'is' || n.not.op === 'exists') ? `${n.not.f} not` : 'не ' + this.cond(n.not);
+    if (!n.f) return '';
+    const v = n.v === undefined ? '' : ' ' + (Array.isArray(n.v) ? n.v.join('/') : String(n.v));
+    return `${n.f}${n.of ? '(' + [].concat(n.of).join(',') + ')' : ''} ${n.op || 'is'}${v}`.trim();
+  },
+  /** The fixed «Условие» options a condition tree implies (only plain "all" leaves; an "any" / "not" is left to Заметки). */
+  tags(n, out = new Set()) {
+    if (!n) return out;
+    if (Array.isArray(n)) { n.forEach(x => this.tags(x, out)); return out; }
+    if (n.all) { n.all.forEach(x => this.tags(x, out)); return out; }
+    if (n.f === '$res') for (const v of [].concat(n.op === 'in' ? n.v : n.op === '=' || n.op === '==' ? [n.v] : [])) if (this.RES[v]) out.add(this.RES[v]);
+    if (n.f === 'kid.morale' && typeof n.v === 'number') out.add(n.op?.startsWith('>') ? 'Высокая мораль' : n.op?.startsWith('<') ? 'Низкая мораль' : null);
+    out.delete(null);
+    return out;
+  },
+  speaker(r, slot, schema) {
+    const def = r.insert?.cast?.[slot];
+    if (!def) return 'Тренер (мысли)';
+    const sel = typeof storySel === 'function' ? storySel(def.sel) : null, id = sel?.id || def.sel;
+    if (id === 'npc') return this.BOARD.includes(sel?.arg) ? 'Совет' : 'Взрослый';
+    if (id === 'parent') return 'Родитель';
+    return (schema.selectors || []).find(x => x.id === id)?.kind === 'kid' ? 'Ребёнок' : 'Взрослый';
+  },
+  /** → [{ Ключ, RU, EN, … }] for every text of every rule, in file order. */
+  rows(rules, text, { version = '', schema = STORY_SCHEMA } = {}) {
+    const out = [], T = k => ({ RU: text?.ru?.[k] || '', EN: text?.en?.[k] || '' });
+    const add = (r, key, o, ifs) => {
+      const c = ifs.map(x => this.cond(x)).filter(Boolean).join(' · ');
+      out.push({ 'Ключ': key, ...T(key), 'Категория': o.cat, 'Экран': o.screen, 'Пул': 'story.' + String(r.id).split('_')[0], 'Говорит': o.who || 'Тренер (мысли)',
+        'Условие': [...this.tags(ifs)].join(', '), 'Заметки': [r.id, o.what, c && 'условия: ' + c].filter(Boolean).join(' · '),
+        'Версия': version ? 'v' + String(version).replace(/^v/, '') : '', 'Статус': 'В игре' });
+    };
+    for (const r of [...rules].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) {
+      const ins = r.insert || {}, rif = r.if ? [r.if] : [];
+      if (ins.kind === 'cutscene') {
+        (ins.frames || []).forEach((f, i) => (f.text || []).forEach((k, j) => add(r, k, { cat: 'Кат-сцена', screen: `Кат-сцена · кадр ${i + 1}${f.img ? ' (' + String(f.img).replace('assets/', '') + ')' : ''}`, what: `строка ${j + 1}` }, rif)));
+        if (ins.epilogue) add(r, ins.epilogue, { cat: 'Кат-сцена', screen: 'Конец сезона', what: 'эпилог' }, rif);
+      } else if (ins.kind === 'dialogue') {
+        for (const nd of ins.nodes || []) {
+          (nd.variants || []).forEach((v, j) => add(r, v.text, { cat: 'Диалог', screen: `Диалог · узел ${nd.id}`, what: `реплика ${j + 1}`, who: this.speaker(r, v.speaker || nd.speaker, schema) }, [...rif, ...(v.if ? [v.if] : [])]));
+          (nd.choices || []).forEach((c, j) => add(r, c.text, { cat: 'Диалог', screen: `Диалог · узел ${nd.id}`, what: `кнопка тренера ${j + 1}${c.next ? ' → ' + c.next : ''}` }, rif));
+        }
+      } else if (ins.kind === 'note') add(r, ins.text || `sr.${r.id}.note`, { cat: 'Заметка', screen: this.CHANNEL[ins.channel] || ins.channel || 'Дневник', what: 'заметка' }, rif);
+    }
+    return out;
+  },
+  csv(rows) {
+    const q = v => { const s = String(v ?? ''); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    return [this.COLS.join(','), ...rows.map(r => this.COLS.map(c => q(r[c])).join(','))].join('\r\n') + '\r\n';
+  },
+  md(rows) {
+    const c = v => String(v ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+    return `| ${this.COLS.join(' | ')} |\n|${this.COLS.map(() => '---').join('|')}|\n` + rows.map(r => `| ${this.COLS.map(k => c(r[k])).join(' | ')} |`).join('\n') + '\n';
+  },
+};

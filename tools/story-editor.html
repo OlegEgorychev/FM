@@ -22,6 +22,8 @@ const I18N = { en: {}, ru: {} }, GameState = {};
 <script src="../src/js/05j-story-sim.js"></script>
 <!-- v3.34 part 3: the art pick (ART_POOLS lives in 00-utils-data.js; ArtPick.precision / place) -->
 <script src="../src/js/05k-art.js"></script>
+<!-- v3.34 part 7: APP_VERSION for the «Версия» column of the texts export -->
+<script src="../src/js/08-version-patch-notes.js"></script>
 <style>
 :root{
   --face: #b6bab4; --hi: #eceee9; --shadow: #5c605b; --dark: #0b0d0c; --title-a: #18263d; --title-b: #4b6276;
@@ -122,6 +124,7 @@ legend{ font-weight: bold; padding: 0 4px; }
     <span>|</span>
     <button id="b-import" title="Load a 05e-story-rules.js file">Import…</button><button id="b-download" title="Save 05e-story-rules.js as a download">Download</button>
     <input type="file" id="f-import" accept=".js" class="hidden">
+    <button id="b-texts" title="All rule texts in the columns of the Notion database «Тексты игры (пул фраз)»: CSV (Notion → Merge with CSV) + a Markdown table">Export texts…</button>
     <span>|</span>
     <button id="b-sim" title="Replay these rules over a season: DEBUG.EXE → STORY → Export chronicle .json">Simulate season…</button>
     <input type="file" id="f-sim" accept=".json" class="hidden">
@@ -222,6 +225,16 @@ function download(text = StoryFormat.file(S.rules, S.text)) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); a.download = '05e-story-rules.js'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+/** v3.34 part 7: every rule text → story-texts.csv + story-texts.md (the columns of «Тексты игры (пул фраз)»). */
+function exportTexts() {
+  const rows = StoryTexts.rows(S.rules, S.text, { version: typeof APP_VERSION !== 'undefined' ? APP_VERSION : '' });
+  for (const [name, body, type] of [['story-texts.csv', StoryTexts.csv(rows), 'text/csv'], ['story-texts.md', StoryTexts.md(rows), 'text/markdown']]) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([body], { type: type + ';charset=utf-8' })); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  status(`Texts: ${rows.length} rows → story-texts.csv + story-texts.md (Notion: «Тексты игры (пул фраз)» → ⋯ → Merge with CSV).`);
+  return rows;
 }
 function status(t) { if (t) $('status').textContent = t; }
 function touch() { S.dirty = true; $('ver').textContent = '● unsaved'; renderList(); renderIssues(); renderPreview(); }
@@ -855,6 +868,7 @@ function setInsert(kind) {
 /* ---------- events ---------- */
 $('b-open').onclick = openFolder;
 $('b-save').onclick = save;
+$('b-texts').onclick = () => exportTexts();   // v3.34 part 7
 $('b-download').onclick = () => { const v = validate(); if (v.errors.length) { status(`Download blocked: ${v.errors.length} error(s).`); return; } download(); S.saved = new Set(S.rules.map(r => r.id)); S.dirty = false; render(); };
 $('b-import').onclick = () => $('f-import').click();
 $('f-import').onchange = async e => { const f = e.target.files[0]; if (!f) return; const d = StoryFormat.parse(await f.text()); if (!d) { status('Import: no /*@story-data-begin*/ markers in that file.'); return; } load(d, `Imported ${f.name} · ${d.rules.length} rules`); };
@@ -988,7 +1002,7 @@ $('sim').onclick = e => {
 };
 
 /* ---------- start: the rules the game ships (05e via <script>); [Open FM folder] to save in place ---------- */
-window.StoryEditor = { S, TS, load, save, validate, render, file: () => StoryFormat.file(S.rules, S.text), onField, onCond, onAct, setInsert, uniqueId, tsCast, tsVariant, tsImport, SIM, simRun };   // v3.34: SIM / simRun (simulation)
+window.StoryEditor = { exportTexts, S, TS, load, save, validate, render, file: () => StoryFormat.file(S.rules, S.text), onField, onCond, onAct, setInsert, uniqueId, tsCast, tsVariant, tsImport, SIM, simRun };   // v3.34: SIM / simRun (simulation)
 if (typeof STORY_SCHEMA === 'undefined' || typeof StoryValidate === 'undefined') document.body.innerHTML = '<p style="color:#fff;padding:20px">Open this file from the repo: FM/tools/story-editor.html (it loads ../src/js/05d, 05g, 05e).</p>';
 else load(typeof STORY_DATA !== 'undefined' ? STORY_DATA : null, window.showDirectoryPicker ? 'Read-only copy of src/js/05e — [Open FM folder…] to save in place.' : 'No folder access in this browser: edit, then [Download] and put the file into src/js/.');
 </script>

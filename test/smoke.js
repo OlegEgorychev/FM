@@ -5655,7 +5655,24 @@ const BAL_V324_COH = 'f0a0e298d0c0044c';   // v3.25: sha256 (16) of the v3.24 `b
         return out;
       });
       xe.art = Object.values(xe.art).every(Boolean) || JSON.stringify(xe.art);
+      await xp.waitForTimeout(600);   // (the 404s of those thumbnails arrive asynchronously)
       xerr.splice(xerr0, xerr.length - xerr0, ...xerr.slice(xerr0).filter(m => !/ERR_FILE_NOT_FOUND/.test(m)));
+      // v3.34 part 7: Export texts — every rule text once, in the columns of the Notion database «Тексты игры (пул фраз)»
+      xe.texts = await xp.evaluate(() => {
+        const E = StoryEditor, S = E.S, rows = StoryTexts.rows(S.rules, S.text, { version: '3.34' }), out = {};
+        const keys = S.rules.flatMap(r => r.insert?.kind === 'cutscene' ? r.insert.frames.flatMap(f => f.text || []).concat(r.insert.epilogue ? [r.insert.epilogue] : [])
+          : r.insert?.kind === 'dialogue' ? r.insert.nodes.flatMap(n => [...n.variants.map(v => v.text), ...(n.choices || []).map(c => c.text)]) : [r.insert?.text || `sr.${r.id}.note`]);
+        out.all = rows.length === keys.length && new Set(rows.map(r => r['Ключ'])).size === new Set(keys).size && keys.every(k => rows.some(r => r['Ключ'] === k));
+        out.cols = JSON.stringify(StoryTexts.COLS) === JSON.stringify(['Ключ', 'RU', 'EN', 'Категория', 'Экран', 'Пул', 'Говорит', 'Условие', 'Заметки', 'Версия', 'Статус'])
+          && rows.every(r => ['Кат-сцена', 'Диалог', 'Заметка'].includes(r['Категория']) && /^story\.\w+$/.test(r['Пул']) && r['Версия'] === 'v3.34' && r['Статус'] === 'В игре'
+            && ['Тренер (мысли)', 'Ребёнок', 'Родитель', 'Совет', 'Взрослый'].includes(r['Говорит']) && r['Условие'].split(', ').filter(Boolean).every(x => ['Победа', 'Ничья', 'Поражение', 'Высокая мораль', 'Низкая мораль'].includes(x)));
+        const fl = rows.find(r => /^sr\.r7_bench_crushed\.n1\.v/.test(r['Ключ']));
+        out.map = !!fl && fl['Говорит'] === 'Взрослый' && fl['Условие'] === 'Победа' && fl['Пул'] === 'story.r7' && /r7_bench_crushed · реплика/.test(fl['Заметки']) && fl.RU === S.text.ru[fl['Ключ']];
+        const csv = StoryTexts.csv([{ 'Ключ': 'k', RU: 'a, "b"\nc', EN: 'x' }]);
+        out.csv = csv === 'Ключ,RU,EN,Категория,Экран,Пул,Говорит,Условие,Заметки,Версия,Статус\r\nk,"a, ""b""\nc",x,,,,,,,,\r\n' && /^\| Ключ \| RU \|/.test(StoryTexts.md(rows));
+        out.button = !!document.getElementById('b-texts') && E.exportTexts().length === rows.length;
+        return Object.values(out).every(Boolean) || JSON.stringify(out);
+      });
       xe.noErrors = !xerr.length;
       await xp.close();
       check('v3.32 tools/story-editor.html: loads the shipped rules (no errors), re-saves 05e byte for byte; a Russian title → a transliterated id; v3.33 the "injured again" dialogue built with the mouse (cast, 2 nodes, lines with conditions, buttons with AP / effects / next) validates, the test situation picks line 1 / 3 / 1 for 0 / 2 / 1 injuries (+ fallback cast) and plays it to $choice; a slot rename follows; "31.12 → cutscene" and "2 injured → morning brief" built with the mouse validate; an error blocks Download (badge); Duplicate copies the texts, Delete drops them; no console errors',
